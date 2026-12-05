@@ -652,7 +652,7 @@ dependencies = [
 
 [[package]]
 name = "clak-agent"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "clak-wire",
@@ -663,7 +663,7 @@ dependencies = [
 
 [[package]]
 name = "clak-apis"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -683,7 +683,7 @@ dependencies = [
 
 [[package]]
 name = "clak-app"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -721,7 +721,7 @@ dependencies = [
 
 [[package]]
 name = "clak-backup"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "clak-connectors"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -770,7 +770,7 @@ dependencies = [
 
 [[package]]
 name = "clak-daemon"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "argon2",
  "axum",
@@ -788,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "clak-host"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clak-apis",
  "clak-connectors",
@@ -803,7 +803,7 @@ dependencies = [
 
 [[package]]
 name = "clak-hub"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "chrono",
  "clak-kit",
@@ -826,7 +826,7 @@ dependencies = [
 
 [[package]]
 name = "clak-kit"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clak-wire",
  "futures-util",
@@ -837,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "clak-platform"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "clak-wire",
@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "clak-settings"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -872,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "clak-setup"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "clak-wire",
  "dirs 6.0.0",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "clak-wire"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "dirs 6.0.0",
  "getrandom 0.3.4",
