@@ -27,7 +27,7 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 const SERVER_NAME: &str = "clak";
-const SERVER_VERSION: &str = "0.3.0";
+const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 const MODERN: &str = "2026-07-28";
 const HANDSHAKE: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -482,7 +482,7 @@ mod tests {
         assert_eq!(init["result"]["protocolVersion"], "2025-06-18");
         assert_eq!(
             init["result"]["serverInfo"],
-            json!({"name": "clak", "version": "0.3.0"})
+            json!({"name": "clak", "version": env!("CARGO_PKG_VERSION")})
         );
         assert_eq!(
             init["result"]["capabilities"],

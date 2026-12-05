@@ -8,10 +8,13 @@ documentation: `X.Y` comes from the root `Cargo.toml` (see `.github/workflows/re
 So the entries are grouped by `X.Y`:
 
 - a pull request that changes something worth telling adds a line under **Unreleased**;
-- every release puts the **Unreleased** section at the top of its GitHub notes;
+- every release puts the **Unreleased** section at the top of its GitHub notes, or, when it
+  is empty just after a new `X.Y`, that version's section;
 - moving to a new `X.Y` in `Cargo.toml`, **Unreleased** becomes that version, with its date.
 
 ## [Unreleased]
+
+## [0.4] - 2026-12-05
 
 ### Added
 
@@ -283,6 +286,8 @@ So the entries are grouped by `X.Y`:
 
 ### Fixed
 
+- The version Clak's MCP server gives the agents as they connect is Clak's own: it said
+  0.3.0, whatever the version.
 - A server's question no longer stays open, in its window and among the questions waiting,
   after the agent that ran the command stops waiting; and its window, or that of a settings
   change, always closes when its time runs out.
@@ -367,5 +372,6 @@ So the entries are grouped by `X.Y`:
   OpenAPI or by hand, as commands for the agents.
 - The extension protocol, version 1, with examples in Python, JavaScript and C#.
 
-[Unreleased]: https://github.com/clakproject/clak/compare/0f6ebde...HEAD
+[Unreleased]: https://github.com/clakproject/clak/compare/1cfff71...HEAD
+[0.4]: https://github.com/clakproject/clak/compare/0f6ebde...1cfff71
 [0.3]: https://github.com/clakproject/clak/commit/0f6ebde
