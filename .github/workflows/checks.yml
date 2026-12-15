@@ -1,10 +1,5 @@
-# On every pull request: formatting, clippy, the tests with coverage, and what the release does
-# besides compiling (preflight). All a release needs checked: once merged, release.yml only
-# builds and publishes, if these passed on the very same files. A pull request that changes only
-# the documentation (DOCS) skips them and, once merged, starts no release.
-# release.yml calls these checks itself only when the files on main didn't pass here (a direct
-# push, a pull request merged while main had moved on).
-# No secrets and no environment here: it runs the same for a fork.
+# Check pull requests from this repository and forks. Release requests a full run
+# when it cannot reuse a successful check of the same files.
 name: Checks
 
 on:
@@ -18,80 +13,61 @@ concurrency:
 permissions:
   contents: read
 
-# The same in caches.yml: these are part of the caches' keys.
+# Match the build settings in caches.yml. Omit debug info to cut link time and cache size.
 env:
   CARGO_TERM_COLOR: always
-  # No debug info in these builds: a failing test still says its file and line, coverage
-  # doesn't need it, and the tests link faster (on Windows above all) into smaller caches.
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  # Whether the pull request changes anything but the documentation. Called by release.yml:
-  # always.
   needed:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
     outputs:
-      run: ${{ steps.look.outputs.run }}
+      scope: ${{ steps.diff.outputs.scope }}
     steps:
-      - id: look
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          # The documentation: the same files as paths-ignore in release.yml.
-          DOCS: '\.md$|^docs/|^examples/|^scripts/hooks/|^\.github/CODEOWNERS$|^\.gitignore$'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+
+      # The first parent of the merge commit is the base of this pull request.
+      # Report both paths of a rename so a move into docs cannot hide a deletion.
+      - name: Select checks
+        id: diff
+        shell: bash
         run: |
-          run=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[].filename') || files='?'
-            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE "$DOCS"; then
-              run=false
-              echo "Documentation only: nothing to check, and no release once merged." >> "$GITHUB_STEP_SUMMARY"
-            fi
+          scope=full
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] &&
+             git diff --no-renames --name-status -z HEAD^1 HEAD > "$RUNNER_TEMP/changes"; then
+            scope=docs
+            while IFS= read -r -d '' status && IFS= read -r -d '' file; do
+              case "$file" in
+                *.md|docs/*|examples/*|scripts/hooks/*|.github/CODEOWNERS|.gitignore) continue ;;
+                # The daemon embeds form.js. The Tauri installer must run on Windows and macOS.
+                ui/form.js|scripts/install-tauri.mjs) scope=full; break ;;
+              esac
+              case "$status:$file" in
+                M:ui/*.js|M:ui/*.html|M:ui/*.css)
+                  if [[ "$scope" == docs ]]; then scope=ui; fi ;;
+                M:scripts/*.mjs) scope=scripts ;;
+                *) scope=full; break ;;
+              esac
+            done < "$RUNNER_TEMP/changes"
+            # Release finds checks by head SHA. The same head can have a smaller diff
+            # against another base, so only main can use the reduced checks.
+            if [[ "$GITHUB_BASE_REF" != main && "$scope" != docs ]]; then scope=full; fi
           fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "Selected checks for this revision — $scope" >> "$GITHUB_STEP_SUMMARY"
 
-  fmt:
-    needs: needed
-    if: needs.needed.outputs.run == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Rust
-        run: rustup toolchain install
-      - name: cargo fmt
-        run: cargo fmt --all --check
-
-  # clippy and the tests on every system: much of the code is #[cfg(windows)], macOS or Linux
-  # only. The whole workspace, the Tauri app included. Here Windows; the Mac is the coverage
-  # job, whose tests are the Mac's tests; Linux has a job of its own, without the app.
+  # Keep platform-specific code under Clippy and test it on its own OS.
   clippy-test:
     name: clippy-test (windows-latest)
     needs: needed
-    if: needs.needed.outputs.run == 'true'
+    if: needs.needed.outputs.scope == 'full'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Only the Rust of rust-toolchain.toml: rust-cache puts every installed toolchain in its
-      # key, and the runner images come with different ones, so a job kept a cache for each
-      # image and often started from an old one.
-      - name: Rust
-        shell: bash
-        run: |
-          rustup toolchain install
-          active=$(rustup show active-toolchain | cut -d' ' -f1)
-          rustup default "$active"
-          for toolchain in $(rustup toolchain list --quiet | tr -d '\r'); do
-            if [ "$toolchain" != "$active" ]; then rustup toolchain uninstall "$toolchain"; fi
-          done
-      # Only main saves its caches (caches.yml, or these checks called by release.yml): those the
-      # pull requests start from.
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-rust
       - name: Tauri CLI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -103,27 +79,16 @@ jobs:
         shell: bash
         run: cargo test --workspace --locked
 
-  # Linux: what ships there, the command line and the hub without an interface (clak-daemon),
-  # and what they are made of. Everything but the Tauri app, which isn't built for Linux.
+  # Linux ships the command line and daemon without the Tauri app.
   linux:
     needs: needed
-    if: needs.needed.outputs.run == 'true'
+    if: needs.needed.outputs.scope == 'full'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Only the Rust of rust-toolchain.toml, as on Windows.
-      - name: Rust
-        shell: bash
-        run: |
-          rustup toolchain install
-          active=$(rustup show active-toolchain | cut -d' ' -f1)
-          rustup default "$active"
-          for toolchain in $(rustup toolchain list --quiet | tr -d '\r'); do
-            if [ "$toolchain" != "$active" ]; then rustup toolchain uninstall "$toolchain"; fi
-          done
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-rust
+      - name: cargo fmt
+        run: cargo fmt --all --check
       - name: cargo clippy
         shell: bash
         run: cargo clippy --workspace --exclude clak-app --all-targets --locked -- -D warnings
@@ -131,36 +96,18 @@ jobs:
         shell: bash
         run: cargo test --workspace --exclude clak-app --locked
 
-  # The Mac: clippy, then the tests with coverage (the share of lines they run through: below
-  # the floor the check fails), so they are built and run once, not once plain and once for
-  # coverage. cargo-llvm-cov leaves out the doc tests, which run apart.
-  # The figures go in the run's summary, the report (HTML and lcov) among its artifacts.
-  # To raise the floor as the tests grow, change COVERAGE_FLOOR.
+  # The macOS tests also measure coverage. cargo-llvm-cov excludes doc tests.
   coverage:
     needs: needed
-    if: needs.needed.outputs.run == 'true'
+    if: needs.needed.outputs.scope == 'full'
     runs-on: macos-latest
     env:
       COVERAGE_FLOOR: 75
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Only the Rust of rust-toolchain.toml, as on Windows.
-      - name: Rust
-        shell: bash
-        run: |
-          rustup toolchain install
-          active=$(rustup show active-toolchain | cut -d' ' -f1)
-          rustup default "$active"
-          for toolchain in $(rustup toolchain list --quiet | tr -d '\r'); do
-            if [ "$toolchain" != "$active" ]; then rustup toolchain uninstall "$toolchain"; fi
-          done
-          rustup component add llvm-tools
-      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-rust
         with:
-          tool: cargo-llvm-cov
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          profile: coverage
       - name: Tauri CLI
         env:
           GH_TOKEN: ${{ github.token }}
@@ -188,7 +135,7 @@ jobs:
             echo
             echo "The floor for lines is $COVERAGE_FLOOR%."
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: |
@@ -198,21 +145,47 @@ jobs:
         shell: bash
         run: cargo llvm-cov report --summary-only --fail-under-lines "$COVERAGE_FLOOR" > /dev/null
 
-  # Check the version, dependency notices and release scripts here.
-  # The Windows and Mac jobs also install and run the CLI that Release uses.
   preflight:
     needs: needed
-    if: needs.needed.outputs.run == 'true'
+    if: needs.needed.outputs.scope != 'docs'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Rust
-        run: rustup toolchain install
-      - name: Version
-        run: node scripts/version.mjs | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
-      # The targets of build and linux in release.yml.
-      - name: Notices
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scripts and UI assets
+        shell: bash
         run: |
+          for script in scripts/*.mjs ui/*.js crates/clak-daemon/web/*.js; do
+            node --check "$script"
+          done
+          cd ui
+          grep -hoE '(src|href)="[^"]+\.(css|js)"' ./*.html | cut -d'"' -f2 | sort -u |
+            while IFS= read -r asset; do
+              if [[ ! -f "$asset" ]]; then
+                echo "Missing file ui/$asset"
+                exit 1
+              fi
+            done
+
+      - name: Version and updater manifest
+        shell: bash
+        run: |
+          version=$(node scripts/version.mjs)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          dist=$(mktemp -d)
+          for asset in "Clak_${version}_x64-setup.exe" "Clak_${version}_aarch64.app.tar.gz"; do
+            touch "$dist/$asset"
+            echo "test signature" > "$dist/$asset.sig"
+          done
+          node scripts/updater-manifest.mjs "$dist" "$version" "$GITHUB_REPOSITORY"
+          jq -e --arg version "$version" '
+            .version == $version and (.platforms | keys == ["darwin-aarch64", "windows-x86_64"])
+          ' "$dist/latest.json"
+
+      - name: Notices
+        if: needs.needed.outputs.scope != 'ui'
+        shell: bash
+        run: |
+          rustup toolchain install --no-self-update
           for target in x86_64-pc-windows-msvc aarch64-apple-darwin; do
             node scripts/notices.mjs --target "$target" --out "$RUNNER_TEMP/notices-$target.txt"
           done
@@ -220,6 +193,31 @@ jobs:
             node scripts/notices.mjs --target "$target" --crates clak-agent,clak-daemon \
               --out "$RUNNER_TEMP/notices-$target.txt"
           done
-      - name: Scripts
+
+  # Release reuses this check only if every job selected above passed.
+  # A docs-only run has no successful CI job to reuse.
+  ci:
+    name: CI
+    needs: [needed, preflight, clippy-test, linux, coverage]
+    if: ${{ !cancelled() && needs.needed.outputs.scope != 'docs' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify the selected checks
+        shell: bash
+        env:
+          SCOPE: ${{ needs.needed.outputs.scope }}
+          SELECTION: ${{ needs.needed.result }}
+          PREFLIGHT: ${{ needs.preflight.result }}
+          WINDOWS: ${{ needs.clippy-test.result }}
+          LINUX: ${{ needs.linux.result }}
+          MACOS: ${{ needs.coverage.result }}
         run: |
-          for script in scripts/*.mjs; do node --check "$script"; done
+          echo "Scope $SCOPE, selection $SELECTION, preflight $PREFLIGHT"
+          echo "Windows $WINDOWS, Linux $LINUX, macOS $MACOS"
+          [[ "$SELECTION" == success && "$PREFLIGHT" == success ]] || exit 1
+          case "$SCOPE" in
+            full) expected=success ;;
+            ui|scripts) expected=skipped ;;
+            *) exit 1 ;;
+          esac
+          [[ "$WINDOWS" == "$expected" && "$LINUX" == "$expected" && "$MACOS" == "$expected" ]] || exit 1

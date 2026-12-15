@@ -57,21 +57,44 @@ The app isn't among the default members, because it pulls in Tauri:
 cargo build -p clak-app
 ```
 
-The checks of CI (`.github/workflows/checks.yml`) run on every pull request that changes more
-than the documentation: formatting, clippy without warnings, the tests on Windows, the Mac and
-Linux (there without the app), a coverage floor (`COVERAGE_FLOOR`), and what the release does
-besides compiling. The first ones, by hand:
+### Pull request checks
+
+The [Checks workflow](../.github/workflows/checks.yml) compares the proposed merge with its
+first parent. The `needed` job reports the scope in the run summary.
+Pull requests into `main` use the checks below. Other branches run all checks unless only
+documentation changes.
+
+| Changes | Checks |
+|---|---|
+| Documentation only | No build or tests |
+| Edits to existing HTML, CSS or JavaScript in `ui/` | JavaScript syntax, links to scripts and stylesheets, version and updater manifest |
+| Edits to release scripts, with or without UI edits | The same checks plus dependency notices for all four release targets |
+| Other changes | All checks, with Rust tests on Windows, macOS and Linux |
+
+Two edits always need all checks. The daemon embeds `ui/form.js`. The Windows and macOS
+jobs exercise `scripts/install-tauri.mjs` on each system. A move out of the source tree
+also counts as a deletion.
+
+The full run checks the Rust format and treats Clippy warnings as errors.
+Linux excludes `clak-app`. The macOS tests measure line coverage against `COVERAGE_FLOOR`.
+The `CI` job verifies that every selected job passed.
+
+Only `main` saves Rust caches. The [Caches workflow](../.github/workflows/caches.yml)
+refreshes the test caches on Mondays and Thursdays and when build inputs change.
+It builds dependencies only when the exact key is absent. Each release target has a separate cache.
+
+You can run the Rust checks locally.
 
 ```bash
-cargo fmt --all
+cargo fmt --all --check
 ```
 
 ```bash
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
 ```bash
-cargo llvm-cov --workspace --summary-only
+cargo llvm-cov --workspace --locked --summary-only
 ```
 
 A git hook runs formatting and clippy before every commit that touches Rust:
@@ -122,13 +145,18 @@ On Windows a per-user NSIS installer, without administrator rights, that calls
 `ClakApp --setup` after copying and `ClakApp --uninstall` before removal; on the Mac `.app` and
 `.dmg`. `clak` and `clak-shim` go next to the app.
 
-Every merge into `main` is released at once, without approval (`.github/workflows/release.yml`):
-it doesn't check again what passed on the pull request, and runs the checks only for files that
-weren't checked there. A merge of documentation only (Markdown, `docs/`, `examples/`) releases
-nothing. Installers for Windows x64 and the Mac with Apple silicon, the Linux archives for x64
-and ARM, with notes that start from the
-**Unreleased** section of `CHANGELOG.md`. The version is `X.Y` from `[workspace.package]` in
-`Cargo.toml` plus the run number; `node scripts/version.mjs 0.4.0` moves to a new `X.Y`.
+The [Release workflow](../.github/workflows/release.yml) starts on a push to `main`.
+It ignores changes limited to Markdown, `docs/`, `examples/`, `scripts/hooks/`, `.github/`
+or `.gitignore`. A manual run remains available.
+
+Release reuses a successful `CI` job only when the pull request head and the release commit
+have the same Git tree. Otherwise, all checks run alongside the builds. Publication requires
+successful checks and all four packages.
+
+Clak ships installers for Windows x64 and Macs with Apple silicon, and Linux archives for
+x64 and ARM64. Release notes start with **Unreleased** from `CHANGELOG.md`.
+The version uses `X.Y` from `[workspace.package]` in `Cargo.toml` plus the run number.
+Run `node scripts/version.mjs 0.4.0` to move to a new `X.Y`.
 
 The Mac app is signed with a Developer ID and notarized. The installed apps update themselves
 through Tauri's updater, which installs only files signed with Clak's key: its public half is

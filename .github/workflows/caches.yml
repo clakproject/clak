@@ -1,7 +1,4 @@
-# The caches the pull requests start from. Only main saves them (a pull request's stay its own),
-# and on main nothing runs the checks: their builds are made here, without checking or running
-# anything, when a merge changes what goes in them (Cargo.lock, a Cargo.toml, the toolchain, the
-# checks). Alongside the release, holding nothing up.
+# Pull requests restore these caches from main. A hit needs no build.
 name: Caches
 
 on:
@@ -10,108 +7,54 @@ on:
     paths:
       - Cargo.lock
       - "**/Cargo.toml"
+      - "**/.cargo/config.toml"
       - rust-toolchain.toml
+      - .github/actions/setup-rust/**
       - .github/workflows/checks.yml
       - .github/workflows/caches.yml
+  # GitHub can evict a cache after seven days without access.
+  schedule:
+    - cron: "23 4 * * 1,4"
   workflow_dispatch:
 
 concurrency:
-  group: caches
+  group: caches-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
-# As in checks.yml: part of the caches' keys.
+# Match the build settings in checks.yml.
 env:
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  # The job ids are those of checks.yml: rust-cache keys a cache by job id, system, Rust, the
-  # environment and the lockfile, so the pull requests' checks find these. The steps up to the
-  # cache are the same too.
-  clippy-test:
-    runs-on: windows-latest
+  cache:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Rust
-        shell: bash
-        run: |
-          rustup toolchain install
-          active=$(rustup show active-toolchain | cut -d' ' -f1)
-          rustup default "$active"
-          for toolchain in $(rustup toolchain list --quiet | tr -d '\r'); do
-            if [ "$toolchain" != "$active" ]; then rustup toolchain uninstall "$toolchain"; fi
-          done
-      # Already saved for exactly these keys: nothing to build.
-      - id: cache
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-      - name: Build for clippy
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo clippy --workspace --all-targets --locked
-      - name: Build the tests
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo test --workspace --locked --no-run
-
-  linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Rust
-        shell: bash
-        run: |
-          rustup toolchain install
-          active=$(rustup show active-toolchain | cut -d' ' -f1)
-          rustup default "$active"
-          for toolchain in $(rustup toolchain list --quiet | tr -d '\r'); do
-            if [ "$toolchain" != "$active" ]; then rustup toolchain uninstall "$toolchain"; fi
-          done
-      # Already saved for exactly these keys: nothing to build.
-      - id: cache
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-      - name: Build for clippy
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo clippy --workspace --exclude clak-app --all-targets --locked
-      - name: Build the tests
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo test --workspace --exclude clak-app --locked --no-run
-
-  coverage:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Rust
-        shell: bash
-        run: |
-          rustup toolchain install
-          active=$(rustup show active-toolchain | cut -d' ' -f1)
-          rustup default "$active"
-          for toolchain in $(rustup toolchain list --quiet | tr -d '\r'); do
-            if [ "$toolchain" != "$active" ]; then rustup toolchain uninstall "$toolchain"; fi
-          done
-          rustup component add llvm-tools
-      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-rust
+        id: rust
         with:
-          tool: cargo-llvm-cov
-      # Already saved for exactly these keys: nothing to build.
-      - id: cache
-        uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-      - name: Build for clippy
-        if: steps.cache.outputs.cache-hit != 'true'
+          profile: ${{ runner.os == 'macOS' && 'coverage' || 'test' }}
+
+      - name: Build dependencies for Clippy and tests
+        if: steps.rust.outputs.cache-hit != 'true'
         shell: bash
-        run: cargo clippy --workspace --all-targets --locked
-      # The tests built for coverage and only listed, not run.
-      - name: Build the tests for coverage
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo llvm-cov --workspace --locked --no-report -- --list
-      # The doc tests can't be built without running: there is one.
-      - name: Doc tests
-        if: steps.cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo test --workspace --locked --doc
+        run: |
+          args=(--workspace --locked)
+          if [[ "$RUNNER_OS" == Linux ]]; then args+=(--exclude clak-app); fi
+          cargo clippy "${args[@]}" --all-targets
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            # List the tests to build them with coverage. Doc tests run separately.
+            cargo llvm-cov "${args[@]}" --no-report -- --list
+            cargo test "${args[@]}" --doc
+          else
+            cargo test "${args[@]}" --no-run
+          fi

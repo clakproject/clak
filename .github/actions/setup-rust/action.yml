@@ -1,0 +1,50 @@
+name: Set up Rust
+description: Install the pinned toolchain and restore the dependencies for this build.
+
+inputs:
+  profile:
+    description: Use test for regular checks or coverage for cargo-llvm-cov.
+    default: test
+  target:
+    description: Release target triple. Each target has its own cache.
+    default: ""
+
+outputs:
+  cache-hit:
+    description: True when the cache key matches exactly.
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    # rust-cache hashes every installed toolchain. A separate home keeps the runner's
+    # other toolchains out of the key and preserves the dependency hash.
+    - name: Install Rust
+      shell: bash
+      env:
+        RUSTUP_HOME: ${{ runner.temp }}/rustup
+        TARGET: ${{ inputs.target }}
+      run: |
+        echo "RUSTUP_HOME=$RUSTUP_HOME" >> "$GITHUB_ENV"
+        rustup toolchain install --no-self-update
+        # Tools can call rustc from outside the checkout.
+        rustup default "$(rustup show active-toolchain | cut -d' ' -f1)"
+        if [[ -n "$TARGET" ]]; then rustup target add "$TARGET"; fi
+
+    - name: Install LLVM tools
+      if: inputs.profile == 'coverage'
+      shell: bash
+      run: rustup component add llvm-tools
+
+    - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+      if: inputs.profile == 'coverage'
+      with:
+        tool: cargo-llvm-cov
+
+    # rust-cache includes the OS, architecture, lockfile and member manifests.
+    # Add the virtual workspace manifest with the shared dependency features.
+    - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+      id: cache
+      with:
+        shared-key: ${{ inputs.target || inputs.profile }}-${{ hashFiles('Cargo.toml') }}
+        save-if: ${{ github.ref == 'refs/heads/main' }}
