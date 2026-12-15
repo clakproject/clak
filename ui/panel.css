@@ -2,19 +2,22 @@
    NavigationView (which below 760 px narrows to icons only), on the Mac like the sidebar and
    the groups of System Settings. */
 html, body { height: 100%; overflow: hidden; }
-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+body { --panel-top: 20px; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
 html.mac body { grid-template-columns: 202px minmax(0, 1fr); }
 
 nav {
-  display: flex; flex-direction: column; gap: 4px; padding: 14px 12px;
+  display: flex; flex-direction: column; padding: var(--panel-top) 12px 14px;
   overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--stroke);
   background: color-mix(in srgb, var(--quiet) 5%, transparent);
 }
-html.mac nav { padding-top: 40px; }
-nav .drag { height: 0; }
+html.mac nav { padding-top: 40px; gap: 4px; }
+html.win nav .drag { display: none; }
 html.mac nav .drag { position: fixed; top: 0; left: 0; right: 0; height: 34px; z-index: 1000; }
-nav .brand { display: flex; align-items: center; gap: 9px; margin: 0 8px 14px; font-size: 18px; font-weight: 680; letter-spacing: -.025em; }
-nav .brand svg { display: block; width: 27px; height: 27px; }
+nav .brand { display: flex; align-items: center; gap: 7px; margin-inline: 6px; font-size: 18px; font-weight: 680; letter-spacing: -.025em; }
+nav .brand svg { display: block; width: 26px; height: 26px; }
+html.mac nav .brand { gap: 9px; margin: 0 8px 14px; }
+html.mac nav .brand svg { width: 27px; height: 27px; }
+html.win nav .item + .item { margin-top: 4px; }
 nav button.item, html.mac nav button.item {
   display: flex; align-items: center; gap: 11px; flex: none; padding: 0 10px;
   border: none; box-shadow: none; text-align: left; font-weight: 500;
@@ -34,6 +37,8 @@ nav .badge.accent { background: var(--accent); color: var(--accent-text); }
 
 /* At the bottom: whether the hub is there, and since when. */
 .hub-footer, html.mac .hub-footer { margin-top: auto; display: flex; text-align: left; align-items: center; gap: 10px; padding: 10px 12px; margin-inline: 0; border-radius: var(--radius-card); background: var(--subtle); flex: none; border: 0; box-shadow: none; }
+html.win .hub-footer { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 11px; padding-inline: 10px; }
+html.win .hub-footer > :first-child { justify-self: center; }
 nav .hub-footer.bypass { background: var(--caution-bg); color: var(--caution); }
 .permissions .bar { flex-wrap: wrap; margin-top: 10px; }
 .permissions .bar .text { flex-basis: 210px; }
@@ -50,13 +55,13 @@ html.mac .dot.err { color: var(--danger); }
 /* The narrow NavigationView: icons only, the small count in a corner. */
 @media (max-width: 760px) {
   html.win body { grid-template-columns: 54px minmax(0, 1fr); }
-  html.win nav { padding: 12px 6px; }
+  html.win nav { padding-inline: 6px; padding-bottom: 12px; }
   html.win nav .brand { justify-content: center; margin-inline: 0; }
   html.win nav .brand > span:last-child { display: none; }
   html.win nav .item { padding: 0; justify-content: center; }
   html.win nav .label { display: none; }
   html.win nav .badge { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; font-size: 9px; padding: 0 3px; }
-  html.win .hub-footer { justify-content: center; padding: 12px 0; }
+  html.win .hub-footer { grid-template-columns: 1fr; padding: 12px 0; }
   html.win .hub-footer .lines { display: none; }
   html.mac body { grid-template-columns: 166px minmax(0, 1fr); }
   html.mac nav { padding-inline: 8px; }
@@ -67,14 +72,14 @@ html.mac .dot.err { color: var(--danger); }
 /* --- the pages ------------------------------------------------------------------------ */
 
 main { overflow: hidden; position: relative; min-width: 0; }
-html.win main { background: var(--layer); border: 1px solid var(--stroke); border-right: none; border-bottom: none; border-top-left-radius: 8px; margin-top: 8px; }
+html.win main { background: var(--layer); }
 html.mac main { padding-top: 34px; background: color-mix(in srgb, var(--solid) 92%, transparent); }
-.page { --bottom: 32px; height: 100%; overflow-y: auto; padding: 24px 32px var(--bottom); scroll-padding-top: 12px; }
+.page { --bottom: 32px; height: 100%; overflow-y: auto; padding: var(--panel-top) 32px var(--bottom); scroll-padding-top: 12px; }
 html.mac .page { --bottom: 28px; padding: 6px 26px var(--bottom); scroll-padding-top: 8px; }
 .page > * { max-width: 1000px; margin-left: auto; margin-right: auto; }
 .page > div > * { max-width: 1000px; }
 @media (max-width: 850px) {
-  .page { --bottom: 20px; padding: 20px; }
+  .page { --bottom: 20px; padding-inline: 20px; }
   html.mac .page { padding-inline: 18px; }
   .broker { display: none; }
 }
@@ -86,12 +91,14 @@ html.mac .page { --bottom: 28px; padding: 6px 26px var(--bottom); scroll-padding
 
 .readonly { position: fixed; bottom: 12px; right: 16px; font-size: 12px; color: var(--quiet); background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius); padding: 4px 10px; }
 
-/* The page title, large as in WinUI; with what it needs on the right. */
-header.title { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; min-height: 40px; }
+/* On Windows the sidebar and page share a header row. */
+html.win nav .brand, header.title { min-height: 40px; margin-bottom: 16px; }
+header.title { display: flex; align-items: center; gap: 12px; }
 header.title h1 { flex: 1; font-size: 28px; font-weight: 600; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.mac header.title { min-height: 32px; margin-bottom: 18px; }
 html.mac header.title h1 { font-size: 23px; font-weight: 680; }
-.intro { margin-top: -6px; color: var(--quiet); }
+.intro { margin-top: 0; color: var(--quiet); }
+html.mac .intro { margin-top: -6px; }
 header.title h1.mono { font-family: var(--mono); }
 header.title .actions { display: flex; align-items: center; gap: 8px; flex: none; }
 
@@ -140,6 +147,7 @@ html.mac .tile.plain { background: #8e8e93; }
 
 .section { display: flex; align-items: center; gap: 8px; margin: 22px 0 9px 1px; }
 .page > header + div > .section:first-child, .page > header + .section { margin-top: 0; }
+html.win [role="tabpanel"] .section:first-child { margin-top: 0; }
 .section h2 { margin: 0; }
 .section .actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .count { font-size: 11px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; display: inline-grid; place-items: center; background: var(--subtle); color: var(--quiet); margin-bottom: 1px; }
