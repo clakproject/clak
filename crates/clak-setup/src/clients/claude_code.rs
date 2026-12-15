@@ -139,6 +139,10 @@ impl McpClient for ClaudeCodeClient {
         &self.command
     }
 
+    fn servers(&self) -> Vec<super::import::Found> {
+        super::import::from_file(self.name(), &self.path, "mcpServers")
+    }
+
     fn status(&self) -> ClientStatus {
         let exists = self.path.exists();
         if self.cli().is_none() && !exists {

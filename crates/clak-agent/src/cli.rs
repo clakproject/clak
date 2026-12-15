@@ -197,11 +197,17 @@ pub fn run<S: AsRef<str>>(
                 .and_then(|a| a.get("name"))
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            text = if flag(&response, "authorized") {
+            text = if flag(&response, "bypass_permissions") {
+                format!(
+                    "Clak bypasses permissions for {name}. Run 'clak list' to see available programs."
+                )
+            } else if flag(&response, "authorized") {
                 format!(
                     "Connected to Clak as {name}. Connected programs: {}. List them: clak list",
                     node_text(response.get("resources"))
                 )
+            } else if response.get("can_ask") == Some(&Value::Bool(false)) {
+                format!("Clak needs permission for {name}. This hub has no consent interface.")
             } else {
                 format!(
                     "Not connected yet: the first 'clak list' will ask the user for permission for {name}."
@@ -573,6 +579,20 @@ mod tests {
             "clak: 'revit delete' returned an error:\nwall not found\n"
         );
         assert_eq!(parse(&ran.out)["code"], "tool_error");
+    }
+
+    #[test]
+    fn status_describes_headless_access() {
+        for (bypass, message) in [
+            (true, "bypasses permissions"),
+            (false, "no consent interface"),
+        ] {
+            let hub = FakeHub::new(vec![FakeHub::response(json!({
+                "ok": true, "agent": {"name": "Codex"}, "authorized": bypass,
+                "bypass_permissions": bypass, "can_ask": false,
+            }))]);
+            assert!(clak(&hub, &["status"]).out.contains(message));
+        }
     }
 
     #[test]

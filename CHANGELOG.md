@@ -14,6 +14,26 @@ So the entries are grouped by `X.Y`:
 
 ## [Unreleased]
 
+### Added
+
+- The MCP tab finds servers in local profiles for Claude Code, Claude Desktop, Codex,
+  Cursor, Gemini CLI, LM Studio, VS Code and Windsurf. Review the source and select
+  the servers to import. Clak starts them only after you confirm the import.
+- For unattended sessions, turn on **Bypass permissions** in **Settings → General**
+  or run `clak-daemon --bypass-permissions` for one session. The desktop option stays
+  on across restarts. Agents can run enabled commands and change the configuration
+  without a prompt. Blocks still apply. Use `clak status` to check the mode.
+
+### Changed
+
+- If a local stdio server needs an open app, Clak retries automatically and keeps
+  your permissions. Select **Retry now** after you open the app. If the server has
+  no commands yet, select **Refresh now**.
+- Clak centers each consent window on the active screen, keeps it on top and requests
+  keyboard focus. Requests appear one at a time.
+- The desktop panel and web page show the scope of each permission. The editors
+  show errors next to the relevant controls and keep the main actions in view.
+
 ## [0.4] - 2026-12-05
 
 ### Added

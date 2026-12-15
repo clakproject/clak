@@ -8,7 +8,7 @@ const Editors = (() => {
 
   // The icons, drawn on 16 px like the Fluent glyphs and SF symbols they replace.
   const paths = {
-    server: '<rect x="2.5" y="2.5" width="11" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="11" height="4.5" rx="1.2"/><circle cx="5" cy="4.75" r=".6" fill="currentColor"/><circle cx="5" cy="11.25" r=".6" fill="currentColor"/>',
+    connector: '<rect x="2.5" y="2.5" width="11" height="4.5" rx="1.2"/><rect x="2.5" y="9" width="11" height="4.5" rx="1.2"/><circle cx="5" cy="4.75" r=".6" fill="currentColor"/><circle cx="5" cy="11.25" r=".6" fill="currentColor"/>',
     key: '<circle cx="5.5" cy="10.5" r="3"/><path d="m7.6 8.4 5.4-5.4M11 5l1.5 1.5M9.5 6.5 11 8"/>',
     api: '<circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="3.5" r="1.8"/><circle cx="12.5" cy="12.5" r="1.8"/><path d="M5.2 7.2 10.8 4.3M5.2 8.8l5.6 2.9"/>',
     plus: '<path d="M8 3v10M3 8h10"/>',
@@ -49,23 +49,12 @@ const Editors = (() => {
 
   // --- the tab pieces (next to those of panel-kit.js) --------------------------
 
-  // On Windows the Segoe Fluent Icons glyphs; on the Mac the drawings above.
-  const FLUENT = { key: "\ue8d7", connector: "\ue968", api: "\ue774", more: "\ue712", plus: "\ue710" };
-  const SVG = { key: "key", connector: "server", api: "api", more: "more", plus: "plus" };
-
-  const fluent = (name) => {
-    const node = el("span", { class: "glyph", "aria-hidden": "true" });
-    if (Clak.mac) node.innerHTML = icon(SVG[name]);
-    else node.textContent = FLUENT[name];
-    return node;
-  };
-
   /// The tile of a server or an API: colored on the Mac, faint with the glyph on Windows.
-  const tile = (name, tint) => el("span", { class: "tile", style: `--size:36px;--tint:${tint}` }, fluent(name));
+  const tile = (name, tint) => el("span", { class: "tile", style: `--size:36px;--tint:${tint}` }, glyph(name, "glyph"));
 
   /// The icon in front of a button's text ("＋ Add…").
   const buttonIcon = (name) => {
-    const node = fluent(name);
+    const node = glyph(name, "glyph");
     node.classList.add("ed-button-glyph");
     return node;
   };
@@ -127,7 +116,7 @@ const Editors = (() => {
 
   /// A card's "More" button; the items are requested on click, with the data of that moment.
   const moreButton = (items) => {
-    const button = el("button", { class: "icon-button", title: "More", "aria-label": "More", "aria-haspopup": "menu" }, fluent("more"));
+    const button = el("button", { class: "icon-button", title: "More", "aria-label": "More", "aria-haspopup": "menu" }, glyph("more", "glyph"));
     button.addEventListener("click", () => menu(button, items()));
     return button;
   };
@@ -145,8 +134,41 @@ const Editors = (() => {
     fit();
   };
 
+  const validation = (problem) => {
+    const hint = document.getElementById("validation");
+    if (hint.textContent !== (problem || "")) hint.textContent = problem || "";
+  };
+
+  // A single tab stop per group. Arrow keys move the selection and keep focus in the group.
+  const segments = (group, selected, change) => {
+    const buttons = [...group.querySelectorAll('[role="radio"]')];
+    const select = (current) => {
+      for (const button of buttons) {
+        button.classList.toggle("on", button === current);
+        button.setAttribute("aria-checked", String(button === current));
+        button.tabIndex = button === current ? 0 : -1;
+      }
+    };
+    select(selected);
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        if (button.tabIndex === 0) return;
+        select(button);
+        change(button.id);
+      });
+    }
+    group.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      const next = buttons[(buttons.indexOf(e.target) + step + buttons.length) % buttons.length];
+      next.click();
+      next.focus();
+    });
+  };
+
   /// An invoke error as text (empty: nothing to say).
   const message = (error) => (typeof error === "string" ? error : error?.message || String(error || ""));
 
-  return { icon, glyph, plural, cliFrom, tile, buttonIcon, menu, closeMenu, moreButton, listenHere, fitToContent, message };
+  return { icon, glyph, plural, cliFrom, tile, buttonIcon, menu, closeMenu, moreButton, listenHere, fitToContent, validation, segments, message };
 })();

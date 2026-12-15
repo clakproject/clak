@@ -4,6 +4,7 @@
 use crate::mcp_http::{Elicit, McpError, McpHttp};
 use crate::mcp_stdio::McpStdio;
 use serde_json::{Map, Value};
+use std::time::Duration;
 use tokio::sync::broadcast;
 
 // Always behind an `Arc`, one per connector: the size of the larger variant costs nothing.
@@ -21,10 +22,13 @@ impl McpClient {
         }
     }
 
-    pub async fn list_tools(&self) -> Result<Vec<Map<String, Value>>, McpError> {
+    pub async fn refresh_tools(
+        &self,
+        retry: Duration,
+    ) -> Result<Vec<Map<String, Value>>, McpError> {
         match self {
             McpClient::Http(c) => c.list_tools().await,
-            McpClient::Stdio(c) => c.list_tools().await,
+            McpClient::Stdio(c) => c.refresh_tools(retry).await,
         }
     }
 

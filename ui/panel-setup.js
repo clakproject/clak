@@ -123,7 +123,7 @@ const Setup = (() => {
       Kit.section("Skills", { help: "Teach each coding agent on this computer to use clak", right: copySkill }),
       skills.length
         ? group(skills.map((s) => row(s, "skill", true, false)))
-        : Clak.mac ? Kit.empty("skill", "None", "Without clak next to this app there's no skill to install") : null,
+        : Clak.mac ? Kit.empty("skill", "No skills available", "Check that the clak executable is next to this app.") : null,
       Kit.section("MCP clients", {
         help: "For agents without a shell: an MCP server with three fixed tools (programs, commands, run). A changed file is backed up as .clak-bak.",
         right: clientsRight,

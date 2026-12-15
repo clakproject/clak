@@ -158,7 +158,9 @@ impl Hub {
         broker.run(|c| {
             c.log(format!(
                 "listening — programs ws://127.0.0.1:{ws_port}  agents {control}{}",
-                if can_ask {
+                if c.bypass.is_some() {
+                    "  (permission bypass enabled)"
+                } else if can_ask {
                     ""
                 } else {
                     "  (no interface: no new permissions)"

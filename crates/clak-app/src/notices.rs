@@ -51,19 +51,22 @@ pub fn between(before: Option<&Value>, after: &Value) -> Changes {
         ..Changes::default()
     };
     let notices = &mut changes.notices;
+    let bypass = after["broker"]["bypass_permissions"] == true;
 
     for resource in list(after, "resources")
         .iter()
         .filter(|r| !has(before, "resources", text(r, "id")))
     {
         let info = &resource["resource"];
+        let name = text(resource, "name");
+        let title = text(info, "title");
         notices.push(Notice {
             title: format!("{} connected", text(info, "app")),
-            text: format!(
-                "“{}” is available to agents as “{}”. Each one will have to ask your permission to use it.",
-                text(info, "title"),
-                text(resource, "name")
-            ),
+            text: if bypass {
+                format!("Agents can use “{name}” without permission prompts.")
+            } else {
+                format!("Agents need your permission to use “{title}” as “{name}”.")
+            },
         });
     }
     let agent = |state: &Value, grant: &Value| {
@@ -93,16 +96,18 @@ pub fn between(before: Option<&Value>, after: &Value) -> Changes {
         let Some(resource) = find(before, "resources", text(grant, "resource_id")) else {
             continue;
         };
+        let name = agent(before, grant);
+        let app = text(&resource["resource"], "app");
         notices.push(Notice {
             title: format!(
                 "“{}” no longer in use",
                 text(&resource["resource"], "title")
             ),
-            text: format!(
-                "{} can no longer use {}.",
-                agent(before, grant),
-                text(&resource["resource"], "app")
-            ),
+            text: if bypass {
+                format!("{name} can reconnect to {app} without a permission prompt.")
+            } else {
+                format!("{name} can no longer use {app}.")
+            },
         });
     }
     // Commands new or changed since the user approved them: once per program, until they are
@@ -120,7 +125,7 @@ pub fn between(before: Option<&Value>, after: &Value) -> Changes {
         else {
             continue;
         };
-        if count == 0 || was > 0 {
+        if bypass || count == 0 || was > 0 {
             continue;
         }
         notices.push(Notice {
@@ -176,12 +181,17 @@ pub fn plural(n: usize, one: &str, many: &str) -> String {
 
 /// "1 agent · 1 program · 1 permission".
 pub fn headline(state: &Value) -> String {
-    [
+    let counts = [
         plural(list(state, "sessions").len(), "agent", "agents"),
         plural(list(state, "resources").len(), "program", "programs"),
         plural(list(state, "grants").len(), "permission", "permissions"),
     ]
-    .join(" · ")
+    .join(" · ");
+    if state["broker"]["bypass_permissions"] == true {
+        format!("Permissions bypassed · {counts}")
+    } else {
+        counts
+    }
 }
 
 /// A connected agent and the programs it may use, as the menu shows them.
@@ -321,6 +331,24 @@ mod tests {
         // Still to review: no new notice, however many more.
         assert!(between(Some(&state(2)), &state(3)).notices.is_empty());
         assert!(between(Some(&state(1)), &state(0)).notices.is_empty());
+    }
+
+    #[test]
+    fn bypass_notices_explain_automatic_access() {
+        let empty = json!({"broker": {"bypass_permissions": true}, "commands": [{"key":"app:k", "to_review": 0}]});
+        let active = json!({
+            "broker": empty["broker"],
+            "resources": [{"id": "r", "name": "notes", "resource": {"app": "Notes", "title": "List"}}],
+            "sessions": [{"id": "s", "label": "Agent"}],
+            "grants": [{"id": "g", "resource_id": "r", "session_id": "s"}],
+            "commands": [{"key": "app:k", "label": "Notes", "to_review": 1}],
+        });
+        let added = between(Some(&empty), &active);
+        assert_eq!(added.notices.len(), 2);
+        assert!(added.notices[0].text.contains("without permission prompts"));
+        let removed = between(Some(&active), &empty);
+        assert!(removed.notices[0].text.contains("can reconnect"));
+        assert!(headline(&active).contains("Permissions bypassed"));
     }
 
     #[test]

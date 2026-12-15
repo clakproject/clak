@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Let the AI agents on your computer use your programs.</strong><br>
-  Claude Code, Codex, Gemini CLI, OpenCode… work with what is open in your desktop programs, with your MCP servers and your REST APIs, all from one command line.
+  Claude Code, Codex, Gemini CLI and OpenCode can use your desktop programs, MCP servers and REST APIs from one command line.
 </p>
 
 <p align="center">
@@ -45,44 +45,42 @@
   <tr>
     <td width="50%" valign="top">
       <h3>🧩 Your programs, as they are right now</h3>
-      An open program connects to Clak and offers the commands that fit its state: what is
-      open, what is selected, what can be done right now. The agent works on the file you
-      have open, not on a copy.
+      An open program offers commands for the current document and selection.
+      The agent works on your open file.
     </td>
     <td width="50%" valign="top">
       <h3>⌨️ One command line for everything</h3>
-      <code>clak list</code> shows what an agent can use, <code>clak &lt;program&gt; -h</code>
-      its commands, and the calls compose in scripts and pipes: what would take an agent
-      several MCP turns takes one command line, without filling its context. Clak installs a
-      skill that teaches agents this.
+      Use <code>clak list</code> to see available programs.
+      Run <code>clak &lt;program&gt; -h</code> for commands. Clak installs a skill that
+      teaches agents to combine calls in scripts and pipes.
     </td>
   </tr>
+
   <tr>
     <td width="50%" valign="top">
       <h3>🔌 MCP servers and REST APIs too</h3>
-      MCP servers over HTTP, with a token or OAuth, or local ones over stdio; REST APIs from
-      their OpenAPI description or by hand. Once connected they are programs like the others,
-      under a name of your choice: <code>clak github</code>, <code>clak weather</code>.
+      Import MCP servers from other apps, or add an HTTP address or a local stdio command.
+      Add REST APIs from OpenAPI or by hand. Choose a name such as <code>clak github</code>
+      or <code>clak weather</code>.
     </td>
     <td width="50%" valign="top">
       <h3>🛡️ You decide what runs</h3>
-      An agent asks before it uses a program, and each command is yours to set: always
-      approved, asking every time, or disabled. Who is asking is read from the system, not
-      from what the agent says. Agents that only speak MCP reach the same programs through
-      <code>clak-shim</code>.
+      By default, Clak asks before an agent uses a program. You can approve a command,
+      require consent for each call or disable it. For unattended sessions, you can
+      enable automatic approval.
     </td>
   </tr>
+
   <tr>
     <td width="50%" valign="top">
       <h3>👀 Everything in view</h3>
-      The panel shows which programs are connected, which agent is using which, and every
-      command they run, with its result and how long it took.
+      The panel shows which agents use each program. Each call includes its result and duration.
     </td>
     <td width="50%" valign="top">
       <h3>🖥️ At home on each system</h3>
-      In the Windows tray and the Mac menu bar, with the system's notifications, Mica on
-      Windows 11 and glass on the Mac. On Linux, for servers and containers,
-      <a href="docs/linux.md">the hub without an interface</a>.
+      Open Clak from the Windows tray or Mac menu bar. Clak uses system notifications,
+      Mica on Windows 11 and glass on the Mac. On Linux, run
+      <a href="docs/linux.md">the standalone hub</a>.
     </td>
   </tr>
 </table>
@@ -118,13 +116,48 @@ flowchart LR
    servers and REST APIs are connected from the panel.
 2. **An agent finds them** with `clak list`, and reads a program's commands with
    `clak <program> -h`.
-3. **It runs a command**: the command runs in the program, and its result comes back on the
-   agent's command line, ready for the next one.
-4. **You follow it in the panel**: who is using what, and every call with its result.
+3. **The program runs the command** and sends the result back to the agent.
+4. **The panel shows each call**, the agent, the program and the result.
 
-The first time an agent uses a program, Clak asks you; who is asking is read from the system,
-not from what the agent says. The hub listens on loopback only, behind a token, and keeps
-secrets in the keychain on the Mac and with DPAPI on Windows.
+Clak identifies the agent from the system process tree. Agents that use MCP can connect
+through `clak-shim`. The hub listens on loopback and requires a token. Clak stores secrets
+in the Mac keychain or protects them with DPAPI on Windows.
+
+### MCP servers on this computer
+
+Open **MCP** to find servers in the local profiles of other apps. Clak checks Claude Code,
+Claude Desktop, VS Code, Cursor, Windsurf, Gemini CLI, Codex and LM Studio. Clak reads
+configuration files. It does not scan network ports or start programs during discovery.
+
+Select **Review** or **Import** to see the source and command or address for each server.
+Select only servers you trust. Import starts those programs or connects to those addresses.
+It can also copy environment variables and bearer tokens. If a server needs manual setup,
+use **Add server**.
+
+Some stdio servers need an open desktop app. Clak retries after 5 seconds and increases
+the delay to at most 1 minute. Open the app and select **Retry now** to skip the delay.
+If the server connects but has no commands, use **Refresh now** to check again.
+
+Clak keeps the previous command list and permissions if the connection fails.
+It never repeats a command after a lost connection. Check the result before you repeat
+the command yourself.
+
+### Permissions
+
+By default, the first request for access opens a window at the center of the active screen.
+Clak brings it to the front and shows one request at a time.
+
+For unattended use, open **Settings → General** and enable **Bypass permissions**.
+This option stays on across restarts. Use it only if you trust every agent and local program
+that can reach Clak. Clak automatically approves connections, enabled commands, configuration
+changes and simple MCP confirmations. Agents can add and run local programs.
+
+This option applies to new requests. Blocks and disabled commands still apply.
+Forms and browser sign-ins still need you.
+
+Use `clak status` to check the mode. If you turn the option off, automatic grants expire.
+Changes that agents already made stay in effect. For a single daemon session, use
+`clak-daemon --bypass-permissions` as described in [Clak on Linux](docs/linux.md).
 
 ## Screenshots
 
@@ -144,8 +177,8 @@ secrets in the keychain on the Mac and with DPAPI on Windows.
     </td>
   </tr>
   <tr>
-    <td align="center"><sub><b>The panel</b>: what is connected and who is using it</sub></td>
-    <td align="center"><sub><b>A question</b>: an agent's first call to a new command</sub></td>
+    <td align="center"><sub><b>The panel</b> shows who uses each program.</sub></td>
+    <td align="center"><sub><b>A request</b> for the first call to a new command.</sub></td>
   </tr>
 </table>
 
@@ -158,9 +191,9 @@ secrets in the keychain on the Mac and with DPAPI on Windows.
     <th>Linux</th>
   </tr>
   <tr>
-    <td valign="top">x64 installer, per user, without administrator rights<br><code>Clak_&lt;version&gt;_x64-setup.exe</code></td>
-    <td valign="top">Apple silicon, signed with a Developer ID and notarized<br><code>Clak_&lt;version&gt;_aarch64.dmg</code></td>
-    <td valign="top">x64 and ARM, linked statically: <code>clak</code>, <code>clak-shim</code> and <code>clak-daemon</code><br><code>clak_&lt;version&gt;_linux_x64.tar.gz</code></td>
+    <td valign="top">Per-user x64 installer without administrator rights.<br><code>Clak_&lt;version&gt;_x64-setup.exe</code></td>
+    <td valign="top">Apple silicon, signed with a Developer ID and notarized.<br><code>Clak_&lt;version&gt;_aarch64.dmg</code></td>
+    <td valign="top">Static binaries for x64 and ARM include <code>clak</code>, <code>clak-shim</code> and <code>clak-daemon</code>.<br><code>clak_&lt;version&gt;_linux_x64.tar.gz</code></td>
   </tr>
 </table>
 
@@ -168,21 +201,21 @@ secrets in the keychain on the Mac and with DPAPI on Windows.
   <a href="https://github.com/clakproject/clak/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/badge/Download-latest%20release-2F5BEA?style=for-the-badge"></a>
 </p>
 
-The app sets up what the agents need: the skill that teaches them `clak`, `clak` in the PATH,
-the MCP clients, the start with the system. Then it keeps itself up to date. On Linux the questions are answered on a web page or in the daemon's
-terminal: see [Clak on Linux](docs/linux.md).
+The app sets up the agent skill, `clak` in the PATH, MCP clients and automatic startup.
+It keeps itself up to date. For terminal, web and unattended sessions, see
+[Clak on Linux](docs/linux.md).
 
 ## Extensions
 
 A desktop program joins Clak through an extension, which connects over a WebSocket on
 loopback and offers its commands.
 
-- [Writing an extension](docs/extensions.md): the guide, with the same minimal extension in
-  [Python, JavaScript and C#](examples/), and in Rust with `clak-kit`.
-- [The Clak extension protocol](docs/protocol.md): every message.
+- The [extension guide](docs/extensions.md) includes examples in
+  [Python, JavaScript and C#](examples/) and in Rust with `clak-kit`.
+- The [Clak extension protocol](docs/protocol.md) describes every message.
 
-The protocol version is `clak_wire::PROTOCOL`. It changes only when an extension written for
-the previous one would stop working, and the specification changes with it.
+The protocol version is `clak_wire::PROTOCOL`. Clak updates the version and specification
+for changes that break compatibility with older extensions.
 
 ## Documentation
 
@@ -204,14 +237,14 @@ cargo test
 cargo build -p clak-app    # the app, with Tauri: not among the default members
 ```
 
-The crates, the checks of CI, trying Clak without touching your own, and the release are in
-[Developing Clak](docs/development.md).
+The [development guide](docs/development.md) covers the crates, CI, tests with an
+isolated configuration and the release process.
 
 ## License
 
-MIT: see [LICENSE](LICENSE). The dependencies' notices are written by `scripts/notices.mjs` for
-every installer and go next to the app as `THIRD-PARTY-NOTICES.txt`, with `LICENSE.txt`; in
-the Linux archives, next to the binaries.
+Clak uses the [MIT license](LICENSE). The release script `scripts/notices.mjs` writes
+the dependency notices to `THIRD-PARTY-NOTICES.txt`. Each release includes this file
+and `LICENSE.txt` next to the app or the Linux binaries.
 
 <br>
 

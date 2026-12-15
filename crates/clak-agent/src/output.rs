@@ -161,11 +161,11 @@ Options:
                      A result over 25,000 characters goes to a file anyway: '-o -' prints it
   --wait SECONDS     how long to wait (including for the user's answer); default 110
 
-Permissions: the first time an agent uses clak, and the first time it uses each program,
-Clak asks the user for permission in its own window; then each command the user hasn't
-approved asks too, showing what it sends. The command waits for the answer; meanwhile clak
-says so on stderr. If the user refuses, or blocks the program for you, do not retry until
-they ask you to. If they do not answer, ask them whether they are at the computer.
+By default, Clak asks the user for permission on first use of Clak and each program.
+It asks again for each command without approval. The command waits and reports progress
+on stderr. With permission bypass, Clak approves requests automatically. Use 'clak status'
+to check. Blocks and disabled commands still apply. If the user refuses, wait until they
+ask you to retry. If they do not answer, ask them whether they are at the computer.
 Clak identifies who is asking by walking up the process tree: run clak directly,
 {chain}
 

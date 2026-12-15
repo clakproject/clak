@@ -93,19 +93,19 @@
       items: g.items.map((a) => card(a, manage)),
     }));
     Kit.replace(list,
-      Kit.section("REST APIs", {
+      Kit.section("Configured APIs", {
         count: apis.length,
         help: Clak.mac
           ? "Agents see each API as a program, with a command per endpoint. Keys and tokens stay in your keychain."
           : "Agents see each API as a program, with a command per endpoint. Keys and tokens stay encrypted for your Windows user.",
       }),
-      apis.length === 0 ? Kit.empty("api", "None") : Kit.groups("clak.apis.closed", groups));
+      apis.length === 0 ? Kit.empty("api", "No REST APIs yet", manage ? "Load an OpenAPI document or add the endpoints you need." : "This hub has no APIs.") : Kit.groups("clak.apis.closed", groups));
   };
 
   Panel.tab({
     id: "apis",
     title: "APIs",
-    icon: Kit.navIcon("api", TINT),
+    icon: "api",
     order: 50,
     count: (s) => (s.apis || []).length,
     alert: (s) => D.attention(s).filter((n) => n.kind === "api").length,
@@ -115,11 +115,11 @@
       add = el("button", {
         class: "accent",
         title: "From an OpenAPI document, or endpoint by endpoint",
-        "aria-label": "Add…",
+        "aria-label": "Add API…",
         onclick: () => run("api_open", { id: null, signIn: false }),
-      }, E.buttonIcon("plus"), "Add…");
+      }, E.buttonIcon("plus"), "Add API…");
       list = el("div");
-      page.append(Kit.title("APIs", add), list);
+      page.append(Kit.title("REST APIs", add), list);
     },
 
     render(s, c) {

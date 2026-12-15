@@ -182,6 +182,10 @@ impl McpClient for JsonFileClient {
         &self.command
     }
 
+    fn servers(&self) -> Vec<super::import::Found> {
+        super::import::from_file(self.name(), &self.file(), &self.section)
+    }
+
     fn status(&self) -> ClientStatus {
         let path = self.file();
         if !self.installed() {

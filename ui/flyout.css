@@ -7,11 +7,8 @@
 html, body { overflow: hidden; }
 body { display: flex; flex-direction: column; max-height: 100vh; }
 header, footer { flex: none; }
-html.win body { border: 1px solid var(--stroke); border-radius: 8px; }
-/* On the Mac the light popover glass lets the desktop through as a murky grey: a white veil
-   makes it the frosted white of the system's own popovers. The dark glass needs none. */
-html.mac body { background: rgba(255, 255, 255, 0.6); }
-@media (prefers-color-scheme: dark) { html.mac body { background: none; } }
+html.win body { border: 1px solid var(--stroke); border-radius: 10px; }
+body { background: color-mix(in srgb, var(--solid) 90%, transparent); }
 html.solid body { background: var(--solid); }
 
 .lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
@@ -19,19 +16,21 @@ html.solid body { background: var(--solid); }
 .title { font-weight: 500; }
 .quiet { color: var(--quiet); font-size: 12px; }
 
-header { display: flex; gap: 12px; align-items: center; padding: 14px 16px 10px; }
+header { display: flex; gap: 10px; align-items: center; padding: 14px 16px 12px; }
+header .logo svg { display: block; width: 29px; height: 29px; }
+header .dot { order: 2; }
 html.mac header { padding: 12px 14px 8px; }
 .name { font-weight: 600; font-size: 15px; }
 .dot { width: 10px; height: 10px; border-radius: 5px; background: var(--faint); flex: none; }
 .dot.idle { background: var(--accent); }
 .dot.linked { background: #35C76B; }
 .dot.pending { background: #F2A900; }
+#bypass { flex: none; margin: 4px 12px 8px; padding: 8px; background: var(--caution-bg); color: var(--caution); }
 
 section { padding: 0 10px; overflow-y: auto; flex: 0 1 auto; min-height: 0; }
 #agents { padding-bottom: 8px; }
 
-/* The Segoe Fluent Icons glyphs, as in the panel (on the Mac, drawings). */
-.glyph { display: inline-grid; place-items: center; font: normal 16px/1 "Segoe Fluent Icons", "Segoe MDL2 Assets"; flex: none; }
+.glyph { display: inline-grid; place-items: center; line-height: 1; flex: none; }
 .glyph svg { width: 16px; height: 16px; display: block; }
 
 /* The tiles, as in the panel: the program's own icon when it has one. */
@@ -64,7 +63,7 @@ html.mac .agent { border: none; box-shadow: 0 0 0 0.5px var(--stroke), 0 1px 2px
 .chevron { color: var(--faint); font-size: 18px; line-height: 1; padding: 0 2px 2px; }
 
 /* The programs: indented under the agent's icon, with the line that joins them. */
-.programs { position: relative; margin: 0 0 2px 24px; padding-left: 10px; }
+.programs { position: relative; margin: 0 0 2px 18px; padding-left: 8px; }
 .programs::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 10px; width: 1.5px; border-radius: 1px; background: var(--stroke); }
 .program { display: flex; align-items: center; gap: 4px; }
 .program .hit { flex: 1; gap: 9px; padding: 5px 6px; }
@@ -76,9 +75,9 @@ html .program > button.hit:hover:not(:disabled), html .agent-row > button.hit:ho
 
 .agent-row { display: flex; align-items: center; gap: 4px; }
 .agent-row > .hit { flex: 1; min-width: 0; }
-.program .lines .title { font-weight: 400; }
-button.revoke { flex: none; font-size: 12px; min-height: 22px; padding: 1px 10px 2px; margin-right: 4px; }
-html.mac button.revoke { min-height: 20px; border-radius: 10px; }
+.program .lines .title { font-weight: 500; font-size: 13px; }
+button.revoke { flex: none; font-size: 12px; min-height: 26px; padding: 1px 8px 2px; margin-right: 4px; }
+html.mac button.revoke { min-height: 26px; padding: 2px 8px; }
 button.revoke:hover:not(:disabled) { color: var(--danger); }
 
 #pending { padding-bottom: 6px; }

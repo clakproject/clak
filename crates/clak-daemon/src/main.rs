@@ -3,6 +3,7 @@
 //! ```text
 //!     clak-daemon                  no interface: every new permission is denied
 //!     clak-daemon --ask            the questions appear here, answered y/n
+//!     clak-daemon --bypass-permissions   allow requests without a prompt for this run
 //!     clak-daemon --web            the questions on a web page, at 127.0.0.1:7780
 //!         [--port <n>]             another port
 //!         [--url <base>]           the address in the agents' links, when the page is
@@ -20,8 +21,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::Duration;
 
-const USAGE: &str =
-    "usage: clak-daemon [--ask | --web [--port <n>] [--url <base>] | --set-password]";
+const USAGE: &str = "usage: clak-daemon [--ask | --bypass-permissions | --web [--port <n>] [--url <base>] | --set-password]";
 
 /// On the web page a question waits longer than in a window: the user has to get to it.
 const WEB_TIMEOUT: Duration = Duration::from_secs(600);
@@ -38,6 +38,7 @@ fn log(text: &str) {
 #[derive(Debug, Default, PartialEq)]
 struct Args {
     ask: bool,
+    bypass_permissions: bool,
     web: bool,
     port: Option<u16>,
     url: Option<String>,
@@ -50,6 +51,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--ask" => parsed.ask = true,
+            "--bypass-permissions" => parsed.bypass_permissions = true,
             "--web" => parsed.web = true,
             "--set-password" => parsed.set_password = true,
             "--port" => {
@@ -72,9 +74,16 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
             other => return Err(format!("unknown option: {other}")),
         }
     }
-    let modes = [parsed.ask, parsed.web, parsed.set_password];
+    let modes = [
+        parsed.ask,
+        parsed.web,
+        parsed.set_password,
+        parsed.bypass_permissions,
+    ];
     if modes.iter().filter(|&&on| on).count() > 1 {
-        return Err("--ask, --web and --set-password go one at a time".into());
+        return Err(
+            "Choose only one of --ask, --web, --set-password and --bypass-permissions.".into(),
+        );
     }
     if !parsed.web && (parsed.port.is_some() || parsed.url.is_some()) {
         return Err("--port and --url go with --web".into());
@@ -101,6 +110,7 @@ async fn main() {
     }
 
     let mut options = clak_host::options();
+    options.bypass_permissions = args.bypass_permissions;
     if args.ask {
         options.consent = Some(Arc::new(console::ConsolePrompt::new(
             options.consent_timeout,
@@ -219,6 +229,10 @@ mod tests {
     fn the_options() {
         assert_eq!(args(""), Ok(Args::default()));
         assert_eq!(args("--ask").map(|a| a.ask), Ok(true));
+        assert!(args("--bypass-permissions").unwrap().bypass_permissions);
+        assert!(args("--bypass-permissions --web").is_err());
+        assert!(args("--bypass-permissions --ask").is_err());
+        assert!(args("--set-password --bypass-permissions").is_err());
         let web = args("--web --port 9000 --url https://box.example.ts.net/").unwrap();
         assert!(web.web);
         assert_eq!(web.port, Some(9000));

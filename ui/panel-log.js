@@ -25,7 +25,7 @@
       row.node.classList.toggle("hidden", !show);
       if (show) visible++;
     }
-    empty.textContent = rows.length === 0 ? "Empty" : "No matches";
+    empty.textContent = rows.length === 0 ? "No activity yet" : "No events match this filter";
     empty.classList.toggle("hidden", visible > 0);
   };
 
@@ -75,16 +75,16 @@
   Panel.tab({
     id: "log",
     title: "Log",
-    icon: Kit.navIcon("log", Kit.TINTS.log),
+    icon: "log",
     order: 60,
     mount(page) {
       page.classList.add("fill");
-      filter = el("input", { type: "search", placeholder: "Filter", "aria-label": "Filter", spellcheck: "false",
+      filter = el("input", { type: "search", placeholder: "Filter events", "aria-label": "Filter events", spellcheck: "false",
         title: "Connections, permissions, revocations. Command contents are never logged." });
       filter.addEventListener("input", refresh);
       const box = el("label", { class: "search" }, Kit.icon("search"), filter);
       list = el("div", { class: "log-list" + (Clak.mac ? " selectable" : ""), role: "listbox", "aria-label": "Log", "aria-multiselectable": "true", tabindex: "0" });
-      empty = el("div", { class: "log-empty" }, "Empty");
+      empty = el("div", { class: "log-empty", role: "status" }, "No activity yet");
       // Ctrl+C copies the selected rows, with the time, as they read.
       list.addEventListener("keydown", (e) => {
         if (Clak.mac || !(e.ctrlKey && e.key.toLowerCase() === "c")) return;
@@ -93,7 +93,7 @@
         Kit.copy(picked.map((r) => `${r.time}  ${r.text}`).join("\r\n"));
         e.preventDefault();
       });
-      page.append(Kit.title("Log", box, Clak.mac ? null : Kit.iconButton("trash", "Clear", clear)),
+      page.append(Kit.title("Activity log", box, Kit.iconButton("trash", "Clear all events in this panel", clear)),
         el("div", { class: "card group log" }, list, empty));
     },
     shown() {

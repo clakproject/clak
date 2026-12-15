@@ -105,7 +105,7 @@ Exported 214 objects (3 collections) to out/pavilion.glb, 18.4 MB.</script>
     const shot = new URLSearchParams(location.search).get("shot") || "hero";
     const MARGIN = 56; // room for the shadow
     const PANEL = { width: 920, height: 640 };
-    const CONSENT = { width: 500, height: 520 };
+    const CONSENT = { width: 540, height: 520 };
     const TERMINAL = { width: 800 };
 
     const stage = document.getElementById("stage");
@@ -154,7 +154,7 @@ Exported 214 objects (3 collections) to out/pavilion.glb, 18.4 MB.</script>
       layout.push(["terminal", terminal(MARGIN, MARGIN + 70)]);
     }
     // The panel further down: the programs connected, with who is using each one.
-    if (shot === "programs") layout.push(["panel", page("../../ui/panel.html?scroll=Connected%20programs#status", PANEL, MARGIN, MARGIN, true)]);
+    if (shot === "programs") layout.push(["panel", page("../../ui/panel.html?scroll=Connected%20programs#status", { ...PANEL, height: 624 }, MARGIN, MARGIN, true)]);
     if (shot === "consent") layout.push(["consent", page("../../ui/consent.html?id=q1", CONSENT, MARGIN, MARGIN, false)]);
 
     // The question's window is as tall as what it says: the page asks, as in the app.

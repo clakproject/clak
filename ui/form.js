@@ -49,8 +49,8 @@ const ClakForm = (() => {
   /// One field: its label, its control, what it's for, and its error.
   const field = (f, el) => {
     const id = `field-${++count}`;
-    const problem = el("div", { class: "field-error", role: "alert" });
-    const describe = f.description ? el("div", { class: "field-hint quiet" }, f.description) : null;
+    const problem = el("div", { id: `${id}-error`, class: "field-error" });
+    const describe = f.description ? el("div", { id: `${id}-hint`, class: "field-hint quiet" }, f.description) : null;
     const optional = f.required ? null : el("span", { class: "field-optional" }, " (optional)");
     const label = () => el("label", { class: "field-label", for: id }, f.title, optional);
     let control;
@@ -74,7 +74,7 @@ const ClakForm = (() => {
         inputs.push(radio);
         return el("label", { class: "field-check" }, radio, el("span", null, o.label));
       });
-      control = el("div", { class: "field-options", role: "radiogroup" }, radios);
+      control = el("div", { class: "field-options", role: "radiogroup", "aria-label": f.title, "aria-required": "true" }, radios);
       read = () => {
         const chosen = inputs.find((r) => r.checked);
         return chosen ? { value: chosen.value } : { error: `“${f.title}” is required.` };
@@ -107,7 +107,7 @@ const ClakForm = (() => {
         inputs.push(box);
         return el("label", { class: "field-check" }, box, el("span", null, o.label));
       });
-      control = el("div", { class: "field-options many" }, boxes);
+      control = el("div", { class: "field-options many", role: "group", "aria-label": f.title }, boxes);
       read = () => {
         const values = inputs.filter((b) => b.checked).map((b) => b.value);
         if (!values.length) return f.required ? { error: `“${f.title}” is required.` } : {};
@@ -170,14 +170,24 @@ const ClakForm = (() => {
     return finish(el("div", { class: "field" }, label(), control, describe, problem));
 
     function finish(node) {
+      for (const input of inputs) {
+        input.setAttribute("aria-describedby", describe ? `${describe.id} ${problem.id}` : problem.id);
+        if (f.required && !input.matches('[type="checkbox"], [type="radio"]')) input.required = true;
+      }
+      const error = (message) => {
+        problem.textContent = message || "";
+        node.classList.toggle("wrong", !!message);
+        for (const input of inputs) input.setAttribute("aria-invalid", String(!!message));
+      };
+      node.addEventListener("input", () => {
+        if (problem.textContent) error(read().error);
+      });
       return {
         field: f,
         node,
         read,
-        error: (message) => {
-          problem.textContent = message || "";
-          node.classList.toggle("wrong", !!message);
-        },
+        error,
+        focus: () => inputs[0]?.focus(),
         disable: (off) => {
           for (const input of inputs) input.disabled = off;
         },
@@ -197,7 +207,10 @@ const ClakForm = (() => {
         for (const row of rows) {
           const result = row.read();
           row.error(result.error);
-          if (result.error && !error) error = result.error;
+          if (result.error && !error) {
+            error = result.error;
+            row.focus();
+          }
           if (result.value !== undefined) content[row.field.name] = result.value;
         }
         return { content, error };

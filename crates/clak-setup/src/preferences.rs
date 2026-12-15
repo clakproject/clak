@@ -1,7 +1,5 @@
 //! The app's preferences, in a JSON file in the hub's folder (next to the shim chosen by
-//! hand): `win.json` on Windows, `mac.json` on the Mac. They only concern how the app
-//! presents itself and when it starts: none touches permissions, which are granted only in
-//! the consent windows.
+//! hand). Windows uses `win.json`. The Mac uses `mac.json`.
 
 use crate::Result;
 use serde_json::{Map, Value};
@@ -36,6 +34,15 @@ impl Preferences {
 
     pub fn path(&self) -> PathBuf {
         file(&self.home)
+    }
+
+    /// Only an explicit true value can skip permission requests.
+    pub fn bypass_permissions(&self) -> bool {
+        self.read("bypassPermissions").unwrap_or(false)
+    }
+
+    pub fn set_bypass_permissions(&self, value: bool) -> Result<()> {
+        self.write("bypassPermissions", Some(value))
     }
 
     /// A notice from the tray when a program connects, or an agent starts or stops using it.

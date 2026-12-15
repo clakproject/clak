@@ -1,15 +1,7 @@
-//! The hub's questions, as windows. It is the only place where a permission is born.
-//!
-//! They appear in the corner near the tray (bottom right on Windows, top right below the
-//! menu bar on the Mac), above the other windows, but without taking focus: an Enter
-//! typed in another window must not be able to answer on the user's behalf.
-//! For the same reason the buttons light up after a moment (the page does it), and neither
-//! of them is the default. Closing it is a no. Several questions at once stack up, and each
-//! says which it is of how many ("1 of 3").
-//!
-//! A question is built out of sight and appears once its page has taken its measure: before,
-//! the window would show its empty frame (white, on Windows, while its WebView2 starts), then
-//! move and change height under the user's eyes.
+//! The hub shows one question at a time, in order of arrival. Each window takes focus
+//! in the center of the active screen after its page reports its size.
+//! The buttons have a short delay and no default. A keystroke or click meant for
+//! the previous window cannot accept the next request. A close counts as a refusal.
 //!
 //! A command's question says how far a yes goes: this call, the command for the agent's
 //! session, or approved in Clak; the questions about a program can also block it for the
@@ -18,11 +10,8 @@
 //! goes with it. The yes to use a program holds for the agent's session only: nothing makes
 //! it standing. When a program first connects, its commands can be approved with the yes.
 //!
-//! An MCP server's question halfway through a command (elicitation) can be a form: the user
-//! clicks into the window to type, since it doesn't take the focus by itself, and what they
-//! send is checked here against the form before it goes. Or it can be a page: the window
-//! shows the address and opens it in the system's browser, never in a webview, only when
-//! the user says so; for a command waiting for it, the window then waits with "Continue".
+//! An MCP server can ask for a form or a browser page. Clak checks the form before
+//! it sends the data. Only the user can open the page in the system browser.
 
 use clak_hub::consent::BoxFuture;
 use clak_hub::{Asks, Choices, ConsentPrompt, ConsentRequest, Elicited, Reply};
@@ -31,12 +20,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{
-    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
 };
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
-const WIDTH: f64 = 500.0;
+const WIDTH: f64 = 540.0;
 const GAP: f64 = 12.0;
 /// The height a question has until its page says how tall it is.
 const HEIGHT: f64 = 420.0;
@@ -54,8 +44,7 @@ struct Open {
     asks: Option<Asks>,
     expires: f64,
     answer: Option<Answer>,
-    height: f64,
-    /// On screen: until then it has no place in the stack.
+    height: Option<f64>,
     shown: bool,
     /// The page was opened, and the command waits for the user to finish there.
     opened: bool,
@@ -70,7 +59,7 @@ enum Answer {
 #[derive(Default)]
 struct Questions {
     open: HashMap<String, Open>,
-    /// In order of arrival: the first sits closest to the corner.
+    /// Only the first window can take focus.
     order: Vec<String>,
 }
 
@@ -122,6 +111,7 @@ impl WindowPrompt {
         let open = questions.open.get(id)?;
         let mut request = open.request.clone();
         request["expires"] = json!(open.expires);
+        request["shown"] = json!(open.shown);
         request["queue"] = queue(&questions, id);
         Some(request)
     }
@@ -260,7 +250,8 @@ impl WindowPrompt {
             .maximizable(false)
             .minimizable(false)
             // Above the other windows, as its question: behind it, it would never be seen.
-            .always_on_top(true);
+            .always_on_top(true)
+            .focused(true);
         let builder = match self.beside(id) {
             Some((x, y)) => builder.position(x, y),
             None => builder.center(),
@@ -271,8 +262,7 @@ impl WindowPrompt {
         Ok(())
     }
 
-    /// Where the command's window goes: beside its question, away from the corner, inside the
-    /// screen. Logical, as the builder takes it.
+    /// Keep the command details on the same screen as the question.
     fn beside(&self, id: &str) -> Option<(f64, f64)> {
         let question = self.app.get_webview_window(&label(id))?;
         let at = question.outer_position().ok()?;
@@ -282,7 +272,13 @@ impl WindowPrompt {
         let (left, top) = (area.position.x as f64, area.position.y as f64);
         let bottom = top + area.size.height as f64;
         let (width, height, gap) = (COMMAND_WIDTH * scale, COMMAND_HEIGHT * scale, GAP * scale);
-        let x = (at.x as f64 - width - gap).max(left + gap);
+        let right = left + area.size.width as f64;
+        let beside = at.x as f64 + question.outer_size().ok()?.width as f64 + gap;
+        let x = if beside + width + gap <= right {
+            beside
+        } else {
+            (at.x as f64 - width - gap).max(left + gap)
+        };
         let y = (at.y as f64).min(bottom - height - gap).max(top + gap);
         Some((x / scale, y / scale))
     }
@@ -294,45 +290,60 @@ impl WindowPrompt {
         }
     }
 
-    /// The page says how tall it is: the window adapts and the stack is rebuilt. The first
-    /// time, the question appears.
+    /// Recalculate the position when the user expands details or changes a form.
     pub fn resize(&self, id: &str, height: f64) {
+        let height = height.clamp(160.0, 900.0);
         let shown = {
             let mut questions = self.questions();
             let Some(open) = questions.open.get_mut(id) else {
                 return;
             };
-            let height = height.clamp(160.0, 900.0);
-            // Each move of a window with a backdrop costs a frame: only when something changed.
-            if open.shown && (open.height - height).abs() < 0.5 {
+            if open.height.is_some_and(|h| (h - height).abs() < 0.5) {
                 return;
             }
-            open.height = height;
+            open.height = Some(height);
             open.shown
         };
-        if shown {
-            self.stack();
-        } else {
-            self.reveal(id);
+        if !shown {
+            self.present();
+        } else if let Some(window) = self.app.get_webview_window(&label(id)) {
+            place(&window, height, window.current_monitor().ok().flatten());
         }
     }
 
-    /// The question appears, once: when its page has taken its measure, or after the fallback.
-    /// The page hears it, and its buttons count from then.
-    fn reveal(&self, id: &str) {
-        {
-            let mut questions = self.questions();
-            match questions.open.get_mut(id) {
-                Some(open) if !open.shown => open.shown = true,
-                _ => return,
-            }
-        }
-        self.stack();
-        let Some(window) = self.app.get_webview_window(&label(id)) else {
+    /// Show the first question as soon as its page is ready. A later question can
+    /// finish first, but it cannot cover the one the user has to answer.
+    fn present(&self) {
+        let Some(id) = self.questions().order.first().cloned() else {
             return;
         };
-        crate::look::appear(&window);
-        let _ = window.emit_to(label(id), "consent-shown", id);
+        let Some(window) = self.app.get_webview_window(&label(&id)) else {
+            return;
+        };
+        let (position, reveal) = {
+            let mut questions = self.questions();
+            if questions.order.first() != Some(&id) {
+                return;
+            }
+            let position = queue(&questions, &id);
+            let Some(open) = questions.open.get_mut(&id) else {
+                return;
+            };
+            let Some(height) = open.height else { return };
+            let reveal = (!open.shown).then_some(height);
+            open.shown = true;
+            (position, reveal)
+        };
+        let _ = window.emit_to(label(&id), "consent-queue", position);
+        let Some(height) = reveal else { return };
+        let monitor = window
+            .cursor_position()
+            .ok()
+            .and_then(|p| window.monitor_from_point(p.x, p.y).ok().flatten());
+        place(&window, height, monitor);
+        let _ = window.show();
+        let _ = window.set_focus();
+        let _ = window.emit_to(label(&id), "consent-shown", &id);
         if (self.sound)() {
             let _ = self
                 .app
@@ -350,7 +361,7 @@ impl WindowPrompt {
             let _ = window.destroy();
         }
         self.close_command(id);
-        self.stack();
+        self.present();
     }
 
     /// Closed with the X (or by the system): it is a no, unless there was already an answer.
@@ -376,84 +387,12 @@ impl WindowPrompt {
             None => {}
         }
         self.close_command(&id);
-        self.stack();
-    }
-
-    /// From the corner near the tray, one above (or below) the other; each told where it is
-    /// in the line. Only those on screen take a place.
-    fn stack(&self) {
-        {
-            let questions = self.questions();
-            for id in &questions.order {
-                if let Some(window) = self.app.get_webview_window(&label(id)) {
-                    let _ = window.emit_to(label(id), "consent-queue", queue(&questions, id));
-                }
-            }
-        }
-        let (order, heights): (Vec<String>, Vec<f64>) = {
-            let questions = self.questions();
-            questions
-                .order
-                .iter()
-                .filter_map(|id| {
-                    let open = questions.open.get(id).filter(|o| o.shown)?;
-                    Some((id.clone(), open.height))
-                })
-                .unzip()
-        };
-        let Some(first) = order
-            .first()
-            .and_then(|id| self.app.get_webview_window(&label(id)))
-        else {
-            return;
-        };
-        let Ok(Some(monitor)) = first.primary_monitor() else {
-            return;
-        };
-        let scale = monitor.scale_factor();
-        let area = monitor.work_area();
-        let (left, top, right, bottom) = (
-            area.position.x as f64,
-            area.position.y as f64,
-            area.position.x as f64 + area.size.width as f64,
-            area.position.y as f64 + area.size.height as f64,
-        );
-        let width = WIDTH * scale;
-        let gap = GAP * scale;
-        let mut edge = if cfg!(target_os = "macos") {
-            top + gap
-        } else {
-            bottom - gap
-        };
-        for (id, height) in order.iter().zip(heights) {
-            let Some(window) = self.app.get_webview_window(&label(id)) else {
-                continue;
-            };
-            // Never taller than the screen: the page scrolls, its buttons stay in sight. Whole
-            // pixels, rounded up: a fraction short, the page would scroll. Logical: a window
-            // that arrives from a screen of another scale keeps its size in points.
-            let height = (height * scale).ceil().min((bottom - top) - 2.0 * gap);
-            let _ = window.set_size(LogicalSize::new(WIDTH, height / scale));
-            let y = if cfg!(target_os = "macos") {
-                let y = edge;
-                edge += height + gap;
-                y
-            } else {
-                let y = (edge - height).max(top + gap);
-                edge = y - gap;
-                y
-            };
-            let x = (right - width - gap).max(left);
-            let _ = window.set_position(PhysicalPosition::new(x as i32, y as i32));
-        }
+        self.present();
     }
 
     fn show(&self, id: &str) -> Result<(), String> {
-        let kind = self
-            .request(id)
-            .and_then(|r| r["kind"].as_str().map(str::to_owned));
         let request = self.request(id).unwrap_or_default();
-        let title = match kind.as_deref() {
+        let title = match request["kind"].as_str() {
             Some("confirm") if !request["page"].is_null() => "Clak — page to open",
             Some("confirm")
                 if request["form"]["fields"]
@@ -475,19 +414,61 @@ impl WindowPrompt {
             .minimizable(false)
             .always_on_top(true)
             .skip_taskbar(false)
-            .focused(false);
-        let builder = crate::look::unseen(crate::look::transient(builder), &self.app);
-        builder.build().map_err(|e| e.to_string())?;
-        // The other questions learn how many there are now.
-        self.stack();
+            .visible(false)
+            .center();
+        crate::look::transient(builder)
+            .build()
+            .map_err(|e| e.to_string())?;
+        self.present();
         let this = self.clone();
         let id = id.to_owned();
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(FALLBACK).await;
-            this.reveal(&id);
+            {
+                let mut questions = this.questions();
+                let Some(open) = questions.open.get_mut(&id) else {
+                    return;
+                };
+                if open.height.is_some() {
+                    return;
+                }
+                open.height = Some(HEIGHT);
+            }
+            this.present();
         });
         Ok(())
     }
+}
+
+/// Center the outer frame inside the work area. The webview size excludes native borders.
+fn place(window: &WebviewWindow, height: f64, monitor: Option<tauri::Monitor>) {
+    let Some(monitor) = monitor.or_else(|| window.primary_monitor().ok().flatten()) else {
+        let _ = window.set_size(tauri::LogicalSize::new(WIDTH, height));
+        let _ = window.center();
+        return;
+    };
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let (border_x, border_y) = match (window.outer_size(), window.inner_size()) {
+        (Ok(outer), Ok(inner)) => (
+            outer.width.saturating_sub(inner.width),
+            outer.height.saturating_sub(inner.height),
+        ),
+        _ => (0, 0),
+    };
+    let (x, width) = centered(area.position.x, area.size.width, WIDTH, border_x, scale);
+    let (y, height) = centered(area.position.y, area.size.height, height, border_y, scale);
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+    let _ = window.set_size(PhysicalSize::new(width, height));
+}
+
+fn centered(start: i32, span: u32, points: f64, border: u32, scale: f64) -> (i32, u32) {
+    let space = span.saturating_sub(border);
+    let limit = space
+        .saturating_sub((2.0 * GAP * scale).ceil() as u32)
+        .max(1);
+    let size = ((points * scale).ceil() as u32).min(limit);
+    (start + (space.saturating_sub(size) / 2) as i32, size)
 }
 
 /// Which question it is, of how many open: `{ "id", "position": 1, "total": 3 }`. The id
@@ -515,7 +496,7 @@ impl WindowPrompt {
                     asks: request.asks.clone(),
                     expires: clak_wire::json::now() + self.timeout.as_secs_f64(),
                     answer: Some(answer),
-                    height: HEIGHT,
+                    height: None,
                     shown: false,
                     opened: false,
                 },
@@ -569,5 +550,17 @@ impl ConsentPrompt for WindowPrompt {
                 }
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn center_includes_native_borders_and_the_work_area_origin() {
+        assert_eq!(centered(40, 1200, 500.0, 10, 1.0), (385, 500));
+        assert_eq!(centered(-1920, 1920, 500.0, 0, 1.5), (-1335, 750));
+        assert_eq!(centered(50, 900, 900.0, 40, 2.0), (74, 812));
     }
 }

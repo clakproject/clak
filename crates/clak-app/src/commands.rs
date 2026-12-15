@@ -314,9 +314,23 @@ pub fn prefs_get(app: AppHandle) -> Value {
 }
 
 #[tauri::command]
-pub fn prefs_set(app: AppHandle, name: String, value: bool) -> Result<(), String> {
+pub fn prefs_set(
+    app: AppHandle,
+    window: WebviewWindow,
+    name: String,
+    value: bool,
+) -> Result<(), String> {
     let bridge = bridge::of(&app);
     match name.as_str() {
+        "bypass_permissions" => {
+            let broker = panel_broker(&app, &window)?;
+            bridge
+                .prefs
+                .set_bypass_permissions(value)
+                .map_err(|e| e.0)?;
+            broker.run(|c| c.set_bypass_permissions(value));
+            Ok(())
+        }
         "notifications" => bridge.prefs.set_notifications(value).map_err(|e| e.0),
         "consent_sound" => bridge.prefs.set_consent_sound(value).map_err(|e| e.0),
         "connection_sound" => bridge.prefs.set_connection_sound(value).map_err(|e| e.0),

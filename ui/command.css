@@ -3,12 +3,7 @@
 
 html, body { height: 100%; }
 body { overflow-y: auto; background: var(--layer); }
-/* On the Mac, as the question's sheet: the glass only a hint under the text. */
-html.mac body { background: rgba(246, 246, 246, 0.80); }
-@media (prefers-color-scheme: dark) {
-  html.mac:not([data-theme="light"]) body { background: rgba(40, 40, 42, 0.78); }
-}
-html.mac[data-theme="dark"] body { background: rgba(40, 40, 42, 0.78); }
+html.mac body { background: color-mix(in srgb, var(--solid) 94%, transparent); }
 
 main { padding: 20px 24px 24px; }
 html.mac main { padding: 34px 22px 22px; }
@@ -21,9 +16,10 @@ h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 }
 #context { margin: 4px 0 0; }
 .count { font-weight: 500; letter-spacing: 0; color: var(--faint); }
-section h2 { margin-top: 18px; }
+section h2 { margin: 20px 0 8px; }
+#changes { border-color: color-mix(in srgb, var(--caution) 30%, transparent); background: var(--caution-bg); }
 
-dl.card { margin: 0; font-size: 12px; grid-template-columns: minmax(80px, max-content) 1fr; gap: 6px 12px; }
+dl.card { margin: 0; font-size: 12px; grid-template-columns: minmax(86px, 28%) minmax(0, 1fr); gap: 10px 12px; line-height: 1.55; }
 .code dt, .named dt { font-family: var(--mono); }
 .code dd { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 #description { margin: 0; white-space: pre-wrap; }

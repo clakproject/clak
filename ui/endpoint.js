@@ -166,21 +166,22 @@
     $("body-note").textContent = e.body === null
       ? (e.parameters.some((p) => p.in === "body") ? "Parameters “in body” need a body" : "")
       : whole ? "No fields: agents pass the whole JSON with --body" : "Fields: the parameters in body";
-    $("save").textContent = original ? "OK" : "Add";
+    $("save").textContent = original ? "Save endpoint" : "Add endpoint";
     $("save").disabled = !!problem || check.problem === undefined;
-    $("save").title = problem || "";
-    return problem;
+    E.validation(problem);
   };
 
   const refresh = async () => {
     const mine = ++checking;
-    const result = await invoke("endpoint_check", { endpoint: endpoint() });
+    const result = await invoke("endpoint_check", { endpoint: endpoint() }).catch((e) => ({ problem: E.message(e) }));
     if (mine !== checking) return;
     check = result;
     paint();
   };
 
   const changed = () => {
+    check.problem = undefined;
+    fail("");
     paint();
     refresh();
   };
@@ -199,16 +200,13 @@
   });
 
   const save = async () => {
-    await refresh();
-    const problem = paint();
-    if (problem) {
-      fail(problem);
-      return;
-    }
+    if ($("save").disabled) return;
+    $("save").disabled = true;
     try {
       await invoke("endpoint_done", { endpoint: endpoint() });
     } catch (error) {
       fail(E.message(error));
+      paint();
     }
   };
   $("save").addEventListener("click", save);

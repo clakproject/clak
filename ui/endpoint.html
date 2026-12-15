@@ -13,6 +13,7 @@
   <div class="titlebar" data-tauri-drag-region></div>
   <main class="ed-main">
     <h1 id="heading"></h1>
+    <p class="ed-intro">Use a path such as <span class="mono">/users/{id}</span>. Clak adds the parameters in braces below.</p>
 
     <div class="ed-line">
       <div class="ed-method-col">
@@ -27,7 +28,7 @@
 
     <div class="ed-line wide">
       <div class="ed-name-col">
-        <label class="ed-label" for="name" title="What agents type after the API's command. Empty: made from method and path.">Command<span class="ed-optional">  ·  optional</span></label>
+        <label class="ed-label" for="name" title="What agents type after the API's command. Empty: made from method and path.">Command name<span class="ed-optional"> · optional</span></label>
         <input id="name" type="text" class="mono" maxlength="64" spellcheck="false">
       </div>
       <div class="ed-grow">
@@ -45,12 +46,12 @@
         <span>Name</span><span>In</span><span>Type</span><span>Required</span><span>Description</span><span></span>
       </div>
       <div id="params"></div>
-      <div id="no-params" class="quiet">None</div>
+      <div id="no-params" class="quiet">No parameters yet. Add one to pass a query, header or body field.</div>
     </div>
 
     <div class="ed-body-row">
       <div>
-        <label class="ed-label" for="body">Body</label>
+        <label class="ed-label" for="body">Request body</label>
         <select id="body">
           <option value="">None</option>
           <option value="json">JSON</option>
@@ -63,12 +64,13 @@
       </div>
     </div>
 
-    <div id="error" class="ed-bar err ed-error hidden"><span id="error-text" class="ed-bar-text"></span></div>
+    <div id="error" role="alert" class="ed-bar err ed-error hidden"><span id="error-text" class="ed-bar-text"></span></div>
   </main>
   <footer class="ed-foot">
+    <span id="validation" class="quiet" role="status"></span>
     <div class="ed-buttons">
       <button id="cancel">Cancel</button>
-      <button id="save" class="accent" disabled></button>
+      <button id="save" aria-describedby="validation" class="accent" disabled></button>
     </div>
   </footer>
   <script src="clak.js"></script>

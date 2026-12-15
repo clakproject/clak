@@ -146,6 +146,13 @@ fn connectors(app: &AppHandle) -> Result<std::sync::Arc<ConnectorHub>, String> {
         .ok_or_else(|| READ_ONLY.to_owned())
 }
 
+fn panel_connectors(window: &WebviewWindow) -> Result<std::sync::Arc<ConnectorHub>, String> {
+    if window.label() != PANEL {
+        return Err("Only from the panel.".into());
+    }
+    connectors(window.app_handle())
+}
+
 fn apis(app: &AppHandle) -> Result<std::sync::Arc<clak_apis::ApiHub>, String> {
     bridge::of(app).apis().ok_or_else(|| READ_ONLY.to_owned())
 }
@@ -224,21 +231,30 @@ fn reveal(window: &WebviewWindow) {
     {
         let x = at.x + (size.width as i32 - own.width as i32) / 2;
         let y = at.y + (size.height as i32 - own.height as i32) / 2;
-        let mut position = PhysicalPosition::new(x, y);
-        // Inside the screen, even with the panel half off it.
         if let Ok(Some(monitor)) = parent.current_monitor() {
-            let area = monitor.work_area();
-            let right = area.position.x + area.size.width as i32 - own.width as i32;
-            let bottom = area.position.y + area.size.height as i32 - own.height as i32;
-            position.x = position.x.min(right).max(area.position.x);
-            position.y = position.y.min(bottom).max(area.position.y);
+            fit_position(window, PhysicalPosition::new(x, y), &monitor);
+        } else {
+            let _ = window.set_position(PhysicalPosition::new(x, y));
         }
-        let _ = window.set_position(position);
     } else {
         let _ = window.center();
     }
     let _ = window.show();
     let _ = window.set_focus();
+}
+
+/// Keep the footer on the screen when an editor expands.
+fn fit_position(window: &WebviewWindow, at: PhysicalPosition<i32>, monitor: &tauri::Monitor) {
+    let Ok(size) = window.outer_size() else {
+        return;
+    };
+    let area = monitor.work_area();
+    let right = area.position.x + area.size.width.saturating_sub(size.width) as i32;
+    let bottom = area.position.y + area.size.height.saturating_sub(size.height) as i32;
+    let _ = window.set_position(PhysicalPosition::new(
+        at.x.clamp(area.position.x, right),
+        at.y.clamp(area.position.y, bottom),
+    ));
 }
 
 /// What happens when a dialog closes, however it closes: whatever it was doing stops,
@@ -289,17 +305,27 @@ fn watch(window: &WebviewWindow) {
 /// The page says how tall it is (or, without a height, that it is ready): the window adapts and appears.
 #[tauri::command]
 pub fn editor_fit(window: WebviewWindow, height: Option<f64>) {
+    if !matches!(window.label(), CONNECTOR | API | ENDPOINT) {
+        return;
+    }
     if let Some(height) = height {
         let scale = window.scale_factor().unwrap_or(1.0);
-        let screen = window
-            .current_monitor()
-            .ok()
-            .flatten()
+        let monitor = window.current_monitor().ok().flatten();
+        let screen = monitor
+            .as_ref()
             .map_or(900.0, |m| m.work_area().size.height as f64 / scale * 0.92);
         let width = window
             .inner_size()
             .map_or(560.0, |s| s.width as f64 / scale);
-        let _ = window.set_size(LogicalSize::new(width, height.clamp(200.0, screen)));
+        let _ = window.set_size(LogicalSize::new(
+            width,
+            height.clamp(200.0, screen.max(200.0)),
+        ));
+        if window.is_visible().unwrap_or(false)
+            && let (Some(monitor), Ok(at)) = (monitor, window.outer_position())
+        {
+            fit_position(&window, at, &monitor);
+        }
     }
     if !window.is_visible().unwrap_or(true) {
         reveal(&window);
@@ -683,14 +709,9 @@ async fn program_check(window: &WebviewWindow, form: &ConnectorForm) -> Value {
         Some(launch) => launch::find(&launch.program).await,
         None => None,
     };
-    let missing = plan.launch.as_ref().filter(|_| program.is_none()).map(|l| {
-        format!(
-            "“{}” was not found: neither a file nor a program in the PATH.",
-            l.program
-        )
-    });
     json!({
-        "problem": plan.problem.or(missing),
+        "problem": plan.problem,
+        "missing": plan.launch.is_some() && program.is_none(),
         "program": program.as_ref().map(|p| p.display().to_string()),
         "auto": trimmed(&form.name).map(|n| cli_names::from(&n)),
         "can_probe": program.is_some(),
@@ -899,6 +920,12 @@ pub async fn connector_enable(app: AppHandle, id: String, on: bool) {
 }
 
 #[tauri::command]
+pub fn connector_retry(window: WebviewWindow, id: String) -> Result<(), String> {
+    panel_connectors(&window)?.retry_stdio(&id);
+    Ok(())
+}
+
+#[tauri::command]
 pub fn connector_remove(app: AppHandle, id: String) {
     let Ok(hub) = connectors(&app) else { return };
     let Some(entry) = hub.get(&id) else { return };
@@ -918,14 +945,44 @@ pub fn connector_remove(app: AppHandle, id: String) {
     });
 }
 
-/// The MCP servers Claude Desktop, Cursor and VS Code have, for the import in the MCP tab:
-/// what the panel may see of them, and whether Clak has the same one already.
+fn import_problem(name: &str, server: &Server) -> Option<String> {
+    match server {
+        Server::Address { url, .. } => ConnectorHub::problem(Some(name), Some(url)),
+        Server::Program { program, args, env } => {
+            let launch = Launch {
+                program: program.clone(),
+                args: args.clone(),
+            };
+            ConnectorHub::problem_stdio(Some(name), env).or_else(|| {
+                match Launch::parse(&launch.display()) {
+                    Ok(parsed) if parsed == launch => None,
+                    Ok(_) => Some("The command cannot be shown with its exact arguments.".into()),
+                    Err(problem) => Some(problem),
+                }
+            })
+        }
+    }
+}
+
+async fn discover() -> Result<Vec<import::Found>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut found = import::found(&clak_setup::Places::real());
+        for item in &mut found {
+            if item.problem.is_none() {
+                item.problem = import_problem(&item.name, &item.server);
+            }
+        }
+        found
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Only the panel can request a preview. This step starts no program or connection.
 #[tauri::command]
-pub async fn connector_import_list(app: AppHandle) -> Result<Vec<Value>, String> {
-    let hub = connectors(&app)?;
-    let found = tauri::async_runtime::spawn_blocking(|| import::found(&clak_setup::Places::real()))
-        .await
-        .map_err(|e| e.to_string())?;
+pub async fn connector_import_list(window: WebviewWindow) -> Result<Vec<Value>, String> {
+    let hub = panel_connectors(&window)?;
+    let found = discover().await?;
     Ok(found
         .iter()
         .map(|f| {
@@ -936,19 +993,22 @@ pub async fn connector_import_list(app: AppHandle) -> Result<Vec<Value>, String>
         .collect())
 }
 
-/// Adds the servers chosen by their key, read again from the apps' files: the values of the
-/// variables and the tokens never went through the panel. One that Clak has already, or
-/// that came in a moment ago from another app, is not added twice.
+/// Check the selection against the files again. Skip duplicates across clients.
 #[tauri::command]
-pub async fn connector_import(app: AppHandle, keys: Vec<String>) -> Result<Vec<Value>, String> {
-    let hub = connectors(&app)?;
-    let found = tauri::async_runtime::spawn_blocking(|| import::found(&clak_setup::Places::real()))
-        .await
-        .map_err(|e| e.to_string())?;
+pub async fn connector_import(
+    window: WebviewWindow,
+    keys: Vec<String>,
+) -> Result<Vec<Value>, String> {
+    let hub = panel_connectors(&window)?;
+    let found: HashMap<_, _> = discover()
+        .await?
+        .into_iter()
+        .map(|f| (f.key(), f))
+        .collect();
     let mut results = Vec::new();
     for key in keys {
-        let Some(f) = found.iter().find(|f| f.key() == key) else {
-            results.push(json!({ "key": key, "ok": false, "message": "It is no longer in that app's configuration." }));
+        let Some(f) = found.get(&key) else {
+            results.push(json!({ "key": key, "ok": false, "message": "The configuration changed. Refresh and review it again." }));
             continue;
         };
         if let Some(problem) = &f.problem {
@@ -956,7 +1016,7 @@ pub async fn connector_import(app: AppHandle, keys: Vec<String>) -> Result<Vec<V
             continue;
         }
         if let Some(entry) = existing(&hub, f) {
-            results.push(json!({ "key": key, "ok": true, "message": format!("Already in Clak as “{}”.", entry.name) }));
+            results.push(json!({ "key": key, "ok": true, "name": entry.name, "message": format!("Already in Clak as “{}”.", entry.name) }));
             continue;
         }
         let added = match &f.server {
@@ -971,7 +1031,7 @@ pub async fn connector_import(app: AppHandle, keys: Vec<String>) -> Result<Vec<V
         };
         results.push(match added {
             Ok(entry) => {
-                json!({ "key": key, "ok": true, "message": format!("Added as “{}”.", entry.name) })
+                json!({ "key": key, "ok": true, "name": entry.name, "message": format!("Added as “{}”.", entry.name) })
             }
             Err(problem) => json!({ "key": key, "ok": false, "message": problem }),
         });
@@ -1612,6 +1672,18 @@ mod tests {
             env: env.into(),
             ..ConnectorForm::default()
         }
+    }
+
+    #[test]
+    fn import_checks_the_command_before_the_user_selects_it() {
+        let server = |arg: &str| Server::Program {
+            program: "node".to_string(),
+            args: vec![arg.to_string()],
+            env: BTreeMap::new(),
+        };
+        assert!(import_problem("Local", &server("My Files/mcp.js")).is_none());
+        assert!(import_problem("Local", &server("a\0b")).is_some());
+        assert!(import_problem("Local", &server(&"a".repeat(4096))).is_some());
     }
 
     #[test]

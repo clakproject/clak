@@ -20,6 +20,12 @@ use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 
 fn main() {
+    if let Some(path) = std::env::var_os("FAKE_APP")
+        && !std::path::Path::new(&path).is_file()
+    {
+        eprintln!("open the app first");
+        std::process::exit(1);
+    }
     if std::env::args().any(|a| a == "--fail-start") {
         eprintln!("starting…");
         eprintln!("missing API key");
@@ -30,6 +36,9 @@ fn main() {
     let stdin = std::io::stdin();
     let mut lines = stdin.lock().lines();
     let mut grown = false;
+    let mut busy = std::env::var_os("FAKE_BUSY").is_some();
+    let mut fail_refresh = std::env::var_os("FAKE_FAIL_REFRESH").is_some();
+    let mut empty = std::env::var_os("FAKE_EMPTY").is_some();
     let mut next_id = 1000;
     let mut held: Vec<Value> = Vec::new();
     let mut connected = false;
@@ -43,6 +52,12 @@ fn main() {
         ) else {
             continue; // notifications
         };
+        if method == "initialize"
+            && let Some(file) = std::env::var_os("FAKE_STALL")
+        {
+            std::fs::write(file, "").unwrap();
+            continue;
+        }
         let params = message.get("params").cloned().unwrap_or(json!({}));
         let result = match method {
             "initialize" => json!({
@@ -51,6 +66,15 @@ fn main() {
                 "serverInfo": { "name": "fake-stdio", "version": "1" },
                 "instructions": std::env::var("FAKE_INSTRUCTIONS").unwrap_or_default(),
             }),
+            "tools/list"
+                if std::mem::take(&mut busy) || (grown && std::mem::take(&mut fail_refresh)) =>
+            {
+                send(
+                    &json!({"jsonrpc": "2.0", "id": id, "error": { "code": -32000, "message": "app busy" }}),
+                );
+                continue;
+            }
+            "tools/list" if std::mem::take(&mut empty) => json!({"tools": []}),
             "tools/list" => {
                 let mut tools: Vec<Value> = ["echo", "env", "grow", "ask", "hold", "files", "pid", "quit"]
                     .iter()

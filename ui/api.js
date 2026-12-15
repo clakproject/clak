@@ -25,13 +25,14 @@
   let importedUrl = null;
   let fromOpenApi = !target || !!target.source;
   let loading = false;
+  let saving = false;
   let signingIn = false;
   let selected = null;
   let check = {};
   let checking = 0;
 
   const show = (id, on) => $(id).classList.toggle("hidden", !on);
-  const busy = () => loading || signingIn;
+  const busy = () => loading || saving;
   const kind = () => $("auth").value;
   const isOAuth = () => kind() === "oauth" || kind() === "oauth-app";
 
@@ -49,7 +50,7 @@
   $("from-openapi").append(E.glyph("link", null, 13), "From OpenAPI");
   $("manual").append(E.glyph("edit", null, 13), "Manual");
   $("browse").append(E.glyph("folder", null, 14));
-  $("add-endpoint").append(E.glyph("plus", null, 12), "Endpoint…");
+  $("add-endpoint").append(E.glyph("plus", null, 12), "Add endpoint…");
 
   if (target) {
     $("name").value = target.name;
@@ -123,10 +124,11 @@
       box.checked = r.include;
       box.addEventListener("change", () => {
         r.include = box.checked;
+        item.setAttribute("aria-selected", String(r.include));
         changed();
       });
       const summary = e.description ? "  ·  " + e.description.split("\n")[0] : "";
-      const item = el("div", { class: "ed-ep" + (selected === r.id ? " selected" : ""), role: "option", tabindex: "0", title: tip(e) },
+      const item = el("div", { class: "ed-ep" + (selected === r.id ? " selected" : ""), role: "option", "aria-selected": String(r.include), tabindex: "0", title: tip(e) },
         box,
         el("span", { class: "ed-method" }, e.method),
         el("div", { class: "ed-ep-text" },
@@ -145,6 +147,7 @@
         else if (ev.key === " ") {
           r.include = !r.include;
           box.checked = r.include;
+          item.setAttribute("aria-selected", String(r.include));
           changed();
         } else if (ev.key === "ArrowDown") item.nextElementSibling?.focus();
         else if (ev.key === "ArrowUp") item.previousElementSibling?.focus();
@@ -155,7 +158,9 @@
       return item;
     });
     if (items.length === 0) {
-      items.push(el("div", { class: "ed-none" }, E.glyph("api", null, 24), el("div", null, rows.length === 0 ? "None" : "No match")));
+      items.push(el("div", { class: "ed-none" }, E.glyph("api", null, 28),
+        el("strong", null, rows.length ? "No matching endpoints" : "No endpoints yet"),
+        el("span", { class: "quiet" }, rows.length ? "Try a different filter." : "Load an OpenAPI document or add an endpoint. Each selected endpoint becomes a command.")));
     }
     $("list").replaceChildren(...items);
   };
@@ -206,11 +211,7 @@
 
   const paint = () => {
     const k = kind();
-    $("command").placeholder = check.auto || "";
-    $("from-openapi").classList.toggle("on", fromOpenApi);
-    $("manual").classList.toggle("on", !fromOpenApi);
-    $("from-openapi").setAttribute("aria-checked", String(fromOpenApi));
-    $("manual").setAttribute("aria-checked", String(!fromOpenApi));
+    $("command").placeholder = check.auto || "Generated from the name";
     show("source-panel", fromOpenApi || !!(target && target.source));
     $("load").disabled = busy() || $("source").value.trim().length === 0;
     $("browse").disabled = busy();
@@ -234,7 +235,7 @@
 
     const included = rows.filter((r) => r.include).length;
     $("count").textContent = rows.length === included ? `${included}` : `${included} of ${rows.length}`;
-    show("filter-row", rows.length > 1);
+    show("filter-row", rows.length > 1 || !!filterText());
 
     $("heading").textContent = target ? `Edit “${target.name}”` : "Add a REST API";
     $("intro").textContent = check.permissions_restart ? "Agents will have to ask permission again" : "";
@@ -244,30 +245,29 @@
     $("save").textContent = !target ? (check.needs_sign_in ? `${signIn} and add${insecure}` : `Add${insecure}`)
       : check.needs_sign_in ? `${signIn} and save` : "Save";
     $("save").disabled = busy() || !!check.problem || check.problem === undefined;
-    $("save").title = check.problem || "";
+    E.validation(check.problem);
     $("cancel").textContent = signingIn ? "Stop" : "Cancel";
-    $("inputs").disabled = signingIn;
+    $("inputs").disabled = saving;
   };
 
   let timer = 0;
-  const refresh = () => new Promise((resolve) => {
+  const refresh = async () => {
     clearTimeout(timer);
-    // With hundreds of endpoints, a check on every key is too much: one after a pause.
-    timer = setTimeout(async () => {
-      const mine = ++checking;
-      const result = await invoke("api_check", { form: form() });
-      if (mine === checking) {
-        check = result;
-        paint();
-      }
-      resolve();
-    }, 80);
-  });
+    const mine = ++checking;
+    const result = await invoke("api_check", { form: form() }).catch((e) => ({ problem: E.message(e) }));
+    if (mine !== checking) return;
+    check = result;
+    paint();
+  };
 
   const changed = () => {
     fail("");
+    checking++;
+    check.problem = undefined;
     paint();
-    refresh();
+    // Large API documents need only one check after each pause.
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 80);
   };
   for (const id of ["name", "command", "url", "auth-name", "authorize-url", "token-url", "scope", "client-id", "secret", "client-secret"]) {
     $(id).addEventListener("input", changed);
@@ -277,12 +277,10 @@
     show("source-result", false);
     paint();
   });
-  const mode = (openApi) => {
-    fromOpenApi = openApi;
+  E.segments($("mode-row"), $(fromOpenApi ? "from-openapi" : "manual"), (id) => {
+    fromOpenApi = id === "from-openapi";
     changed();
-  };
-  $("from-openapi").addEventListener("click", () => mode(true));
-  $("manual").addEventListener("click", () => mode(false));
+  });
 
   // --- the OpenAPI document ------------------------------------------------------
 
@@ -355,13 +353,12 @@
   // --- saving --------------------------------------------------------------------
 
   const save = async () => {
-    await refresh();
-    if (busy() || check.problem) return;
+    if ($("save").disabled) return;
     fail("");
+    saving = true;
     signingIn = !!check.needs_sign_in;
     $("status-text").textContent = "Starting…";
     show("status", signingIn);
-    $("save").disabled = true;
     paint();
     try {
       await invoke("api_save", { form: form() });
@@ -369,6 +366,7 @@
     } catch (error) {
       fail(E.message(error));
     }
+    saving = false;
     signingIn = false;
     show("status", false);
     paint();

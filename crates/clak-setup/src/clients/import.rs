@@ -1,24 +1,16 @@
-//! The MCP servers other apps already have (Claude Desktop, Cursor, VS Code), to add them to
-//! Clak in one go instead of typing them again.
-//!
-//! Their files are only read. A server is a program to start (its command line and its
-//! environment variables) or an address, with its token when the app sends one as
-//! `Authorization: Bearer`. What Clak can't take as it is (a `${input:…}` VS Code asks for
-//! when it starts, a header other than the token, an environment file) comes with the reason:
-//! that one is added by hand.
-//!
-//! The values of the variables and the tokens stay on this side: the panel sees only their
-//! names, and asks to import a server by its key.
+//! Read MCP servers from the client catalog. Only the user can choose which ones to start.
+//! The panel gets variable names and a key for each entry. Credentials stay in Rust.
 
-use super::SERVER;
-use super::catalog::{cursor_file, desktop_files, vscode_file};
+use super::{SERVER, catalog, safe_file, toml};
 use crate::Places;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::hash::{BuildHasher, RandomState};
+use std::path::Path;
+use std::sync::LazyLock;
 
 /// What a server is.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Server {
     /// A program on this computer, talked to over stdio.
     Program {
@@ -31,7 +23,7 @@ pub enum Server {
 }
 
 /// A server found in another app's configuration.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Found {
     /// The app: "Cursor".
     pub source: String,
@@ -43,9 +35,10 @@ pub struct Found {
 }
 
 impl Found {
-    /// How the panel asks for it.
+    /// A change to the command or its credentials invalidates the previous selection.
     pub fn key(&self) -> String {
-        format!("{}/{}", self.source, self.name)
+        static KEYS: LazyLock<RandomState> = LazyLock::new(RandomState::new);
+        format!("{:016x}", KEYS.hash_one(self))
     }
 
     /// For the panel: never the values of the variables, nor the token.
@@ -59,13 +52,25 @@ impl Found {
         match &self.server {
             Server::Program { program, args, env } => {
                 json["transport"] = json!("stdio");
-                json["program"] = json!(program);
-                json["args"] = json!(args);
+                json["program"] = if secret_arg(program) {
+                    json!("Private command")
+                } else {
+                    json!(program)
+                };
+                json["args"] = if args.iter().any(|a| secret_arg(a)) {
+                    json!(["…"])
+                } else {
+                    json!(args)
+                };
                 json["env"] = json!(env.keys().collect::<Vec<_>>());
             }
             Server::Address { url, token } => {
                 json["transport"] = json!("http");
-                json["url"] = json!(url);
+                json["url"] = if private_url(url) {
+                    json!("Private address")
+                } else {
+                    json!(url)
+                };
                 json["token"] = json!(token.is_some());
             }
         }
@@ -73,49 +78,105 @@ impl Found {
     }
 }
 
-/// The servers the other apps have, app by app, in the order of their files. Clak's own
-/// entry is left out.
+/// Use the same user profiles as the Integration page.
 pub fn found(places: &Places) -> Vec<Found> {
-    let sources: [(&str, Vec<PathBuf>, &str); 3] = [
-        ("Claude Desktop", desktop_files(places), "mcpServers"),
-        ("Cursor", vec![cursor_file(places)], "mcpServers"),
-        ("VS Code", vec![vscode_file(places)], "servers"),
-    ];
-    let mut all = Vec::new();
-    for (source, files, section) in sources {
-        let Some(file) = files.iter().find(|f| f.is_file()) else {
-            continue;
+    catalog::all(places, &[])
+        .into_iter()
+        .flat_map(|client| client.servers())
+        .collect()
+}
+
+pub(super) fn from_file(source: &str, path: &Path, section: &str) -> Vec<Found> {
+    let Some(servers) = read(path, section) else {
+        return Vec::new();
+    };
+    servers
+        .into_iter()
+        .filter_map(|(name, entry)| server(source, &name, entry.as_object()?))
+        .collect()
+}
+
+fn read(path: &Path, section: &str) -> Option<Map<String, Value>> {
+    let file = path.metadata().ok()?;
+    if !file.is_file() || file.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    let (text, _) = safe_file::read(path).ok()?;
+    if section == "mcp_servers" {
+        let mut config = toml::parse(&text).ok()?;
+        let toml::TomlValue::Table(servers) = config.remove(section)? else {
+            return None;
         };
-        let Some(servers) = read(file)
-            .and_then(|config| config.get(section).cloned())
-            .and_then(|s| s.as_object().cloned())
-        else {
-            continue;
-        };
-        for (name, entry) in servers {
-            if let Some(found) = entry
-                .as_object()
-                .and_then(|entry| server(source, &name, entry))
-            {
-                all.push(found);
-            }
+        return Some(
+            servers
+                .into_iter()
+                .map(|(key, value)| (key, toml_json(value)))
+                .collect(),
+        );
+    }
+    let mut config: Map<String, Value> = serde_json::from_str(&text)
+        .or_else(|_| serde_json::from_str(&without_comments(&text)))
+        .ok()?;
+    match config.remove(section)? {
+        Value::Object(servers) => Some(servers),
+        _ => None,
+    }
+}
+
+fn toml_json(value: toml::TomlValue) -> Value {
+    use toml::TomlValue::*;
+    match value {
+        String(s) => Value::String(s),
+        Scalar(s) => serde_json::from_str(&s).unwrap_or(Value::Null),
+        Array(values) => Value::Array(values.into_iter().map(toml_json).collect()),
+        Table(fields) => {
+            Value::Object(fields.into_iter().map(|(k, v)| (k, toml_json(v))).collect())
         }
     }
-    all
 }
 
 /// One server, or `None` if it is Clak itself or nothing Clak can tell.
 fn server(source: &str, name: &str, entry: &Map<String, Value>) -> Option<Found> {
+    if name.eq_ignore_ascii_case(SERVER)
+        || entry.get("enabled") == Some(&Value::Bool(false))
+        || entry.get("disabled") == Some(&Value::Bool(true))
+    {
+        return None;
+    }
     let text = |key: &str| entry.get(key).and_then(Value::as_str).map(str::trim);
     let kind = text("type").unwrap_or("");
-    let url = text("url")
+    let url = text("httpUrl")
+        .or_else(|| text("url"))
         .or_else(|| text("serverUrl"))
         .filter(|u| !u.is_empty());
     let command = text("command").filter(|c| !c.is_empty());
     let mut problems = Vec::new();
+    if let Some(key) = [
+        "cwd",
+        "envFile",
+        "env_vars",
+        "env_http_headers",
+        "bearer_token_env_var",
+        "http_headers_helper",
+        "enabled_tools",
+        "disabled_tools",
+        "includeTools",
+        "excludeTools",
+        "disabledTools",
+        "oauth",
+        "oauth_resource",
+        "headersHelper",
+    ]
+    .iter()
+    .find(|key| entry.contains_key(**key))
+    {
+        problems.push(format!(
+            "Clak cannot copy the {key} setting from this file."
+        ));
+    }
     let server = match (command, url) {
-        (Some(program), _) if kind.is_empty() || kind == "stdio" => {
-            if name == SERVER || is_clak(program) {
+        (Some(program), None) if kind.is_empty() || kind == "stdio" => {
+            if is_clak(program) {
                 return None;
             }
             let args = match entry.get("args") {
@@ -124,7 +185,11 @@ fn server(source: &str, name: &str, entry: &Map<String, Value>) -> Option<Found>
                     .iter()
                     .map(|a| match a {
                         Value::String(s) => s.clone(),
-                        other => other.to_string(),
+                        Value::Bool(_) | Value::Number(_) => a.to_string(),
+                        _ => {
+                            problems.push("Check the command arguments.".to_owned());
+                            String::new()
+                        }
                     })
                     .collect(),
                 Some(_) => {
@@ -133,8 +198,11 @@ fn server(source: &str, name: &str, entry: &Map<String, Value>) -> Option<Found>
                 }
             };
             let env = strings(entry.get("env"), "environment variable", &mut problems);
-            if entry.contains_key("envFile") {
-                problems.push("It reads its variables from a file.".to_owned());
+            if secret_arg(program) || args.iter().any(|a| secret_arg(a)) {
+                problems.push(
+                    "The command may contain credentials. Use environment variables for secrets."
+                        .to_owned(),
+                );
             }
             Server::Program {
                 program: program.to_owned(),
@@ -142,8 +210,15 @@ fn server(source: &str, name: &str, entry: &Map<String, Value>) -> Option<Found>
                 env,
             }
         }
-        (_, Some(url)) => {
-            let headers = strings(entry.get("headers"), "header", &mut problems);
+        (None, Some(url)) if matches!(kind, "" | "http" | "sse" | "streamable-http") => {
+            if private_url(url) {
+                problems.push("The address may contain credentials.".to_owned());
+            }
+            let headers = strings(
+                entry.get("headers").or_else(|| entry.get("http_headers")),
+                "header",
+                &mut problems,
+            );
             let mut token = None;
             for (header, value) in &headers {
                 let bearer = value
@@ -185,7 +260,9 @@ fn strings(
     problems: &mut Vec<String>,
 ) -> BTreeMap<String, String> {
     let mut all = BTreeMap::new();
-    let Some(object) = value.and_then(Value::as_object) else {
+    let Some(value) = value else { return all };
+    let Some(object) = value.as_object() else {
+        problems.push(format!("Invalid {what} list."));
         return all;
     };
     for (key, value) in object {
@@ -216,18 +293,42 @@ fn mentions_variable(server: &Server) -> bool {
 /// The shim that brings Clak into the app.
 fn is_clak(program: &str) -> bool {
     let file = program.rsplit(['/', '\\']).next().unwrap_or(program);
-    let stem = file.strip_suffix(".exe").unwrap_or(file);
-    stem.eq_ignore_ascii_case("clak-shim")
+    file.eq_ignore_ascii_case("clak-shim") || file.eq_ignore_ascii_case("clak-shim.exe")
 }
 
-/// A configuration, also with the comments and the trailing commas VS Code allows.
-fn read(path: &Path) -> Option<Value> {
-    let bytes = std::fs::read(path).ok()?;
-    let text = String::from_utf8_lossy(&bytes);
-    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    serde_json::from_str(text)
-        .ok()
-        .or_else(|| serde_json::from_str(&without_comments(text)).ok())
+fn private_url(url: &str) -> bool {
+    url.contains(['?', '#'])
+        || url.split_once("://").is_some_and(|(_, rest)| {
+            rest.split('/')
+                .next()
+                .is_some_and(|host| host.contains('@'))
+        })
+}
+
+/// A flag, header or assignment can carry a credential even in a shell command.
+fn secret_arg(arg: &str) -> bool {
+    if arg.contains("://") && private_url(arg) {
+        return true;
+    }
+    arg.split_whitespace().any(|word| {
+        let lower = word.trim_matches(['"', '\'']).to_ascii_lowercase();
+        let flag = lower.split(['=', ':']).next().unwrap_or_default();
+        if flag == "bearer" || flag == "authorization" {
+            return true;
+        }
+        (flag.starts_with('-') || flag.len() < lower.len())
+            && [
+                "key",
+                "token",
+                "secret",
+                "password",
+                "passwd",
+                "authorization",
+                "bearer",
+            ]
+            .iter()
+            .any(|word| flag.ends_with(word))
+    })
 }
 
 /// The text without `//` and `/* */` comments and without the commas before `}` or `]`,

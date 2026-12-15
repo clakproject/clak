@@ -184,55 +184,6 @@ fn solid() -> tauri::window::Color {
     }
 }
 
-/// A window that appears without taking the focus, built out of sight until its page is
-/// ready ([`appear`]). On the Mac hidden. On Windows a hidden window comes back only by being
-/// activated: it is built shown, below every screen, and appears when put in its place.
-pub fn unseen<'a, R: Runtime, M: tauri::Manager<R>>(
-    builder: WebviewWindowBuilder<'a, R, M>,
-    app: &tauri::AppHandle<R>,
-) -> WebviewWindowBuilder<'a, R, M> {
-    #[cfg(windows)]
-    {
-        let below = app
-            .available_monitors()
-            .unwrap_or_default()
-            .iter()
-            .map(|m| m.position().y + m.size().height as i32)
-            .max()
-            .unwrap_or(0);
-        builder
-            .visible(true)
-            .position(0.0, f64::from(below) + 4000.0)
-    }
-    #[cfg(not(windows))]
-    {
-        let _ = app;
-        builder.visible(false)
-    }
-}
-
-/// A window built [`unseen`], already in its place, comes into sight without taking the focus.
-pub fn appear<R: Runtime>(window: &tauri::WebviewWindow<R>) {
-    #[cfg(target_os = "macos")]
-    {
-        let shown = window.clone();
-        let _ = window.run_on_main_thread(move || {
-            let Ok(ns) = shown.ns_window() else {
-                return;
-            };
-            // SAFETY: the window's own NSWindow, used on the main thread.
-            let ns = unsafe { &*ns.cast::<objc2_app_kit::NSWindow>() };
-            // As a window built shown but not focused: in front, and not key.
-            ns.orderFront(None);
-        });
-    }
-    // On Windows it is shown already: in its place, it is in sight.
-    #[cfg(windows)]
-    let _ = window;
-    #[cfg(not(any(windows, target_os = "macos")))]
-    let _ = window.show();
-}
-
 /// The normal windows: the panel and the dialogs.
 pub fn window<'a, R: Runtime, M: tauri::Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
@@ -249,7 +200,7 @@ pub fn window<'a, R: Runtime, M: tauri::Manager<R>>(
     )
 }
 
-/// The questions: on top of the others, without taking focus, and on the Mac with the HUD panel glass.
+/// On the Mac, questions use HUD glass and appear on all desktops.
 pub fn transient<'a, R: Runtime, M: tauri::Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {

@@ -1,6 +1,5 @@
-//! A hand-written TOML 1.0 reader, with no dependencies: it only serves to **verify**
-//! Codex's `config.toml` before and after touching it. If something doesn't add up, it
-//! stops: better not to write a file we haven't fully understood.
+//! A TOML 1.0 reader for the Codex configuration. Clak uses it to find MCP servers
+//! and to check the file before and after each change.
 //!
 //! It honors the rules that matter for not getting the entry wrong: dotted keys,
 //! tables defined only once, closed inline tables, arrays of tables.
@@ -61,6 +60,9 @@ impl fmt::Display for TomlError {
 }
 
 type Path = Vec<String>;
+
+/// Bound the stack use for keys, lists and inline tables in client profiles.
+const MAX_DEPTH: usize = 64;
 
 /// The whole document, as a table.
 pub(crate) fn parse(text: &str) -> Result<TomlTable, TomlError> {
@@ -185,7 +187,7 @@ impl Parser {
                 }
                 self.advance();
                 self.skip_blank();
-                let value = self.value()?;
+                let value = self.value(table.len() + key.len())?;
                 let mut path = table.clone();
                 path.extend(key);
                 self.assign(path, value)?;
@@ -202,6 +204,9 @@ impl Parser {
             self.skip_blank();
             if self.current() != Some('.') {
                 return Ok(parts);
+            }
+            if parts.len() >= MAX_DEPTH {
+                return Err(self.fail("key is too deep"));
             }
             self.advance();
             self.skip_blank();
@@ -364,13 +369,16 @@ impl Parser {
 
     // values
 
-    fn value(&mut self) -> Result<TomlValue, TomlError> {
+    fn value(&mut self, depth: usize) -> Result<TomlValue, TomlError> {
+        if depth > MAX_DEPTH {
+            return Err(self.fail("value is too deep"));
+        }
         match self.current() {
             None | Some('\n' | '#') => Err(self.fail("missing value")),
             Some('"') => Ok(TomlValue::String(self.basic_string()?)),
             Some('\'') => Ok(TomlValue::String(self.literal_string()?)),
-            Some('[') => self.array(),
-            Some('{') => self.inline_table(),
+            Some('[') => self.array(depth),
+            Some('{') => self.inline_table(depth),
             Some(_) => Ok(TomlValue::Scalar(self.scalar()?)),
         }
     }
@@ -387,7 +395,7 @@ impl Parser {
         }
     }
 
-    fn array(&mut self) -> Result<TomlValue, TomlError> {
+    fn array(&mut self, depth: usize) -> Result<TomlValue, TomlError> {
         self.advance();
         let mut items = Vec::new();
         loop {
@@ -396,7 +404,7 @@ impl Parser {
                 self.advance();
                 return Ok(TomlValue::Array(items));
             }
-            items.push(self.value()?);
+            items.push(self.value(depth + 1)?);
             self.skip_all();
             if self.current() == Some(',') {
                 self.advance();
@@ -410,7 +418,7 @@ impl Parser {
         }
     }
 
-    fn inline_table(&mut self) -> Result<TomlValue, TomlError> {
+    fn inline_table(&mut self, depth: usize) -> Result<TomlValue, TomlError> {
         self.advance();
         // An inline table is a world of its own: it is read with a new parser on its keys.
         let mut table = Parser::new("");
@@ -428,7 +436,7 @@ impl Parser {
             }
             self.advance();
             self.skip_blank();
-            let value = self.value()?;
+            let value = self.value(depth + key.len())?;
             let name = key.join(".");
             if table.assign(key, value).is_err() {
                 return Err(self.fail(format!("“{name}” repeated in an inline table")));

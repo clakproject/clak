@@ -75,15 +75,12 @@ const serverCard = (q) => {
   const send = async (action) => {
     if (!armed) return;
     let content;
+    problem.textContent = "";
     if (action === "accept" && filled && !filled.empty) {
       const read = filled.read();
-      if (read.error) {
-        problem.textContent = read.error;
-        return;
-      }
+      if (read.error) return;
       content = read.content;
     }
-    problem.textContent = "";
     const response = await post("/api/answer", { id: q.id, action, content });
     if (response.status === 401) return showLogin("The session is over: log in again.");
     const body = await response.json().catch(() => ({}));
@@ -126,7 +123,7 @@ const serverCard = (q) => {
     if (!armed) return event.preventDefault();
     send("open");
   });
-  const state = el("p", { class: "note" });
+  const state = el("p", { class: "note", role: "status" });
   const actions = el("div", { class: "actions" });
   const draw = () => {
     if (page && !waiting) {
@@ -134,7 +131,7 @@ const serverCard = (q) => {
       decline.textContent = "Decline";
       actions.replaceChildren(opening, decline);
     } else if (page) {
-      state.textContent = "Finish in the other tab, then choose Continue. If the server says you're done, this goes by itself.";
+      state.textContent = "Finish in the other tab, then choose Continue. This request closes if the server confirms the step.";
       accept.textContent = "Continue";
       decline.textContent = "Cancel";
       actions.replaceChildren(accept, decline);
@@ -170,14 +167,17 @@ const questionCard = (q) => {
   let scope = scopeList[0]?.value || "once";
   const always = choices?.always ? el("input", { type: "checkbox" }) : null;
   const alwaysRow = always ? el("label", { class: "always" }, always, choices.always) : null;
+  const action = () => scopeList.length
+    ? { once: "Allow once", session: "Allow session", approve: "Approve" }[scope]
+    : q.kind === "change" ? "Apply" : "Allow";
   const option = (choice) => {
     const input = el("input", { type: "radio", name: `scope-${q.id}`, value: choice.value });
     input.checked = choice.value === scope;
-    input.addEventListener("change", () => { scope = choice.value; });
+    input.addEventListener("change", () => { scope = choice.value; allow.textContent = action(); });
     return el("label", { class: "scope" }, input, choice.label);
   };
   const scopes = scopeList.length ? el("div", { class: "scopes" }, scopeList.map(option)) : null;
-  const allow = el("button", { class: "primary", disabled: true }, "Allow");
+  const allow = el("button", { class: "primary", disabled: true }, action());
   const deny = el("button", { class: "deny", disabled: true }, "Deny");
   // Apart from Allow and Deny, as a link: a tap meant for Deny doesn't close the program.
   const block = choices?.block ? el("button", { class: "link-danger", disabled: true }, choices.block) : null;
@@ -185,16 +185,15 @@ const questionCard = (q) => {
   const card = el(
     "div",
     { class: "card", id: `q-${q.id}` },
-    el("p", { class: "title" }, q.title),
+    el("p", { class: "title" }, q.question || q.title),
+    q.warning ? el("p", { class: "warning" }, q.warning) : null,
     lines(q.who),
     lines(q.what),
     q.tools && q.tools.length
       ? el("ul", { class: "tools" }, q.tools.map((t) => el("li", {}, t.note ? `${t.name} (${t.note})` : t.name, t.description ? ` — ${t.description}` : "", lines(t.changes))))
       : null,
-    q.arguments && q.arguments.length ? [el("p", { class: "meta" }, "Arguments, sent by the agent:"), lines(q.arguments)] : null,
-    q.warning ? el("p", { class: "warning" }, q.warning) : null,
+    q.arguments && q.arguments.length ? [el("strong", null, "Command arguments"), lines(q.arguments)] : null,
     q.note ? el("p", { class: "note" }, q.note) : null,
-    el("p", { class: "question" }, q.question),
     scopes,
     alwaysRow,
     el("div", { class: "row" }, el("div", { class: "actions" }, allow, deny), left),
@@ -243,10 +242,10 @@ const renderQuestions = (questions, now) => {
     }
     const item = shown.get(q.id);
     const seconds = Math.max(0, Math.round(item.expires - now));
-    item.left.textContent = `${seconds} s to answer`;
+    item.left.textContent = seconds ? `Expires in ${seconds} s` : "Expired";
   }
   box.querySelector(".empty")?.remove();
-  if (!questions.length) box.append(el("p", { class: "empty" }, "No questions waiting."));
+  if (!questions.length) box.append(el("p", { class: "empty" }, "No pending requests."));
 
   if (wanted && !wantedSeen) {
     const item = shown.get(wanted);
@@ -262,7 +261,13 @@ const renderQuestions = (questions, now) => {
 };
 
 const list = (box, items, empty, render) => {
-  box.replaceChildren(...(items.length ? items.map(render) : [el("p", { class: "empty" }, empty)]));
+  const nodes = items.length ? items.map((item) => {
+    const node = render(item);
+    node.dataset.id = item.id ?? item.key;
+    return node;
+  }) : [el("p", { class: "empty" }, empty)];
+  if (nodes.length === box.children.length && nodes.every((node, i) => node.isEqualNode(box.children[i]))) return;
+  box.replaceChildren(...nodes);
 };
 
 const takeAway = (kind, id, what) =>
@@ -307,13 +312,13 @@ const render = (state) => {
         el("p", { class: "title" }, `${b.agent || "An agent"} ⊘ ${b.program || "a program"}`),
         el("p", { class: "meta" }, `blocked ${ago(b.since, now)} · its calls are refused until it exits`)),
       takeAway("block", b.id, `${b.agent} → ${b.program}`)));
-  list($("agents"), state.agents || [], "No agent connected.", (a) =>
+  list($("agents"), state.agents || [], "No agents connected.", (a) =>
     el("div", { class: "card row" },
       el("div", {},
         el("p", { class: "title" }, a.label),
         el("p", { class: "meta" }, [a.exe, a.cwd ? `in ${a.cwd}` : null, `since ${ago(a.since, now)}`].filter(Boolean).join(" · "))),
       takeAway("agent", a.id, a.label)));
-  list($("apps"), state.apps || [], "No application allowed.", (a) =>
+  list($("apps"), state.apps || [], "No trusted applications yet.", (a) =>
     el("div", { class: "card row" },
       el("div", {},
         el("p", { class: "title" }, a.label || a.name),

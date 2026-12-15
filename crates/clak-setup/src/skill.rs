@@ -69,11 +69,7 @@ impl Skill {
 
     /// Where the Codex CLI looks for the user's skills: `~/.codex/skills`, or under CODEX_HOME.
     pub fn codex(places: &Places, cli: impl Into<String>) -> Skill {
-        let config = match places.var("CODEX_HOME") {
-            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
-            _ => places.home.join(".codex"),
-        };
-        Skill::new("Codex", config.join("skills"), cli)
+        Skill::new("Codex", places.codex_home().join("skills"), cli)
     }
 
     /// Every coding agent that reads skills from a folder of its own, in the order the panel
@@ -357,7 +353,8 @@ clak -h                                   everything else
 
 ## Rules
 
-- The first use of Clak, and of each program, asks the user for permission in a Clak window, and so does each command they haven't approved (marked `*` in `-h`: it asks at each call), showing what you send; the command waits. Tell the user before, and prefer one command that does the work to many small ones. Exit code 3 (refused, blocked or turned off for you): do not retry until they ask. Exit code 7 (no answer): ask them to look at the window.
+- By default, Clak asks for permission on first use of Clak and each program. Each command marked `*` in `-h` also needs permission. Tell the user before the call. Prefer one command that does the work to many small ones.
+- `clak status` tells you if the user enabled automatic approval. Blocks and disabled commands still apply. On exit code 3, wait until the user asks you to retry. On exit code 7, ask them to check Clak.
 - A program may itself ask the user something halfway through a command (to confirm, to fill in a form, to finish a sign-in in their browser), in a Clak window: the command waits. If they need longer than `--wait`, run it again with a longer one.
 - Long, multi-line or accented text: write it to a UTF-8 file and pass `--param @file`.
 - Long results and files (images, PDFs) are written to disk, and clak prints the path: read them from there."#;
@@ -406,7 +403,8 @@ A program is whatever is connected to Clak and offers commands. `clak list` name
 
 ## An MCP server or a REST API
 
-- When the user asks to connect or change one, do it with `clak settings` (`clak settings -h`, then each command's `-h`), not by editing files and not by sending them to the panel. The user confirms each change in a Clak window.
+- When the user asks to connect or change one, use `clak settings`. Check `clak settings -h` and the command's `-h`. By default, the user confirms each change.
+- A local MCP server may need its desktop application. Clak retries the connection automatically. If a call loses its connection, check the result before you repeat the command.
 - Tokens and keys go in once and are never shown back. An OAuth sign-in is done by the user in their browser, from Clak's panel: the answer says when to ask them.
 - One that is turned off isn't listed: `clak settings servers` and `clak settings apis` show the state of each.
 
@@ -451,9 +449,9 @@ Calls compose in a script or a pipe, in one shell command: fewer turns, and less
 
 const PERMISSIONS: &str = r#"# Clak: permissions
 
-The user decides, in Clak's own windows. Who is asking is read from the system (the process tree), not from what you say: that is why clak must be run directly.
+Run clak directly so it can identify you from the process tree. Only the user can enable permission bypass. In this mode Clak approves access, enabled commands and configuration changes automatically. Forms and browser sign-ins still need the user.
 
-What asks:
+## Default permissions
 
 1. **Using Clak, and each program**: the first time in each of your sessions. A yes lasts until your process exits; it is never kept for the next one.
 2. **Running a command**. The user gives each command one of three states:

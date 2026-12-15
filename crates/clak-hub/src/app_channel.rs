@@ -112,11 +112,16 @@ async fn serve(stream: TcpStream, broker: Broker, stop: CancellationToken) {
     });
 
     let mut app: Option<String> = None;
+    let mut permission = CancellationToken::new();
     let mut close_reason = "app_gone".to_owned();
     let mut code = CloseCode::Normal;
     loop {
         let frame = tokio::select! {
             frame = source.next() => frame,
+            _ = permission.cancelled() => {
+                close_reason = "permission bypass ended".to_owned();
+                break;
+            }
             _ = stop.cancelled() => break,
         };
         let raw = match frame {
@@ -136,6 +141,7 @@ async fn serve(stream: TcpStream, broker: Broker, stop: CancellationToken) {
             &broker,
             &outbox,
             &mut app,
+            &mut permission,
             &message,
             peer.port(),
             local.port(),
@@ -178,6 +184,7 @@ async fn handle(
     broker: &Broker,
     outbox: &Outbox,
     app: &mut Option<String>,
+    permission: &mut CancellationToken,
     message: &Map<String, Value>,
     peer_port: u16,
     local_port: u16,
@@ -212,11 +219,16 @@ async fn handle(
             tokio::task::spawn_blocking(move || platform.attest_loopback(peer_port, local_port))
                 .await
                 .unwrap_or_else(|_| json!({}));
-        let Some((key, approve)) = admit(broker, outbox, &resource, &origin, &tools).await else {
+        let Some((key, approve)) =
+            admit(broker, outbox, &resource, &origin, &tools, permission).await
+        else {
             return Ok(Flow::Drop);
         };
         let instructions = instructions(message);
-        let conn_id = broker.run(|c| {
+        *app = broker.run(|c| {
+            if permission.is_cancelled() {
+                return None;
+            }
             // An application the user named, or gave a command of their own.
             let mut resource = resource;
             let entry = key.as_deref().and_then(|k| c.permissions().get(k));
@@ -236,10 +248,13 @@ async fn handle(
                 }
                 c.touch();
             }
-            id
+            Some(id)
         });
-        *app = Some(conn_id);
-        return Ok(Flow::Continue);
+        return Ok(if app.is_some() {
+            Flow::Continue
+        } else {
+            Flow::Drop
+        });
     }
 
     let Some(conn_id) = app.as_deref() else {
@@ -327,6 +342,7 @@ async fn admit(
     resource: &ResourceDef,
     origin: &Value,
     tools: &[ToolDef],
+    permission: &mut CancellationToken,
 ) -> Option<(Option<String>, bool)> {
     let platform = broker.options().platform.clone();
     let (o, name) = (origin.clone(), resource.app.clone());
@@ -335,8 +351,15 @@ async fn admit(
             .await
             .ok()
             .flatten();
-    if broker.run(|c| c.permissions().allows(key.as_deref())) {
+    let (known, bypass) =
+        broker.run(|c| (c.permissions().allows(key.as_deref()), c.bypass.clone()));
+    if known {
         return Some((key, false));
+    }
+    if let Some(end) = bypass {
+        // The bypass admits this connection only. It never writes trust to apps.json.
+        *permission = end;
+        return Some((None, false));
     }
 
     outbox.send(json!({ "type": "waiting", "reason": "consent" }));

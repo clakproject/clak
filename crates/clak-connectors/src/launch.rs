@@ -20,6 +20,9 @@ impl Launch {
     /// before a double quote, so Windows paths stay as they are. No variables, no `|` or
     /// `>`: no shell in between.
     pub fn parse(line: &str) -> Result<Launch, String> {
+        if line.contains('\0') {
+            return Err("The command contains a null character.".into());
+        }
         if line.chars().count() > MAX_LINE {
             return Err(format!(
                 "The command is too long ({MAX_LINE} characters at most)."
@@ -117,7 +120,10 @@ fn quoted(word: &str) -> String {
     {
         return word.to_owned();
     }
-    format!("\"{}\"", word.replace('"', "\\\""))
+    // Put backslashes at the end of a word after the last quote so they cannot escape it.
+    let body = word.trim_end_matches('\\');
+    let tail = &word[body.len()..];
+    format!("\"{}\"{tail}", body.replace('"', "\\\""))
 }
 
 /// Where the program is. A path (with a folder in it) is taken as is, if the file exists;
@@ -292,6 +298,7 @@ mod tests {
         assert_eq!(words(r#"srv """#), ["srv", ""]);
         assert!(Launch::parse("").is_err());
         assert!(Launch::parse("   ").is_err());
+        assert!(Launch::parse("srv --name a\0b").is_err());
         assert!(Launch::parse("srv \"open").is_err());
     }
 
@@ -300,6 +307,7 @@ mod tests {
         for line in [
             "agent-browser mcp --tools core",
             r#""C:\Program Files\x.exe" "a b" "" 'c'"#,
+            r#"srv --root 'C:\Program Files\'"#,
             r#"srv "a \"b\"""#,
         ] {
             let launch = Launch::parse(line).unwrap();

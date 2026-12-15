@@ -1,17 +1,12 @@
 // The Settings tab, in three parts: General (when the app starts, how it notifies, where the
 // hub lives, the configuration exported and imported, the backup: panel-backup.js),
 // Integration (how the agents reach Clak: panel-setup.js) and About (the version and the
-// updates). No setting gives a permission, which is given only in the consent windows: not
-// an imported file, and a backup only after a check of each program on this computer. It is
-// re-read on every opening: startup also changes from Task Manager (on the Mac from Login
-// Items).
+// updates). Only the local panel can change the permission bypass. The hub reports its
+// actual mode to all windows.
 "use strict";
 
 (() => {
   const el = Clak.el;
-  // The app icon (icons/icon.svg), for "About".
-  const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><line x1="16" y1="2.5" x2="16" y2="7" stroke="#2F5BEA" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="2.6" r="2.2" fill="#2F5BEA"/><rect x="2" y="6" width="28" height="25" rx="7" fill="#2F5BEA"/><polyline points="8.5,13 13.5,18 8.5,23" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="16.5" y1="23.5" x2="23.5" y2="23.5" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>';
-
   let page = null;
   let pivot = null;
   /// What General draws here, above the backup (which draws itself, keeping its fields).
@@ -54,6 +49,44 @@
     refresh();
   });
 
+  let bypassAction = null;
+  let bypassError = "";
+  const setBypass = async (value) => {
+    bypassError = "";
+    bypassAction = "saving";
+    draw();
+    try {
+      await Clak.invoke("prefs_set", { name: "bypass_permissions", value });
+    } catch (e) {
+      bypassError = String(e);
+    }
+    bypassAction = null;
+    draw();
+  };
+
+  const permissions = () => {
+    const active = !!state.broker?.bypass_permissions;
+    const readonly = Panel.ctx().readonly || !state.broker;
+    const confirm = !readonly && bypassAction === "confirm";
+    const change = (on) => {
+      if (!on) return setBypass(false);
+      bypassError = "";
+      bypassAction = "confirm";
+      draw();
+    };
+    const detail = readonly ? "Only the process that runs the hub can change this setting."
+      : "Automatically approve new requests from all agents, including commands and settings changes. This stays on after a restart.";
+    return el("div", { class: "card permissions", "data-id": "permissions" },
+      setting("shield", active ? "#b35b00" : "#3570cd", "Bypass permissions", detail,
+        Kit.toggle(active, "Bypass permissions", change, readonly || !!bypassAction)),
+      confirm ? Kit.bar("warn", "Only enable this if you trust every local agent and program. Agents can add and run programs. Changes persist after you turn this off.",
+        el("div", { class: "actions" },
+          el("button", { onclick: () => { bypassAction = null; draw(); } }, "Cancel"),
+          el("button", { class: "danger", onclick: () => setBypass(true) }, "Enable bypass"))) : null,
+      active ? Kit.bar("warn", "Permissions bypassed. Blocks and disabled commands still apply. Forms and sign-ins still need you.") : null,
+      bypassError ? Kit.bar("err", bypassError) : null);
+  };
+
   /// A row: icon, title, the detail below, and the control on the right.
   const setting = (glyph, tint, title, detail, control, options = {}) =>
     el("div", { class: "setting", title: options.help },
@@ -90,8 +123,7 @@
 
   const alerts = () =>
     el("div", { class: "card group settings" },
-      setting("bell", "#ff3b30", "Notifications", null, Kit.toggle(data.notifications, "Notifications", setPreference("notifications")),
-        { help: "When a program connects, and when an agent starts or stops using one" }),
+      setting("bell", "#d34b60", "Notifications", "Show program connections and changes to agent access.", Kit.toggle(data.notifications, "Notifications", setPreference("notifications"))),
       setting("speaker", "#ff2d55", "Sound for consent windows", null, Kit.toggle(data.consent_sound, "Sound for consent windows", setPreference("consent_sound"))),
       setting("speaker", "#ff2d55", "Sound when an agent connects", null, Kit.toggle(data.connection_sound, "Sound when an agent connects", setPreference("connection_sound"))),
       Clak.mac ? null : el("div", { class: "setting" }, Kit.icon("options", "lead"),
@@ -108,9 +140,8 @@
       rows.push(el("div", { class: "setting top" }, Kit.icon("status", "lead"),
         el("div", { class: "mono quiet selectable lines" }, el("div", null, `Programs: ws://127.0.0.1:${broker.ws_port}`), el("div", null, `Agents: ${broker.control ?? "?"}`))));
     }
-    rows.push(setting("api", "#34aadc", "Server icons", null,
-      Kit.toggle(data.server_icons, "Server icons", setPreference("server_icons")),
-      { help: "MCP servers and APIs: their icons come from their websites" }));
+    rows.push(setting("api", "#34aadc", "Server icons", "Load website icons for your MCP servers and APIs.",
+      Kit.toggle(data.server_icons, "Server icons", setPreference("server_icons"))));
     return el("div", { class: "card group settings" }, rows);
   };
 
@@ -169,8 +200,7 @@
   const about = () => {
     const u = data.update || {};
     const error = u.checking ? null : checkError || u.error;
-    const logo = el("span", { class: "logo" });
-    logo.innerHTML = LOGO;
+    const logo = Kit.logo();
     const line = u.checking ? "Checking for updates…"
       : u.newer && u.checked ? `Checked ${when(u.checked)}`
       : error ? "Couldn't check for updates"
@@ -208,8 +238,10 @@
     for (const [id, button] of Object.entries(pivot)) {
       button.classList.toggle("selected", id === part);
       button.setAttribute("aria-selected", String(id === part));
+      button.tabIndex = id === part ? 0 : -1;
     }
     for (const [id, node] of Object.entries(parts)) node.classList.toggle("hidden", id !== part);
+    page.scrollTop = 0;
     if (part === "integration") Setup.refresh();
   };
 
@@ -252,7 +284,7 @@
       results ? el("div", { class: "transfer-results" }, results.length ? results.map(line) : el("div", { class: "quiet" }, "Nothing in that file.")) : null,
     ];
     return el("div", { class: "card group settings" },
-      setting("file", "#8e8e93", "Configuration", "MCP servers and APIs, in one file: for another computer, or to keep aside",
+      setting("file", "#8e8e93", "Transfer servers and APIs", "Share a configuration file without stored credentials or permissions.",
         [el("button", { onclick: importConfig, disabled: !!state.offline }, "Import…"), el("button", { onclick: exportConfig }, "Export…")],
         { help: "No token, key or sign-in goes in the file, and no permission: each server asks for what it needs, and each agent asks as usual", below }));
   };
@@ -260,6 +292,7 @@
   const draw = () => {
     if (!page || !data) return;
     Kit.replace(general,
+      Kit.section("Permissions"), permissions(),
       Kit.section("Startup"), startup(),
       Kit.section("Alerts"), alerts(),
       Kit.section("Hub"), hub(),
@@ -270,7 +303,7 @@
   Panel.tab({
     id: "settings",
     title: "Settings",
-    icon: Kit.navIcon("settings", Kit.TINTS.settings),
+    icon: "settings",
     order: 70,
     mount(section) {
       page = section;
@@ -282,8 +315,23 @@
         Backup.node());
       parts.integration = el("div", { role: "tabpanel" }, Setup.mount());
       parts.about = el("div", { role: "tabpanel" });
-      page.append(Kit.title("Settings"), el("div", { class: "pivot", role: "tablist" }, Object.values(pivot)),
-        parts.general, parts.integration, parts.about);
+      const tabs = el("div", { class: "pivot", role: "tablist", "aria-label": "Settings" }, Object.values(pivot));
+      for (const [id, button] of Object.entries(pivot)) {
+        button.id = `settings-tab-${id}`;
+        parts[id].id = `settings-${id}`;
+        button.setAttribute("aria-controls", parts[id].id);
+        parts[id].setAttribute("aria-labelledby", button.id);
+      }
+      tabs.addEventListener("keydown", (event) => {
+        const ids = Object.keys(pivot);
+        const here = ids.indexOf(part);
+        const next = { ArrowRight: here + 1, ArrowLeft: here - 1, Home: 0, End: ids.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        choose(ids[(next + ids.length) % ids.length]);
+        pivot[part].focus();
+      });
+      page.append(Kit.title("Settings", tabs), parts.general, parts.integration, parts.about);
       choose(part);
       window.addEventListener("focus", () => {
         if (page.classList.contains("hidden")) return;
@@ -309,8 +357,9 @@
     route(where) {
       choose(where);
     },
-    render(s) {
+    render(s, ctx) {
       state = s;
+      if (ctx.readonly) bypassAction = null;
       draw();
       Backup.draw();
     },
