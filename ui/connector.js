@@ -199,7 +199,8 @@
 
   await refresh();
   E.fitToContent();
-  if (!target && !draft.from_link) $("name").focus();
+  if (!target && stdio && draft.launch) $("launch").focus();
+  else if (!target && !draft.from_link) $("name").focus();
   else if (!oauth() && draft.restricted) $("token").focus();
   else $("save").focus();
 

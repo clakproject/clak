@@ -139,8 +139,8 @@ impl McpClient for ClaudeCodeClient {
         &self.command
     }
 
-    fn servers(&self) -> Vec<super::import::Found> {
-        super::import::from_file(self.name(), &self.path, "mcpServers")
+    fn servers(&self) -> Option<serde_json::Map<String, serde_json::Value>> {
+        super::import::read(&self.path, "mcpServers")
     }
 
     fn status(&self) -> ClientStatus {

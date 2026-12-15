@@ -23,8 +23,8 @@ use clak_connectors::launch::{self, Launch};
 use clak_connectors::{
     ConnectorCredential, ConnectorEntry, ConnectorHub, ConnectorLink, OAuthClient, OAuthError,
 };
+use clak_discovery::{Found, Server};
 use clak_hub::cli_names;
-use clak_setup::clients::import::{self, Server};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
@@ -62,6 +62,7 @@ struct ConnectorDraft {
     id: Option<String>,
     name: String,
     url: String,
+    launch: Option<Launch>,
     token: Option<String>,
     from_link: bool,
     sign_in: bool,
@@ -364,9 +365,10 @@ fn open_connector(app: &AppHandle, draft: ConnectorDraft) -> Result<(), String> 
         let _ = window.set_focus();
         return Ok(());
     }
-    let target = match &draft.id {
-        Some(id) => Some(hub.get(id).ok_or("This connector no longer exists.")?),
-        None => hub.find_by_url(&draft.url),
+    let target = match (&draft.id, &draft.launch) {
+        (Some(id), _) => Some(hub.get(id).ok_or("This connector no longer exists.")?),
+        (_, Some(launch)) => hub.find_by_launch(launch),
+        _ => hub.find_by_url(&draft.url),
     };
     let had_credential = target.as_ref().is_some_and(|t| hub.has_credential(&t.id));
     let env_names = target
@@ -406,23 +408,40 @@ fn open_connector(app: &AppHandle, draft: ConnectorDraft) -> Result<(), String> 
 #[tauri::command]
 pub async fn connector_open(
     app: AppHandle,
+    window: WebviewWindow,
     id: Option<String>,
     sign_in: bool,
+    candidate: Option<String>,
 ) -> Result<(), String> {
-    let url = if id.is_none() {
-        "https://".to_owned()
-    } else {
-        String::new()
+    let mut draft = ConnectorDraft {
+        url: "https://".to_owned(),
+        id,
+        sign_in,
+        ..ConnectorDraft::default()
     };
-    open_connector(
-        &app,
-        ConnectorDraft {
-            id,
-            url,
-            sign_in,
-            ..ConnectorDraft::default()
-        },
-    )
+    if let Some(key) = candidate {
+        panel_connectors(&window)?;
+        if draft.id.is_some() || sign_in {
+            return Err("Open a discovered program as a new connector.".into());
+        }
+        let Some(Found {
+            name,
+            server: Server::Program { program, args, .. },
+            ..
+        }) = discover()
+            .await?
+            .into_iter()
+            .find(|f| f.needs_setup() && f.key() == key)
+        else {
+            return Err(
+                "The program changed or is no longer available. Refresh and review it again."
+                    .into(),
+            );
+        };
+        draft.name = name;
+        draft.launch = Some(Launch { program, args });
+    }
+    open_connector(&app, draft)
 }
 
 /// A `clak://connect?…` link: opens the connector window already filled in, on the MCP
@@ -440,6 +459,7 @@ pub fn open_link(app: &AppHandle, uri: &str) {
             id: None,
             name: link.name,
             url: link.url,
+            launch: None,
             token: link.token,
             from_link: true,
             sign_in: false,
@@ -460,6 +480,9 @@ pub fn connector_draft(window: WebviewWindow) -> Option<Value> {
     let open = editors.connector.as_ref()?;
     let draft = &open.draft;
     let target = open.target.as_ref();
+    let launch = target
+        .and_then(|t| t.launch.as_ref())
+        .or(draft.launch.as_ref());
     let link_token = draft.token.as_deref().is_some_and(|t| !t.is_empty());
     Some(json!({
         "target": target.map(|t| json!({ "id": t.id, "name": t.name, "url": t.url, "command": t.command, "oauth": t.is_oauth(), "stdio": t.is_stdio() })),
@@ -468,8 +491,8 @@ pub fn connector_draft(window: WebviewWindow) -> Option<Value> {
         "url": target.map_or(draft.url.as_str(), |t| t.url.as_str()),
         // A program can be chosen only for a new one, and never from a link.
         "can_choose": target.is_none() && !draft.from_link,
-        "stdio": target.is_some_and(ConnectorEntry::is_stdio),
-        "launch": target.and_then(|t| t.launch.as_ref()).map(Launch::display).unwrap_or_default(),
+        "stdio": launch.is_some(),
+        "launch": launch.map(Launch::display).unwrap_or_default(),
         "env_names": open.env_names,
         "from_link": draft.from_link,
         "link_token": link_token,
@@ -945,70 +968,55 @@ pub fn connector_remove(app: AppHandle, id: String) {
     });
 }
 
-fn import_problem(name: &str, server: &Server) -> Option<String> {
-    match server {
-        Server::Address { url, .. } => ConnectorHub::problem(Some(name), Some(url)),
-        Server::Program { program, args, env } => {
-            let launch = Launch {
-                program: program.clone(),
-                args: args.clone(),
-            };
-            ConnectorHub::problem_stdio(Some(name), env).or_else(|| {
-                match Launch::parse(&launch.display()) {
-                    Ok(parsed) if parsed == launch => None,
-                    Ok(_) => Some("The command cannot be shown with its exact arguments.".into()),
-                    Err(problem) => Some(problem),
-                }
-            })
-        }
-    }
-}
-
-async fn discover() -> Result<Vec<import::Found>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let mut found = import::found(&clak_setup::Places::real());
-        for item in &mut found {
-            if item.problem.is_none() {
-                item.problem = import_problem(&item.name, &item.server);
-            }
-        }
-        found
-    })
-    .await
-    .map_err(|e| e.to_string())
+async fn discover() -> Result<Vec<Found>, String> {
+    tauri::async_runtime::spawn_blocking(|| clak_discovery::discover(&clak_setup::Places::real()))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Only the panel can request a preview. This step starts no program or connection.
 #[tauri::command]
 pub async fn connector_import_list(window: WebviewWindow) -> Result<Vec<Value>, String> {
     let hub = panel_connectors(&window)?;
-    let found = discover().await?;
-    Ok(found
+    Ok(preview(&hub, discover().await?))
+}
+
+/// Only the local panel can request an HTTP check. It cannot supply an address or credentials.
+#[tauri::command]
+pub async fn connector_check_local(window: WebviewWindow) -> Result<Vec<Value>, String> {
+    let hub = panel_connectors(&window)?;
+    Ok(preview(&hub, clak_discovery::check_local_http(None).await))
+}
+
+fn preview(hub: &ConnectorHub, found: Vec<Found>) -> Vec<Value> {
+    found
         .iter()
         .map(|f| {
             let mut json = f.to_json();
-            json["added"] = json!(existing(&hub, f).map(|e| e.name));
+            json["added"] = json!(existing(hub, f).map(|e| e.name));
             json
         })
-        .collect())
+        .collect()
 }
 
-/// Check the selection against the files again. Skip duplicates across clients.
+/// Check the selection against the sources again. Skip duplicates across clients.
 #[tauri::command]
 pub async fn connector_import(
     window: WebviewWindow,
     keys: Vec<String>,
 ) -> Result<Vec<Value>, String> {
     let hub = panel_connectors(&window)?;
-    let found: HashMap<_, _> = discover()
-        .await?
+    let mut candidates = discover().await?;
+    candidates.extend(clak_discovery::check_local_http(Some(&keys)).await);
+    let found: HashMap<_, _> = candidates
         .into_iter()
+        .filter(|f| !f.needs_setup())
         .map(|f| (f.key(), f))
         .collect();
     let mut results = Vec::new();
     for key in keys {
         let Some(f) = found.get(&key) else {
-            results.push(json!({ "key": key, "ok": false, "message": "The configuration changed. Refresh and review it again." }));
+            results.push(json!({ "key": key, "ok": false, "message": "The server changed or is no longer available. Review it again." }));
             continue;
         };
         if let Some(problem) = &f.problem {
@@ -1041,7 +1049,7 @@ pub async fn connector_import(
 
 /// The connector that is the same server: the same address, or the same program with the
 /// same arguments.
-fn existing(hub: &ConnectorHub, found: &import::Found) -> Option<ConnectorEntry> {
+fn existing(hub: &ConnectorHub, found: &Found) -> Option<ConnectorEntry> {
     match &found.server {
         Server::Program { program, args, .. } => hub.find_by_launch(&Launch {
             program: program.clone(),
@@ -1672,18 +1680,6 @@ mod tests {
             env: env.into(),
             ..ConnectorForm::default()
         }
-    }
-
-    #[test]
-    fn import_checks_the_command_before_the_user_selects_it() {
-        let server = |arg: &str| Server::Program {
-            program: "node".to_string(),
-            args: vec![arg.to_string()],
-            env: BTreeMap::new(),
-        };
-        assert!(import_problem("Local", &server("My Files/mcp.js")).is_none());
-        assert!(import_problem("Local", &server("a\0b")).is_some());
-        assert!(import_problem("Local", &server(&"a".repeat(4096))).is_some());
     }
 
     #[test]

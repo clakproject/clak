@@ -239,12 +239,16 @@ impl AccessToken for StaticToken {
 /// A suitable HTTP client: no redirects, no cookies, a time limit for connecting.
 /// No time limit for the response: a command can take a while; the caller sets it.
 pub fn new_http_client() -> Client {
+    client_options()
+        .build()
+        .expect("the HTTP client can't start")
+}
+
+fn client_options() -> reqwest::ClientBuilder {
     Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(10))
         .pool_idle_timeout(Duration::from_secs(90))
-        .build()
-        .expect("the HTTP client can't start")
 }
 
 /// The message of a network failure, without the address (the context already says it):
@@ -371,23 +375,71 @@ impl McpHttp {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
+    fn client_info(&self) -> Value {
+        json!({
+            "protocolVersion": PROTOCOL_VERSION,
+            "capabilities": capabilities(self.can_elicit),
+            "clientInfo": { "name": "clak", "version": env!("CARGO_PKG_VERSION") },
+        })
+    }
+
+    /// Ask a numeric loopback address for its MCP identity. Send no credentials or tool requests.
+    /// Ignore ordinary HTTP replies, redirects and requests for authorization.
+    pub async fn identify_local(address: &str) -> Option<String> {
+        let url = Url::parse(address).ok()?;
+        if url.scheme() != "http"
+            || url.domain().is_some()
+            || !crate::uri::is_loopback(&url)
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+        {
+            return None;
+        }
+        let http = client_options().no_proxy().build().ok()?;
+        let client = McpHttp::new(http, url, None, false);
+        let check = async {
+            let reply = client
+                .request("initialize", client.client_info(), None)
+                .await
+                .ok()?;
+            reply.get("capabilities")?.as_object()?;
+            wire::str(reply.get("protocolVersion")).filter(|v| !v.trim().is_empty())?;
+            let name = wire::str(reply.get("serverInfo")?.get("name"))?;
+            let name = clak_hub::texts::clean(Some(name), 80);
+            if name.is_empty() {
+                return None;
+            }
+            client.finish_initialize(reply).await.ok()?;
+            Some(name)
+        };
+        let name = tokio::time::timeout(Duration::from_secs(2), check)
+            .await
+            .ok()??;
+        // A server can refuse to end a session. Its reply already confirmed MCP.
+        if let (Some(session), protocol) = client.session_and_protocol()
+            && !session.is_empty()
+        {
+            let _ = client
+                .http
+                .delete(client.url)
+                .header("Mcp-Session-Id", session)
+                .header("MCP-Protocol-Version", protocol)
+                .timeout(Duration::from_millis(300))
+                .send()
+                .await;
+        }
+        Some(name)
+    }
+
     pub async fn initialize(&self) -> Result<(), McpError> {
         {
             let mut state = self.lock();
             state.session = None;
             state.legacy = None;
         }
-        let capabilities = capabilities(self.can_elicit);
-        let (id, response) = self
-            .send_request(
-                "initialize",
-                json!({
-                    "protocolVersion": PROTOCOL_VERSION,
-                    "capabilities": capabilities,
-                    "clientInfo": { "name": "clak", "version": env!("CARGO_PKG_VERSION") },
-                }),
-            )
-            .await?;
+        let (id, response) = self.send_request("initialize", self.client_info()).await?;
         if matches!(response.status().as_u16(), 400 | 404 | 405) {
             let refused = self
                 .check(&response)
@@ -397,6 +449,10 @@ impl McpHttp {
             return self.fall_back(refused).await;
         }
         let result = self.receive(response, id, "initialize", None).await?;
+        self.finish_initialize(result).await
+    }
+
+    async fn finish_initialize(&self, result: Map<String, Value>) -> Result<(), McpError> {
         {
             let mut state = self.lock();
             state.protocol = Some(

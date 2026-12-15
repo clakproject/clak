@@ -16,6 +16,7 @@ crates/
   clak-host        everything together, with the real system
   clak-agent       `clak` (command line) and `clak-shim` (MCP over stdio)
   clak-setup       the skill, PATH, start with the system, clak://, MCP clients
+  clak-discovery   MCP candidates from client profiles, apps, extensions and local HTTP
   clak-backup      backups locked with the user's password, and their restore after a check
   clak-kit         the program side, for writing programs in Rust
   clak-daemon      the hub on its own, without an interface
@@ -25,6 +26,13 @@ docs/              the extension guide, the protocol, Linux, this page; the READ
 examples/          the same minimal extension in Python, JavaScript and C#
 scripts/           packaging, release notes and the version; the git hook
 ```
+
+`clak_discovery::discover` reads local files without Tauri or a live hub.
+`clak-setup` supplies the client profiles. The panel calls
+`clak_discovery::check_local_http` when you select **Check local HTTP**.
+`clak-connectors` handles the MCP requests at the default addresses.
+The panel receives a preview without token or variable values. The app checks each
+selection again before it imports a server.
 
 The hub, the app and the command line share only `daemon.json` (in `~/.clak`, or
 `CLAK_HOME`), the control channel, the programs' WebSocket and the hub's files (`apps.json`,

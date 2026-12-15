@@ -205,6 +205,7 @@ fn main() {
             editors::connector_retry,
             editors::connector_remove,
             editors::connector_import_list,
+            editors::connector_check_local,
             editors::connector_import,
             editors::api_open,
             editors::api_draft,

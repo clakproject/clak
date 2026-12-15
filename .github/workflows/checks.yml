@@ -92,6 +92,10 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Tauri CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/install-tauri.mjs
       - name: cargo clippy
         shell: bash
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -157,6 +161,10 @@ jobs:
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Tauri CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/install-tauri.mjs
       - name: cargo clippy
         shell: bash
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -190,9 +198,8 @@ jobs:
         shell: bash
         run: cargo llvm-cov report --summary-only --fail-under-lines "$COVERAGE_FLOOR" > /dev/null
 
-  # What the release does besides compiling, so that once merged it can't stop halfway: the
-  # version, the Tauri CLI pinned in release.yml for each system the app is built on, the
-  # dependency notices of each target that ships, the release's own scripts. No build.
+  # Check the version, dependency notices and release scripts here.
+  # The Windows and Mac jobs also install and run the CLI that Release uses.
   preflight:
     needs: needed
     if: needs.needed.outputs.run == 'true'
@@ -203,20 +210,6 @@ jobs:
         run: rustup toolchain install
       - name: Version
         run: node scripts/version.mjs | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'
-      # The systems of build in release.yml, by their Rust host.
-      - name: Tauri CLI
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          pin=$(sed -n 's/^ *TAURI_CLI: *//p' .github/workflows/release.yml)
-          test -n "$pin"
-          assets=$(gh release view "tauri-cli-v$pin" --repo tauri-apps/tauri --json assets --jq '.assets[].name')
-          for host in x86_64-pc-windows-msvc aarch64-apple-darwin; do
-            if ! printf '%s\n' "$assets" | grep -qx "cargo-tauri-$host.zip"; then
-              echo "::error::Tauri CLI $pin has nothing for $host"
-              exit 1
-            fi
-          done
       # The targets of build and linux in release.yml.
       - name: Notices
         run: |
