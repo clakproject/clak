@@ -37,7 +37,7 @@
   $("link").classList.toggle("hidden", !draft.from_link);
   $(draft.oauth ? "mode-oauth" : "mode-token").checked = true;
   $("reauth").checked = draft.reauth;
-  $("probe").append(E.glyph("test", null, 14), "Test");
+  $("probe").append(E.glyph("test", null, 14), "Test connection");
 
   const oauth = () => $("mode-oauth").checked;
   const typedToken = () => $("token").value.trim();
@@ -70,18 +70,17 @@
   const paint = () => {
     const name = target ? target.name : "";
     show("kind-row", draft.can_choose);
-    $("kind-url").classList.toggle("on", !stdio);
-    $("kind-stdio").classList.toggle("on", stdio);
-    $("kind-url").setAttribute("aria-checked", String(!stdio));
-    $("kind-stdio").setAttribute("aria-checked", String(stdio));
     show("url-panel", !stdio);
     show("stdio-panel", stdio);
     $("program").textContent = check.program || "";
     show("program-line", stdio && !!check.program);
     show("drop-env-row", stdio && !!check.keeps_env);
     $("env").disabled = $("drop-env").checked;
-    show("runs", stdio && !!check.program_changes);
-    $("command").placeholder = check.auto || "";
+    show("runs", stdio && (check.program_changes || check.missing));
+    $("runs-text").textContent = check.missing
+      ? "Program not found. Check the path or save now. Clak will retry automatically."
+      : "Clak starts this program on this computer and retries if the app is closed.";
+    $("command").placeholder = check.auto || "Generated from the name";
     $("host").textContent = check.host || "";
     show("host-line", !!check.host);
     show("insecure", !stdio && !!check.unencrypted);
@@ -105,19 +104,19 @@
       : check.permissions_restart ? "Agents will have to ask permission again" : "";
 
     const unencrypted = !stdio && check.unencrypted ? ", unencrypted" : "";
-    $("save").textContent = stdio ? (target ? "Save" : "Add")
+    $("save").textContent = stdio ? (check.missing ? "Save and retry" : target ? "Save" : "Add server")
       : !target ? (check.needs_sign_in ? `Sign in and add${unencrypted}` : `Add${unencrypted}`)
       : check.needs_sign_in ? (draft.restricted ? "Sign in" : "Sign in and save")
       : draft.restricted ? (hasToken() ? "Update the token" : "Remove the token")
       : "Save";
     $("save").disabled = !armed || busy || !!check.problem || check.problem === undefined;
-    $("save").title = check.problem || "";
+    E.validation(check.problem);
     $("cancel").textContent = busy ? "Stop" : "Cancel";
   };
 
   const refresh = async () => {
     const mine = ++checking;
-    const result = await invoke("connector_check", { form: form() });
+    const result = await invoke("connector_check", { form: form() }).catch((e) => ({ problem: E.message(e) }));
     if (mine !== checking) return;
     check = result;
     paint();
@@ -129,21 +128,19 @@
     testing = false;
     $("probe-result").textContent = "";
     fail("");
+    check.problem = undefined;
+    check.can_probe = false;
     paint();
     refresh();
   };
   for (const id of ["name", "command", "url", "client-id", "launch", "env"]) $(id).addEventListener("input", changed);
   for (const id of ["mode-oauth", "mode-token", "reauth", "drop", "drop-env"]) $(id).addEventListener("change", changed);
-  const kind = (on) => {
-    if (stdio === on) return;
-    stdio = on;
+  E.segments($("kind-row"), $(stdio ? "kind-stdio" : "kind-url"), (id) => {
+    stdio = id === "kind-stdio";
     check = {};
     changed();
-    E.fitToContent();
-    $(on ? "launch" : "url").focus();
-  };
-  $("kind-url").addEventListener("click", () => kind(false));
-  $("kind-stdio").addEventListener("click", () => kind(true));
+    $(stdio ? "launch" : "url").focus();
+  });
   $("token").addEventListener("input", () => {
     linkToken = false;
     changed();
@@ -152,9 +149,10 @@
   $("probe").addEventListener("click", async () => {
     const mine = ++probing;
     testing = true;
+    $("probe-result").className = "";
     $("probe-result").textContent = "Testing…";
     paint();
-    const result = await invoke("connector_probe", { form: form() });
+    const result = await invoke("connector_probe", { form: form() }).catch((error) => ({ ok: false, message: E.message(error) }));
     if (mine !== probing) return;
     testing = false;
     // A server that asks for sign-in, and no token written: sign-in is offered.
@@ -163,12 +161,13 @@
       changed();
       probing = mine;
     }
+    $("probe-result").className = result.ok ? "ok" : "failed";
     $("probe-result").textContent = result.ok ? `✓ ${result.message}` : result.message;
     paint();
   });
 
   const save = async () => {
-    if (!armed || busy || check.problem) return;
+    if ($("save").disabled) return;
     fail("");
     busy = true;
     $("status-text").textContent = "";

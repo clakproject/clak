@@ -1,8 +1,4 @@
-// The MCP tab: the MCP servers the hub reaches on behalf of the agents. Adding,
-// changing, turning off and removing are user steps: the dialogs are opened by the app
-// (editors.rs), and only if the hub lives here; otherwise the tab is view-only.
-// Import brings in the servers Claude Desktop, Cursor and VS Code already have
-// (clients/import.rs in clak-setup): the panel sees their names, never their keys.
+// MCP connectors and local discovery. Only the local panel can import a selection.
 "use strict";
 
 (() => {
@@ -14,8 +10,7 @@
   let list = null;
   let add = null;
   let importButton = null;
-  /// The import, while it is open: { found, chosen: Set of keys, results: key → { ok, message }, error, busy }.
-  let importing = null;
+  let discovery = null;
   let state = Panel.state();
   let ctx = Panel.ctx();
 
@@ -28,7 +23,11 @@
   };
 
   /// The state in one word, for the pill: the detail is in the row below.
-  const word = (c) => (!c.enabled ? "Off" : c.state ? c.state[0].toUpperCase() + c.state.slice(1) : "");
+  const word = (c) => {
+    if (!c.enabled) return "Off";
+    if (c.state === "unreachable" && c.transport === "stdio") return "Waiting to retry";
+    return c.state ? c.state[0].toUpperCase() + c.state.slice(1) : "";
+  };
 
   /// Its commands as Clak keeps them, also while it is off: a link to review them.
   const commandsLink = (key) => {
@@ -58,7 +57,14 @@
     if (actions) actions.firstChild.title = "Off: hidden from agents, stays saved";
 
     const bars = [];
-    if (c.enabled && c.state !== "active" && c.error) {
+    const empty = c.state === "active" && c.tools === 0;
+    if (c.enabled && stdio && (c.state === "unreachable" || empty)) {
+      bars.push(Kit.bar("info", el("div", null,
+        empty ? "No commands yet. Open the local app if needed. Clak checks again automatically."
+          : "Clak will retry automatically. Open the local app if the server needs it.",
+        c.error ? el("div", { class: "quiet selectable" }, c.error) : null),
+        manage ? el("button", { onclick: () => run("connector_retry", { id: c.id }) }, empty ? "Refresh now" : "Retry now") : null));
+    } else if (c.enabled && c.state !== "active" && c.error) {
       // The button that repairs: a new sign-in, or the window to change the token.
       const fixable = manage && (c.state === "token rejected" || c.state === "sign-in required");
       const signIn = c.state === "sign-in required";
@@ -91,109 +97,138 @@
       bars.length ? el("div", { class: "indent ed-bars" }, bars) : null);
   };
 
-  // --- the import from the other apps ---------------------------------------------
-
-  const openImport = async () => {
-    importing = { found: null, chosen: new Set(), results: {}, error: null, busy: false };
+  const scan = async (review = false) => {
+    if (ctx.readonly || discovery?.busy) return;
+    const step = { found: null, chosen: new Set(), results: {}, review, busy: true };
+    discovery = step;
     draw();
     try {
-      importing.found = await invoke("connector_import_list");
-      // Ticked from the start: what can come in and isn't here yet.
-      for (const f of importing.found) if (!f.problem && !f.added) importing.chosen.add(f.key);
+      step.found = await invoke("connector_import_list");
     } catch (e) {
-      importing.found = [];
-      importing.error = E.message(e);
+      step.error = E.message(e);
+      step.found = [];
     }
+    step.busy = false;
     draw();
   };
 
-  const closeImport = () => {
-    importing = null;
+  const review = () => {
+    if (!discovery) return scan(true);
+    discovery.review = true;
     draw();
+    page.scrollTop = 0;
   };
 
   const runImport = async () => {
-    const keys = [...importing.chosen];
-    if (!keys.length || importing.busy) return;
-    importing.busy = true;
-    importing.error = null;
+    const step = discovery;
+    const keys = [...step.chosen];
+    if (!keys.length || step.busy) return;
+    step.busy = true;
+    step.error = null;
     draw();
     try {
-      for (const r of await invoke("connector_import", { keys })) importing.results[r.key] = r;
-      importing.chosen.clear();
-      // Read again: what came in now shows as added.
-      const found = await invoke("connector_import_list");
-      importing.found = found;
+      const results = await invoke("connector_import", { keys });
+      for (const result of results) step.results[result.key] = result;
+      const added = new Map(step.found.filter((f) => step.results[f.key]?.ok)
+        .map((f) => [target(f), step.results[f.key].name || f.name]));
+      for (const f of step.found) {
+        if (added.has(target(f))) f.added = added.get(target(f));
+      }
+      step.chosen.clear();
     } catch (e) {
-      importing.error = E.message(e);
+      step.error = E.message(e);
     }
-    importing.busy = false;
+    step.busy = false;
     draw();
   };
 
-  /// "Import 3": the button follows the ticks without drawing everything again.
-  const importLabel = () => {
-    const n = importing.chosen.size;
-    return n ? `Import ${n}` : "Import";
+  // Two clients can have the same command or URL with different credentials.
+  const target = (f) => {
+    if (f.transport === "stdio") return JSON.stringify([f.program, ...f.args]);
+    try { return new URL(f.url).href; } catch { return f.url; }
   };
 
-  const foundRow = (f, go) => {
-    const result = importing.results[f.key];
-    const blocked = !!f.problem || !!f.added;
-    const box = el("input", { type: "checkbox", "aria-label": `${f.source}: ${f.name}`, disabled: blocked || importing.busy });
-    box.checked = importing.chosen.has(f.key);
+  const foundRow = (f) => {
+    const result = discovery.results[f.key];
+    const blocked = !!f.problem || !!f.added || !!result?.ok;
+    const box = el("input", { type: "checkbox", "aria-label": `${f.source}: ${f.name}`,
+      checked: discovery.chosen.has(f.key), disabled: blocked || discovery.busy });
     box.addEventListener("change", () => {
-      if (box.checked) importing.chosen.add(f.key);
-      else importing.chosen.delete(f.key);
-      go.textContent = importLabel();
-      go.disabled = !importing.chosen.size;
+      if (box.checked) {
+        for (const item of discovery.found) {
+          if (target(item) === target(f)) discovery.chosen.delete(item.key);
+        }
+        discovery.chosen.add(f.key);
+      } else {
+        discovery.chosen.delete(f.key);
+      }
+      draw();
     });
     const stdio = f.transport === "stdio";
-    const where = stdio ? [f.program, ...f.args].join(" ") : f.url;
+    const where = stdio ? [f.program, ...f.args].map((s) => !s || /[\s"']/.test(s) ? JSON.stringify(s) : s).join(" ") : f.url;
     const carries = stdio
       ? (f.env.length ? `Variables: ${f.env.join(", ")}` : "")
-      : (f.token ? "With its token" : "");
-    const state = result
+      : (f.token ? "Includes a bearer token" : "");
+    const detail = result
       ? el("div", { class: result.ok ? "quiet" : "danger" }, result.message)
       : f.added
         ? el("div", { class: "quiet" }, `Already in Clak as “${f.added}”`)
         : f.problem
-          ? el("div", { class: "danger" }, `${f.problem} Add it by hand.`)
+          ? el("div", { class: "caution" }, `${f.problem} Add it manually.`)
           : carries ? el("div", { class: "quiet" }, carries) : null;
     return el("label", { class: "pick import-row", "data-id": `import:${f.key}` }, box,
       el("div", { class: "lines" },
         el("div", { class: "ed-title" }, el("strong", null, f.name),
-          Kit.tag(stdio ? "stdio" : "http", { help: stdio ? "A program on this computer" : "An address" })),
-        el("div", { class: "mono quiet ellipsis", title: where }, where),
-        state));
+          Kit.tag(stdio ? "stdio" : "HTTP")),
+        el("div", { class: "mono quiet" }, where),
+        !blocked && !stdio && D.unencrypted(f.url)
+          ? el("div", { class: "caution" }, f.token ? "HTTP sends the token and data in clear text." : "HTTP sends data in clear text.") : null,
+        detail));
   };
 
   const importCard = () => {
-    const go = el("button", { class: "accent", disabled: !importing.chosen.size || importing.busy, onclick: runImport }, importLabel());
-    const found = importing.found;
-    const sources = found ? [...new Set(found.map((f) => f.source))] : [];
-    return el("div", { class: "card ed-dialog import-card" },
-      el("div", { class: "editor-title" }, el("strong", null, "Import from other apps"),
-        el("div", { class: "quiet" }, "The MCP servers of Claude Desktop, Cursor and VS Code, with their variables and tokens. Those apps keep theirs.")),
+    const { found, busy, chosen, results, error } = discovery;
+    const sources = [...new Set((found || []).map((f) => f.source))];
+    const duplicates = found && new Set(found.map(target)).size < found.length;
+    return el("div", { class: "card ed-dialog import-card discovery" },
+      el("div", { class: "editor-title" }, el("h2", null, "Servers in other apps"),
+        el("p", { class: "quiet" }, "Clak reads local configuration files. Import starts the selected servers and copies their variables or tokens. The original files stay unchanged."),
+        duplicates ? el("p", { class: "quiet" }, "For duplicate commands or addresses, choose which app supplies the credentials.") : null),
       found === null
-        ? el("div", { class: "quiet" }, "Reading their configurations…")
+        ? el("div", { class: "quiet", role: "status" }, "Looking for MCP servers…")
         : found.length
           ? sources.map((source) => el("div", { class: "import-source" },
-            el("div", { class: "section" }, el("h2", null, source)),
-            found.filter((f) => f.source === source).map((f) => foundRow(f, go))))
-          : el("div", { class: "quiet" }, "No MCP server in Claude Desktop, Cursor or VS Code."),
-      importing.error ? Kit.bar("err", importing.error) : null,
+            el("div", { class: "section" }, el("h3", null, source)),
+            found.filter((f) => f.source === source).map(foundRow)))
+          : !error ? el("div", { class: "quiet" }, "No servers found. Add an address or a local command with Add server.") : null,
+      error ? Kit.bar("err", error) : null,
       el("div", { class: "buttons" },
-        el("button", { onclick: closeImport }, Object.keys(importing.results).length ? "Done" : "Cancel"),
-        found && found.length ? go : null));
+        el("button", { class: "link", disabled: busy, onclick: () => scan(true) }, "Refresh"),
+        el("button", { disabled: busy, onclick: () => scan() }, Object.keys(results).length ? "Done" : "Cancel"),
+        found?.length ? el("button", { class: "accent", disabled: !chosen.size || busy, onclick: runImport },
+          busy ? "Importing…" : chosen.size ? `Import ${chosen.size}` : "Import") : null));
+  };
+
+  const suggestion = () => {
+    if (!discovery) return null;
+    if (discovery.review) return importCard();
+    if (discovery.error) return Kit.bar("warn", discovery.error, el("button", { onclick: () => scan() }, "Retry"));
+    const fresh = (discovery.found || []).filter((f) => !f.added);
+    if (!fresh.length) return null;
+    const count = new Set(fresh.filter((f) => !f.problem).map(target)).size;
+    const sources = [...new Set(fresh.map((f) => f.source))].join(", ");
+    return Kit.bar("info", el("div", { role: "status" },
+      el("strong", null, count ? Clak.plural(count, "server ready to import", "servers ready to import")
+        : "Servers found · manual setup required"),
+      el("div", { class: "quiet" }, sources)), el("button", { onclick: review }, "Review…"));
   };
 
   const draw = () => {
     if (!page) return;
     const manage = !ctx.readonly;
     add.disabled = !manage;
-    importButton.disabled = !manage;
-    if (!manage) importing = null;
+    if (!manage) discovery = null;
+    importButton.disabled = !manage || !!discovery?.review;
     const now = Date.now();
     const connectors = state.connectors || [];
     // By the domain of their address: the servers of one service together, and the
@@ -207,20 +242,20 @@
       items: g.items.map((c) => card(c, now, manage)),
     }));
     Kit.replace(list,
-      importing ? importCard() : null,
-      Kit.section("Servers", {
+      suggestion(),
+      Kit.section("Configured servers", {
         count: connectors.length,
         help: Clak.mac
           ? "Agents see them as connected programs. Tokens and sign-ins stay in your keychain."
           : "Agents see them as connected programs. Tokens and sign-ins stay encrypted for your Windows user.",
       }),
-      connectors.length === 0 ? Kit.empty("mcp", "None") : Kit.groups("clak.mcp.closed", groups));
+      connectors.length === 0 ? Kit.empty("mcp", "No MCP servers yet", manage ? "Add a local command or an HTTP address, or import a server from another app." : "This hub has no servers.") : Kit.groups("clak.mcp.closed", groups));
   };
 
   Panel.tab({
     id: "mcp",
     title: "MCP",
-    icon: Kit.navIcon("mcp", TINT),
+    icon: "mcp",
     order: 40,
     count: (s) => (s.connectors || []).length,
     alert: (s) => D.attention(s).filter((n) => n.kind === "mcp").length,
@@ -230,21 +265,26 @@
       add = el("button", {
         class: "accent",
         title: "An MCP server: an address, or a program on this computer",
-        "aria-label": "Add…",
+        "aria-label": "Add server",
         onclick: () => run("connector_open", { id: null, signIn: false }),
-      }, E.buttonIcon("plus"), "Add…");
-      importButton = el("button", {
-        title: "The MCP servers Claude Desktop, Cursor and VS Code already have",
-        onclick: () => (importing ? closeImport() : openImport()),
-      }, "Import…");
+      }, E.buttonIcon("plus"), "Add server…");
+      importButton = el("button", { title: "Review MCP servers in other apps", onclick: review }, "Import…");
       list = el("div");
-      page.append(Kit.title("MCP", importButton, add), list);
+      page.append(Kit.title("MCP servers", importButton, add), list);
       setInterval(() => !page.classList.contains("hidden") && draw(), 30000);
     },
 
-    render(s, c) {
+    shown(s, c) {
       state = s;
       ctx = c;
+      if (!discovery?.review) scan();
+    },
+
+    render(s, c) {
+      const changed = (s.connectors || []).length !== (state.connectors || []).length;
+      state = s;
+      ctx = c;
+      if (!page.classList.contains("hidden") && (!discovery || (changed && !discovery.review))) scan();
       draw();
     },
   });

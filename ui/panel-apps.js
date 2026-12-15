@@ -136,19 +136,19 @@
     const group = (items) => (Clak.mac ? el("div", { class: "card group rows" }, items) : items);
     Kit.replace(list,
       Kit.section("Allowed", { count: apps.length, help: "Remembered by executable: same path and same developer or, if unsigned, same content" }),
-      apps.length === 0 ? Kit.empty("apps", "None allowed") : group(rows));
+      apps.length === 0 ? Kit.empty("apps", "No trusted applications", "Allow an application to reconnect when Clak asks for access.") : group(rows));
   };
 
   Panel.tab({
     id: "apps",
     title: "Applications",
-    icon: Kit.navIcon("apps", Kit.TINTS.apps),
+    icon: "apps",
     order: 30,
     count: (s) => (s.apps || []).length,
     mount(section) {
       page = section;
       list = el("div");
-      page.append(Kit.title("Applications"), list);
+      page.append(Kit.title("Applications"), el("p", { class: "intro" }, "These applications can reconnect to Clak. Forget an application to ask for permission next time."), list);
       setInterval(() => !page.classList.contains("hidden") && draw(), 30000);
     },
     render(s, c) {

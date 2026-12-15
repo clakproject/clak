@@ -382,8 +382,10 @@ impl Default for ConnectorTiming {
 /// How the hub behaves. Everything has a sensible default, except the platform.
 #[derive(Clone)]
 pub struct HubOptions {
-    /// Who asks the user. Without it, every new permission is denied.
+    /// The interface for questions that need a user.
     pub consent: Option<Arc<dyn ConsentPrompt>>,
+    /// Allow requests automatically until the operator turns this mode off.
+    pub bypass_permissions: bool,
     /// What the hub asks the operating system.
     pub platform: Arc<dyn Platform>,
     /// After this time an unanswered question is withdrawn.
@@ -414,6 +416,7 @@ impl HubOptions {
     pub fn new(platform: Arc<dyn Platform>) -> Self {
         HubOptions {
             consent: None,
+            bypass_permissions: false,
             platform,
             consent_timeout: Duration::from_secs(120),
             denial_memory: Duration::from_secs(60),

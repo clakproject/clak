@@ -96,7 +96,6 @@ const Describe = (() => {
     const parts = [];
     if (s.exe) parts.push(`${file(s.exe)} (pid ${s.pid})`);
     parts.push(signature(s.signed, s.signer));
-    parts.push(s.via === "mcp" ? "via MCP" : "via command line");
     parts.push(`connected ${ago(s.since, now)}`);
     return parts.join(" · ");
   };
@@ -269,9 +268,12 @@ const Describe = (() => {
   };
 
   const connectorState = (c, now) => {
-    if (!c.enabled) return "off: agents don't see it";
+    if (!c.enabled) return "Hidden from agents";
     const state = c.state ?? "?";
-    const parts = [state === "active" && c.active_since != null ? `active ${ago(c.active_since, now)}` : state];
+    if (state === "unreachable" && c.transport === "stdio") {
+      return c.tools ? plural(c.tools, "saved command", "saved commands") : "Local program";
+    }
+    const parts = state === "active" && c.active_since != null ? [`Connected ${ago(c.active_since, now)}`] : [];
     if (state === "active" || c.tools > 0) parts.push(plural(c.tools || 0, "command", "commands"));
     if (c.transport === "stdio") {
       parts.push(c.env?.length ? plural(c.env.length, "environment variable", "environment variables") : "local program");

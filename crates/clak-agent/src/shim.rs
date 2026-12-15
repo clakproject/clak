@@ -45,9 +45,9 @@ or asks for something done in a program or on a file you cannot edit directly, c
 If the program is there: `commands` (its instructions come first), then `run`. If it is missing, or lacks what you need, \
 do not look for other ways: tell the user what is missing and how to proceed (a program on the computer: open it and \
 connect it to Clak from inside it; a network service: connect its MCP server or REST API, which you can do with the \
-program `settings` once they agree), then ask whether to proceed another way. The first use of a program asks the user \
-for permission in a Clak window, and so does each command they haven't approved, showing what you send; the call \
-waits: tell them before, and prefer one command that does the work to many small ones. If they refuse, or block the \
+program `settings` once they agree), then ask whether to proceed another way. By default Clak asks for permission on \
+first use of a program and for each command without approval. The user can enable automatic approval. Tell them before \
+the call, and prefer one command that does the work to many small ones. If they refuse, or block the \
 program for you, do not retry until they ask.";
 
 /// This process's shim: stdin and stdout are the MCP channel, everything else goes to stderr.
@@ -267,8 +267,7 @@ pub fn tools() -> Value {
             "name": "programs",
             "description": "Lists the programs open on the user's computer that are connected to Clak (documents, \
                             spreadsheets, applications), with the name to use them by: by default those you can already use, \
-                            and how many others there are. The first time, Clak asks the user for permission to connect this \
-                            conversation: the call waits for their answer.",
+                            and how many others there are. By default, the first call waits for permission to connect this conversation.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -295,8 +294,8 @@ pub fn tools() -> Value {
         },
         {
             "name": "run",
-            "description": "Runs a command of a connected program. The first time you use a program, and for a new or changed \
-                            command, Clak asks the user for permission: the call waits for the answer. If \
+            "description": "Runs a command of a connected program. By default, first use of a program and each new or changed \
+                            command require permission. The call waits for the answer. If \
                             the user refuses, do not retry until they ask you to.",
             "inputSchema": {
                 "type": "object",

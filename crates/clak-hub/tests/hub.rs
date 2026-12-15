@@ -1,6 +1,5 @@
 //! The hub on the real wire — pipe (or socket) for agents, WebSocket for programs — with a
-//! fake user answering the questions. Here lies the project's promise: no agent uses
-//! anything and no program gets in without the user having seen it.
+//! fake user and the operator's consent policy.
 
 mod support;
 
@@ -463,6 +462,153 @@ async fn without_a_prompt_no_new_permission() {
     let response = hub.ask("claude", "list", None).await;
     assert!(!ok(&response));
     assert_eq!(code(&response), Some("no_prompt"));
+    assert!(hub.progress.lock().unwrap().is_empty());
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn headless_bypass_admits_programs_and_agents_only_until_disabled() {
+    let hub = TestHub::start_with(Setup {
+        no_prompt: true,
+        bypass_permissions: true,
+        ..Default::default()
+    })
+    .await;
+    let app = hub.register().await;
+    let status = hub.ask("claude", "status", None).await;
+    assert_eq!(status["bypass_permissions"], true);
+    assert_eq!(status["authorized"], true);
+    assert_eq!(status["can_ask"], false);
+    assert_eq!(hub.snapshot().await["sessions"], json!([]));
+    let list = hub.ask("claude", "list", None).await;
+    assert_eq!(list["resources"][0]["allowed"], true);
+    let described = hub
+        .ask("claude", "tools", Some(json!({"resource": "test-notepad"})))
+        .await;
+    assert_eq!(described["tools"][0]["approved"], true);
+    assert!(ok(&hub
+        .call("other", "test-notepad", "get_text", None, None)
+        .await));
+    let state = hub.snapshot().await;
+    assert_eq!(state["broker"]["bypass_permissions"], true);
+    assert_eq!(state["apps"], json!([]));
+    assert_eq!(state["pending"], json!([]));
+    assert_eq!(state["commands"], json!([]));
+    assert_eq!(state["grants"][0]["tools"], json!([]));
+    assert!(hub.progress.lock().unwrap().is_empty());
+    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    app.event("disconnected").await;
+    let state = hub.snapshot().await;
+    assert_eq!(state["sessions"], json!([]));
+    assert_eq!(state["grants"], json!([]));
+    assert_eq!(state["resources"], json!([]));
+    assert_eq!(
+        code(&hub.ask("claude", "list", None).await),
+        Some("no_prompt")
+    );
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn bypass_preserves_explicit_permissions_and_disabled_commands() {
+    let hub = TestHub::start().await;
+    let _app = hub.register().await;
+    let _other = hub.register_as("Other", "other.txt").await;
+    let (_, ()) = tokio::join!(
+        hub.call("claude", "test-notepad", "get_text", None, None),
+        async {
+            hub.prompt.next(ConsentKind::Use).await.allow();
+            hub.prompt.next(ConsentKind::Call).await.allow_session();
+        }
+    );
+    let (_, ()) = tokio::join!(
+        hub.call("blocked", "other", "get_text", None, None),
+        async {
+            hub.prompt.next(ConsentKind::Use).await.block();
+        }
+    );
+    let initial = hub.snapshot().await;
+    let key = initial["commands"][0]["key"].as_str().unwrap();
+    let asked = hub.prompt.count();
+    hub.hub().broker().run(|c| {
+        c.set_command_state(Some(key), Some("append_text"), Some("off"), None);
+        c.set_bypass_permissions(true);
+    });
+    assert_eq!(
+        code(&hub.call("blocked", "other", "get_text", None, None).await),
+        Some("blocked")
+    );
+    assert_eq!(
+        code(
+            &hub.call("claude", "test-notepad", "append_text", None, None)
+                .await
+        ),
+        Some("off")
+    );
+    assert!(ok(&hub
+        .call("claude", "other", "get_text", None, None)
+        .await));
+    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    assert!(ok(&hub
+        .call("claude", "test-notepad", "get_text", None, None)
+        .await));
+    assert_eq!(hub.prompt.count(), asked);
+    let after = hub.snapshot().await;
+    assert_eq!(after["grants"].as_array().unwrap().len(), 1);
+    assert_eq!(after["grants"][0]["id"], initial["grants"][0]["id"]);
+    let (result, ()) = tokio::join!(hub.call("claude", "other", "get_text", None, None), async {
+        hub.prompt.next(ConsentKind::Use).await.deny();
+    });
+    assert_eq!(code(&result), Some("denied"));
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn explicit_consent_during_bypass_is_still_the_users_choice() {
+    let hub = TestHub::start().await;
+    let (result, ()) = tokio::join!(hub.ask("claude", "list", None), async {
+        let question = hub.prompt.next(ConsentKind::Session).await;
+        hub.hub().broker().run(|c| c.set_bypass_permissions(true));
+        assert!(ok(&hub.ask("claude", "list", None).await));
+        question.allow();
+    });
+    assert!(ok(&result));
+    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    assert_eq!(hub.ask("claude", "status", None).await["authorized"], true);
+    assert_eq!(hub.prompt.count(), 1);
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn bypass_does_not_answer_an_open_question_or_reuse_a_single_use_permission() {
+    let hub = TestHub::start().await;
+    let _app = hub.register().await;
+    let read = || hub.call("claude", "test-notepad", "get_text", None, None);
+    let (result, ()) = tokio::join!(read(), async {
+        hub.prompt.next(ConsentKind::Use).await.allow();
+        let question = hub.prompt.next(ConsentKind::Call).await;
+        let state = hub.snapshot().await;
+        let key = state["commands"][0]["key"].as_str().unwrap();
+        hub.hub().broker().run(|c| {
+            c.set_bypass_permissions(true);
+            c.set_command_state(Some(key), Some("append_text"), Some("off"), None);
+        });
+        assert!(!question.cancel.is_cancelled());
+        assert_eq!(
+            code(
+                &hub.call("claude", "test-notepad", "append_text", None, None)
+                    .await
+            ),
+            Some("off")
+        );
+        question.allow();
+    });
+    assert!(ok(&result));
+    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    let asked = hub.prompt.count();
+    hub.prompt.set_allow_all(true);
+    assert!(ok(&read().await));
+    assert_eq!(hub.prompt.count(), asked + 1);
     hub.stop().await;
 }
 
@@ -651,11 +797,15 @@ async fn a_question_on_the_web_page_expires_with_its_time() {
 #[tokio::test]
 async fn an_unidentified_caller_cannot_ask_anything() {
     let hub = TestHub::start().await;
-    let mut reader = hub.open(None, "list", None).await;
-    let mut line = String::new();
-    reader.read_line(&mut line).await.unwrap();
-    let response = clak_wire::json::object(line.trim().as_bytes()).unwrap();
-    assert_eq!(code(&response), Some("unknown_agent"));
+    for bypass in [false, true] {
+        hub.hub().broker().run(|c| c.set_bypass_permissions(bypass));
+        let mut reader = hub.open(None, "list", None).await;
+        let mut line = String::new();
+        reader.read_line(&mut line).await.unwrap();
+        let response = clak_wire::json::object(line.trim().as_bytes()).unwrap();
+        assert_eq!(code(&response), Some("unknown_agent"));
+    }
+    assert_eq!(hub.snapshot().await["sessions"], json!([]));
     assert_eq!(hub.prompt.count(), 0);
     hub.stop().await;
 }

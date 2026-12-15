@@ -2,7 +2,7 @@
 //
 // Each tab lives in its own file and registers itself like this:
 //
-//   Panel.tab({ id: "mcp", title: "MCP", icon: "<svg…>", order: 40,
+//   Panel.tab({ id: "mcp", title: "MCP", icon: "mcp", order: 40,
 //               count: (state) => number or 0,        // the small count next to the item
 //               accent: true,                          // the small count in the accent color
 //               mount(page) { … },                     // once, with its <section>
@@ -61,11 +61,11 @@ const Panel = (() => {
     tabs.sort((a, b) => (a.order || 0) - (b.order || 0));
     const nav = document.getElementById("nav");
     const pages = document.getElementById("pages");
+    nav.append(Clak.el("div", { class: "brand" }, Kit.logo(), Clak.el("span", null, "Clak")));
     for (const t of tabs) {
       t.badge = Clak.el("span", { class: "badge hidden" + (t.accent ? " accent" : "") });
-      t.item = Clak.el("button", { class: "item", onclick: () => show(t.id) },
-        Clak.el("span", { class: "icon" }), Clak.el("span", { class: "label" }, t.title), t.badge);
-      t.item.querySelector(".icon").innerHTML = t.icon || "";
+      t.item = Clak.el("button", { class: "item", "aria-label": t.title, title: t.title, onclick: () => show(t.id) },
+        Kit.icon(t.icon, "icon"), Clak.el("span", { class: "label" }, t.title), t.badge);
       nav.append(t.item);
       t.page = Clak.el("section", { class: "page hidden", id: "page-" + t.id, "aria-label": t.title });
       pages.append(t.page);

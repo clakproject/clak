@@ -1,27 +1,18 @@
-// The pieces the panel tabs are drawn with: icons, cards, sections, pills,
-// switches, alert bars. On Windows the icons are the Segoe Fluent Icons glyphs,
-// on the Mac drawings in the style of SF symbols.
+// Shared controls, icons and status labels for the panel and tray.
 "use strict";
 
 const Kit = (() => {
   const el = Clak.el;
 
-  // The Segoe Fluent Icons glyphs (Segoe MDL2 Assets on Windows 10).
-  const GLYPHS = {
-    status: "", agents: "", apps: "", mcp: "", api: "", log: "",
-    settings: "", program: "", connector: "", terminal: "", chat: "",
-    people: "", folder: "", chevron: "", back: "", copy: "", skill: "",
-    client: "", file: "", refresh: "", search: "", trash: "", power: "",
-    bell: "", speaker: "", options: "", calls: "", warn: "", stopwatch: "",
-    shield: "", show: "", ok: "", err: "", info: "", off: "", minus: "", plus: "", play: "\uE768", edit: "\uE70F",
-    // A command's three states: disabled (blocked), asking (help), always approved (check mark).
-    deny: "\uE733", ask: "\uE897", approve: "\uE73E",
-    // The backup: on (sync), the copies kept (history), the password (lock), the last one
-    // (upload), the restore (restore).
-    sync: "\uE895", history: "\uE81C", lock: "\uE72E", upload: "\uE898", restore: "\uE777",
+  // The app icon (icons/icon.svg), for "About".
+  const LOGO = '<svg viewBox="0 0 32 32" aria-hidden="true"><line x1="16" y1="2.5" x2="16" y2="7" stroke="#2F5BEA" stroke-width="2.6" stroke-linecap="round"/><circle cx="16" cy="2.6" r="2.2" fill="#2F5BEA"/><rect x="2" y="6" width="28" height="25" rx="7" fill="#2F5BEA"/><polyline points="8.5,13 13.5,18 8.5,23" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="16.5" y1="23.5" x2="23.5" y2="23.5" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>';
+
+  const logo = () => {
+    const node = el("span", { class: "logo" });
+    node.innerHTML = LOGO;
+    return node;
   };
 
-  // On the Mac: 16 px strokes, like SF symbols at regular weight.
   const filled = (shape, mark) => `${shape}<path d="${mark}" stroke="#fff" stroke-width="1.6"/>`;
   const PATHS = {
     status: '<circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/><path d="M5.2 5.2a4 4 0 0 0 0 5.6M10.8 5.2a4 4 0 0 1 0 5.6M3.1 3.1a7 7 0 0 0 0 9.8M12.9 3.1a7 7 0 0 1 0 9.8"/>',
@@ -79,25 +70,15 @@ const Kit = (() => {
   /// An icon, as an element.
   const icon = (name, cls) => {
     const node = el("span", { class: "glyph" + (cls ? " " + cls : ""), "aria-hidden": "true" });
-    if (Clak.mac) node.innerHTML = svg(name);
-    else node.textContent = GLYPHS[name] || GLYPHS.program;
+    node.innerHTML = svg(name);
     return node;
   };
-
-  /// The icon of a navigation item, as text for `Panel.tab({ icon })`. On the Mac in
-  /// a colored tile, as in the System Settings sidebar.
-  const navIcon = (name, tint) =>
-    Clak.mac
-      ? `<span class="tile" style="--tint:${tint}">${svg(name)}</span>`
-      : `<span class="glyph">${GLYPHS[name]}</span>`;
 
   /// A tile with a symbol; with `exe`, the program's own icon takes its place once read.
   const tile = (name, size, tint, exe) => {
     const node = el("span", { class: "tile", style: `--size:${size || 32}px${tint ? `;--tint:${tint}` : ""}` }, icon(name));
     return exe ? Clak.withIcon(node, exe, size || 32) : node;
   };
-
-  const TINTS = { status: "#34c759", agents: "#ff9500", apps: "#007aff", log: "#8e8e93", settings: "#8e8e93" };
 
   /// The page title, with what it needs on the right (a filter, a button).
   const title = (text, ...right) => el("header", { class: "title" }, el("h1", null, text), right.length ? el("div", { class: "actions" }, right) : null);
@@ -111,9 +92,9 @@ const Kit = (() => {
 
   const card = (...children) => el("div", { class: "card" }, children);
 
-  /// "None", with the icon above: an empty list.
   const empty = (name, text, help) =>
-    el("div", { class: "empty", title: help }, name ? icon(name) : null, el("strong", null, text));
+    el("div", { class: "empty" }, name ? icon(name) : null, el("strong", null, text),
+      help ? el("div", { class: "quiet" }, help) : null);
 
   /// The pill of a state: tone is ok | warn | err | off | accent.
   const badge = (text, tone) => el("span", { class: "badge " + (tone || "off") }, text);
@@ -283,5 +264,5 @@ const Kit = (() => {
     return node;
   });
 
-  return { icon, navIcon, tile, TINTS, title, section, card, empty, badge, tag, bar, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
+  return { icon, logo, tile, title, section, card, empty, badge, tag, bar, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
 })();

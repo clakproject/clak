@@ -10,6 +10,8 @@
   let state = {};
   let update = null;
 
+  document.querySelector("header").prepend(Kit.logo());
+
   const bySince = (a, b) => (a.since || 0) - (b.since || 0);
   const open = (tab) => invoke("open_panel", { tab });
   const revoke = (g) => invoke("hub_send", { message: { type: "revoke", grant_id: g.id } });
@@ -40,7 +42,8 @@
         Kit.tile(glyphOf(r), 24, null, exeOf(r)),
         el("span", { class: "lines" },
           el("span", { class: "title ellipsis" }, title),
-          el("span", { class: "quiet ellipsis" }, D.grantDetail(g, now)))),
+          el("span", { class: "quiet ellipsis", title: D.grantDetail(g, now) },
+            D.plural(g.calls, "call", "calls") + (g.errors ? ` · ${D.plural(g.errors, "error", "errors")}` : g.last_call ? ` · ${D.ago(g.last_call, now)}` : "")))),
       el("button", { class: "revoke", type: "button", title: `Ends the permission to use ${title}`, onclick: () => revoke(g) }, "Revoke"));
   };
 
@@ -74,6 +77,7 @@
 
     $("dot").className = "dot " + (offline ? "" : pending.length ? "pending" : (state.grants || []).length ? "linked" : "idle");
     $("headline").textContent = offline ? "Not running" : D.headline(state);
+    $("bypass").classList.toggle("hidden", offline || !state.broker?.bypass_permissions);
 
     Kit.replace($("pending"), ...pending.map((p) =>
       clickable("question", () => open("status"), "Waiting for your answer",
@@ -101,6 +105,7 @@
   };
 
   $("panel").addEventListener("click", () => open(null));
+  $("bypass").addEventListener("click", () => open("settings:general"));
   $("quit").addEventListener("click", () => invoke("quit"));
 
   const hello = await invoke("hub_hello");

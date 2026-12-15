@@ -26,7 +26,7 @@ impl CodexClient {
     pub fn new(places: &Places, command: &[String]) -> CodexClient {
         CodexClient {
             command: command.to_vec(),
-            path: places.home.join(".codex").join("config.toml"),
+            path: places.codex_home().join("config.toml"),
         }
     }
 
@@ -177,6 +177,10 @@ impl McpClient for CodexClient {
 
     fn command(&self) -> &[String] {
         &self.command
+    }
+
+    fn servers(&self) -> Vec<super::import::Found> {
+        super::import::from_file(self.name(), &self.path, "mcp_servers")
     }
 
     fn status(&self) -> ClientStatus {

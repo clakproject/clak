@@ -17,42 +17,43 @@
     <p id="intro" class="ed-intro"></p>
 
     <div id="link" class="ed-bar info ed-gap hidden" title="Anyone can write a link. Nothing connects until you confirm.">
-      <span class="ed-bar-text">From a clak:// link: check the name and address</span>
+      <span class="ed-bar-text">Check the name and address from this clak:// link before you connect.</span>
     </div>
 
     <fieldset id="inputs">
-      <div id="kind-row" class="segmented ed-segmented ed-kind" role="radiogroup">
-        <button id="kind-url" role="radio" title="A server on the network, over HTTP">Address</button>
-        <button id="kind-stdio" role="radio" title="A program on this computer that Clak starts, over stdio">Program</button>
+      <div id="kind-row" class="segmented ed-segmented ed-kind" role="radiogroup" aria-label="Connection type">
+        <button id="kind-url" role="radio" title="A server on the network, over HTTP">Address (HTTP)</button>
+        <button id="kind-stdio" role="radio" title="A program on this computer that Clak starts, over stdio">Local program (stdio)</button>
       </div>
 
       <label class="ed-label first" for="name">Name</label>
-      <input id="name" type="text" maxlength="40" spellcheck="false">
+      <input id="name" placeholder="Project notes" type="text" maxlength="40" spellcheck="false">
 
-      <label class="ed-label" for="command" title="What agents type: clak &lt;command&gt; &lt;tool&gt;. Empty: made from the name.">Command<span class="ed-optional">  ·  optional</span></label>
+      <label class="ed-label" for="command" title="What agents type: clak &lt;command&gt; &lt;tool&gt;. Empty: made from the name.">Command name<span class="ed-optional"> · optional</span></label>
       <div class="ed-prefix"><span>clak</span><input id="command" type="text" class="mono" maxlength="24" spellcheck="false"></div>
 
       <div id="stdio-panel" class="hidden">
-        <label class="ed-label" for="launch" title="The program and its arguments, as in the server's docs. Quote an argument with spaces.">Command line</label>
+        <label class="ed-label" for="launch" title="The program and its arguments, as in the server's docs. Quote an argument with spaces.">Launch command</label>
         <input id="launch" type="text" class="mono" maxlength="4096" spellcheck="false" placeholder="npx -y @scope/server --flag">
         <div id="program-line" class="quiet ed-hint hidden">File: <strong id="program" class="mono"></strong></div>
 
         <label class="ed-label" for="env" title="One per line: NAME=value. Stored encrypted.">Environment variables<span class="ed-optional">  ·  optional</span></label>
         <textarea id="env" class="mono" rows="3" spellcheck="false" autocomplete="off"></textarea>
+        <div class="quiet ed-hint">Enter one NAME=value per line. Clak encrypts these values.</div>
         <label id="drop-env-row" class="ed-check hidden"><input id="drop-env" type="checkbox"> Remove the stored variables</label>
 
         <div id="runs" class="ed-bar warn ed-gap hidden">
-          <span class="ed-bar-text">Runs on this computer at every Clak start</span>
+          <span id="runs-text" class="ed-bar-text"></span>
         </div>
       </div>
 
       <div id="url-panel">
       <label class="ed-label" for="url">MCP server address</label>
-      <input id="url" type="text" class="mono" maxlength="2048" spellcheck="false">
+      <input id="url" placeholder="https://example.com/mcp" type="text" class="mono" maxlength="2048" spellcheck="false">
       <div id="host-line" class="quiet ed-hint hidden">Host: <strong id="host"></strong></div>
 
       <div id="insecure" class="ed-bar warn lock ed-gap hidden">
-        <span class="ed-bar-text">Unencrypted (http): the token travels in clear text</span>
+        <span class="ed-bar-text">HTTP sends the token without encryption.</span>
       </div>
 
       <label class="ed-label first">Authentication</label>
@@ -90,17 +91,18 @@
 
       <div class="ed-probe">
         <button id="probe" title="Connects to the server and asks for its list of commands, without saving anything."></button>
-        <span id="probe-result"></span>
+        <span id="probe-result" role="status"></span>
       </div>
     </fieldset>
 
-    <div id="status" class="ed-bar info ed-status hidden"><span id="status-text" class="ed-bar-text"></span></div>
-    <div id="error" class="ed-bar err ed-error hidden"><span id="error-text" class="ed-bar-text"></span></div>
+    <div id="status" role="status" class="ed-bar info ed-status hidden"><span id="status-text" class="ed-bar-text"></span></div>
+    <div id="error" role="alert" class="ed-bar err ed-error hidden"><span id="error-text" class="ed-bar-text"></span></div>
   </main>
   <footer class="ed-foot">
+    <span id="validation" class="quiet" role="status"></span>
     <div class="ed-buttons">
       <button id="cancel">Cancel</button>
-      <button id="save" class="accent" disabled></button>
+      <button id="save" aria-describedby="validation" class="accent" disabled></button>
     </div>
   </footer>
   <script src="clak.js"></script>

@@ -202,6 +202,7 @@ fn main() {
             editors::connector_probe,
             editors::connector_save,
             editors::connector_enable,
+            editors::connector_retry,
             editors::connector_remove,
             editors::connector_import_list,
             editors::connector_import,

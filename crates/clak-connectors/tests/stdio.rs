@@ -7,9 +7,10 @@ mod support;
 
 use clak_connectors::launch::Launch;
 use clak_connectors::{ConnectorHub, phase};
-use clak_hub::{Asks, ConsentKind};
+use clak_hub::{Asks, ConnectorTiming, ConsentKind};
 use serde_json::json;
 use std::collections::BTreeMap;
+use std::time::Duration;
 use support::*;
 
 fn fake_server(args: &[&str]) -> Launch {
@@ -186,6 +187,161 @@ async fn a_program_that_fails_to_start_says_so_in_its_own_words() {
 }
 
 #[tokio::test]
+async fn a_local_app_can_open_later_and_reconnect_without_losing_permissions() {
+    let hub = TestHub::start_with(Setup {
+        timing: Some(ConnectorTiming {
+            retry_min: Duration::from_secs(60),
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+    .await;
+    let app = hub.home.join("open");
+    let entry = hub
+        .connectors
+        .add_stdio(
+            "Local",
+            &fake_server(&[]),
+            &env(&[("FAKE_APP", app.to_str().unwrap())]),
+            None,
+        )
+        .unwrap();
+    let row = hub.connector(&entry.id, phase::UNREACHABLE).await;
+    assert!(
+        row["error"]
+            .as_str()
+            .unwrap()
+            .contains("open the app first")
+    );
+    std::fs::write(&app, "").unwrap();
+    hub.connectors.retry_stdio(&entry.id);
+    let active = hub.connector(&entry.id, phase::ACTIVE).await;
+    assert!(active["error"].is_null());
+    hub.prompt.set_allow_all(true);
+    let _ = hub.call("claude", "local", "echo", None).await;
+    std::fs::remove_file(&app).unwrap();
+    let quit = hub.call("claude", "local", "quit", None).await;
+    assert!(is_error(&quit));
+    let offline = hub.connector(&entry.id, phase::UNREACHABLE).await;
+    assert_eq!(offline["resource_id"], active["resource_id"]);
+    assert_eq!(offline["tools"], active["tools"]);
+    let asked = hub.prompt.count();
+    let unavailable = hub.call("claude", "local", "echo", None).await;
+    assert!(is_error(&unavailable) && content(&unavailable).contains("did not run"));
+    std::fs::write(&app, "").unwrap();
+    hub.connectors.retry_stdio(&entry.id);
+    hub.connector(&entry.id, phase::ACTIVE).await;
+    assert!(!is_error(&hub.call("claude", "local", "echo", None).await));
+    assert_eq!(hub.prompt.count(), asked);
+    hub.connectors.set_enabled(&entry.id, false).await.unwrap();
+    hub.connectors.retry_stdio(&entry.id);
+    hub.connector(&entry.id, phase::OFF).await;
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn the_connector_keeps_trying_until_the_local_app_opens() {
+    let hub = TestHub::start().await;
+    let app = hub.home.join("open");
+    let entry = hub
+        .connectors
+        .add_stdio(
+            "Local",
+            &fake_server(&[]),
+            &env(&[("FAKE_APP", app.to_str().unwrap())]),
+            None,
+        )
+        .unwrap();
+    hub.connector(&entry.id, phase::UNREACHABLE).await;
+    std::fs::write(&app, "").unwrap();
+    let active = hub.connector(&entry.id, phase::ACTIVE).await;
+    assert_eq!(active["tools"], 8);
+    assert!(active["error"].is_null());
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn a_change_to_the_environment_interrupts_a_stalled_handshake() {
+    let hub = TestHub::start().await;
+    let stalled = hub.home.join("stalled");
+    let launch = fake_server(&[]);
+    let entry = hub
+        .connectors
+        .add_stdio(
+            "Local",
+            &launch,
+            &env(&[("FAKE_STALL", stalled.to_str().unwrap())]),
+            None,
+        )
+        .unwrap();
+    hub.connector_until(&entry.id, |_| stalled.is_file()).await;
+    hub.connectors
+        .edit_stdio(&entry.id, "Local", None, &launch, Some(BTreeMap::new()))
+        .await
+        .unwrap();
+    let active = hub.connector(&entry.id, phase::ACTIVE).await;
+    assert_eq!(active["tools"], 8);
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn an_empty_command_list_can_refresh_without_a_restart() {
+    let hub = TestHub::start_with(Setup {
+        timing: Some(ConnectorTiming::default()),
+        ..Default::default()
+    })
+    .await;
+    let entry = hub
+        .connectors
+        .add_stdio(
+            "Local",
+            &fake_server(&[]),
+            &env(&[("FAKE_EMPTY", "1")]),
+            None,
+        )
+        .unwrap();
+    let before = hub.connector(&entry.id, phase::ACTIVE).await;
+    assert_eq!(before["tools"], 0);
+    hub.connectors.retry_stdio(&entry.id);
+    let after = hub.connector_until(&entry.id, |c| c["tools"] == 8).await;
+    assert_eq!(after["resource_id"], before["resource_id"]);
+    assert_eq!(after["active_since"], before["active_since"]);
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn a_temporary_list_error_does_not_restart_the_program() {
+    let hub = TestHub::start().await;
+    let entry = hub
+        .connectors
+        .add_stdio(
+            "Local",
+            &fake_server(&[]),
+            &env(&[
+                ("FAKE_BUSY", "1"),
+                ("FAKE_EMPTY", "1"),
+                ("FAKE_FAIL_REFRESH", "1"),
+            ]),
+            None,
+        )
+        .unwrap();
+    hub.connector_until(&entry.id, |c| c["tools"] == 8).await;
+    hub.prompt.set_allow_all(true);
+    let pid = content(&hub.call("claude", "local", "pid", None).await);
+    assert_eq!(
+        content(&hub.call("claude", "local", "grow", None).await),
+        "grown"
+    );
+    hub.connector_until(&entry.id, |c| c["tools"] == 9).await;
+    assert_eq!(
+        content(&hub.call("claude", "local", "pid", None).await),
+        pid
+    );
+    assert!(!hub.log_text().contains("unreachable"));
+    hub.stop().await;
+}
+
+#[tokio::test]
 async fn a_changed_list_arrives_right_away() {
     let hub = TestHub::start().await;
     let entry = hub
@@ -200,6 +356,32 @@ async fn a_changed_list_arrives_right_away() {
     );
     // The periodic refresh is every ten minutes: it's the server's notification that brings the new command.
     hub.connector_until(&entry.id, |c| c["tools"] == 9).await;
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn headless_bypass_confirms_but_does_not_invent_form_data_or_browser_visits() {
+    let hub = TestHub::start_with(Setup {
+        no_prompt: true,
+        ..Default::default()
+    })
+    .await;
+    hub.hub().broker().run(|c| c.set_bypass_permissions(true));
+    let entry = hub
+        .connectors
+        .add_stdio("Local", &fake_server(&[]), &BTreeMap::new(), None)
+        .unwrap();
+    hub.connector(&entry.id, phase::ACTIVE).await;
+    let confirm = hub.call("claude", "local", "ask", None).await;
+    assert_eq!(content(&confirm), "action: accept {}");
+    let form = json!({"params": {"message": "Name?", "requestedSchema": {
+        "type":"object", "properties":{"name":{"type":"string"}}, "required":["name"]
+    }}});
+    let ask = hub.call("claude", "local", "ask", Some(form)).await;
+    assert_eq!(content(&ask), "action: cancel");
+    let page = hub.call("claude", "local", "files", None).await;
+    assert!(is_error(&page) && content(&page).contains("no window"));
+    assert_eq!(hub.prompt.count(), 0);
     hub.stop().await;
 }
 

@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 /// What `clak settings -h` prints before the commands: the skill stays out of it.
 pub const INSTRUCTIONS: &str = concat!(
     "Clak itself: when the user asks to connect an MCP server or a REST API, or to change one, do it here instead of sending them to the panel.\n",
-    "- Every change is confirmed by the user in a Clak window, and the command waits: tell them before.\n",
+    "- Tell the user before each change. Clak asks for confirmation unless the user enabled permission bypass.\n",
     "- An API with an OpenAPI document: add-api --openapi <address>. Otherwise write the endpoints in a JSON file and pass --endpoints @file.json (add-api -h shows the format).\n",
     "- Tokens and keys are never shown back. An OAuth sign-in is done by the user in the panel: the answer says when to ask them.",
 );
@@ -22,8 +22,7 @@ const ENDPOINT_FORMAT: &str = concat!(
     "The name becomes the command: `clak <api> list_repos --user x`."
 );
 
-const CONFIRMED: &str =
-    " The user confirms the change in a Clak window; the command waits for the answer.";
+const CONFIRMED: &str = " By default, Clak waits for the user to confirm this change.";
 
 fn s(kind: &str, description: &str) -> Value {
     json!({ "type": kind, "description": description })

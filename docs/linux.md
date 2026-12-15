@@ -1,48 +1,75 @@
-# Clak on Linux, without an interface
+# Clak on Linux
 
-For servers and containers: the hub on its own, with the questions answered on a web page or
-in a terminal. The rest of Clak is in the [README](../README.md).
+Each Linux release includes `clak`, `clak-shim` and `clak-daemon` for x64 and ARM.
+The binaries are static. The daemon runs the hub without a desktop app.
+By default, `clak-daemon` denies new requests for permission.
 
-On a server or in a container there is no app. Each release has an archive for Linux x64 and
-ARM, linked statically so that it runs on any distribution, with `clak`, `clak-shim` and
-`clak-daemon`, the hub on its own. Without an option every new permission is denied; the
-questions can be answered on a web page, or in the daemon's terminal.
+Choose one mode when you start the daemon. Use `clak status` in a second terminal
+on the same machine to check access.
+
+## Automatic approval over SSH or in a container
+
+Use this mode only if you trust every agent and program that can reach the hub.
+An agent can change the configuration and run local programs with your privileges.
 
 ```bash
-clak-daemon --web
+clak-daemon --bypass-permissions
 ```
 
-The page listens on `127.0.0.1:7780` only (`--port` for another one) and asks for a password,
-chosen the first time or with `clak-daemon --set-password`: only its hash is kept, in
-`web.password` in the hub's folder. From another computer it is reached through a tunnel
-(`ssh -L 7780:127.0.0.1:7780 server`) or Tailscale (`tailscale serve 7780`, then
-`--url https://<server>.<tailnet>.ts.net` so the links point there). An agent that needs a
-permission isn't kept waiting: it gets the link of its question at once, gives it to the user,
-and tries again after the answer. The page also lists what is allowed now (permissions, agents,
-applications) and takes it away.
+The hub approves connections, enabled commands, configuration changes and simple MCP
+confirmations without a prompt. Blocks and disabled commands still apply.
+Clak cannot supply form data or complete a browser sign-in for you.
 
-The agents run as the same user and can reach the page too: what keeps them from answering
-their own questions is the password, which they don't know. So it must be long, a phrase rather
-than a PIN, since whoever reads the hash can try passwords one by one; and the daemon reads it
-only when it starts. Against an agent set on getting around Clak (changing its files,
-restarting the hub) only another user, or a container, protects: as on the other systems,
-consent is there so that agents ask, not as a sandbox.
+The flag applies to this process only. Restart the daemon without the flag to end
+automatic approval. Automatic grants expire. Configuration changes and command results remain.
+
+## Consent in the terminal
 
 ```bash
 clak-daemon --ask
 ```
 
-With `--ask` the questions are in the daemon's terminal instead, answered y or n: only a line
-typed while a question is on screen answers it.
+Type `y` or `n` in the daemon's terminal to answer each request.
+The daemon accepts an answer only while the question is on screen.
 
-The agents reach it with `clak` in the PATH, or with `clak-shim` as an MCP server over stdio
-(`claude mcp add clak -- clak-shim`): the skill and the MCP clients are set up by the app,
-which Linux doesn't have yet.
+## Consent in a browser
 
-Who is asking is read from `/proc`: the agent among the ancestors of the process, up to the
-session (sshd, tmux, screen, the user's systemd). Linux has no signatures for executables:
-an agent or a program is remembered by its content, and asked about again when it changes.
-The connectors' tokens and the APIs' secrets are in `connectors.secrets` and `apis.secrets`
-in the hub's folder, which only the user can read (0600), not encrypted: a server has no vault
-to count on.
+```bash
+clak-daemon --web
+```
 
+The page listens on `127.0.0.1:7780`. Use `--port` to change the port.
+Choose a long password on first use or set it with `clak-daemon --set-password`.
+Clak stores the hash in `web.password` in the hub folder. The daemon reads the hash
+at startup.
+
+To reach the page from another computer, open an SSH tunnel.
+
+```bash
+ssh -L 7780:127.0.0.1:7780 server
+```
+
+You can also use `tailscale serve 7780`. In that case, pass
+`--url https://<server>.<tailnet>.ts.net` to `clak-daemon --web` so the links use that address.
+
+The agent receives a link to each permission request. Open the link, answer the question
+and let the agent retry. You can also review or revoke permissions on the page.
+
+Agents under your account can reach the page and read the password hash.
+Keep the password private. For isolation, use a separate user account or a container.
+An agent under your account can change files or restart the hub.
+
+## Agent setup and storage
+
+Add `clak` to the PATH on the host. For an MCP client, register `clak-shim` as a stdio
+server. For example, use `claude mcp add clak -- clak-shim` in Claude Code.
+Linux has no desktop app to install the skill or configure clients for you.
+
+Clak identifies the agent from its parent processes in `/proc`, up to the session
+boundary (sshd, tmux, screen or the user's systemd). It checks the executable content
+and normally asks again after a change.
+
+The hub stores connector tokens in `connectors.secrets` and API secrets in `apis.secrets`.
+These files contain unencrypted secrets. File permissions restrict access to the user (0600).
+
+See the [README](../README.md) for the rest of Clak.

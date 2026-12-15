@@ -723,6 +723,9 @@ pub(crate) fn server_row(row: &Map<String, Value>) -> Value {
 fn next(mut server: Value) -> Value {
     let name = server["name"].as_str().unwrap_or("").to_owned();
     let text = match server["state"].as_str() {
+        Some(phase::ACTIVE) if server.get("program").is_some() && server["tools"] == 0 => {
+            "The local server has no commands yet. Open its app if needed. Clak checks again automatically.".to_owned()
+        }
         Some(phase::ACTIVE) => format!(
             "Ready: `clak {} list` shows its commands.",
             server["command"].as_str().unwrap_or("")
@@ -734,7 +737,7 @@ fn next(mut server: Value) -> Value {
             "The server rejected the token: pass the right one with edit-server --token, or ask the user.".to_owned()
         }
         Some(phase::UNREACHABLE) if server.get("program").is_some() => {
-            "The program isn't working yet (see error): Clak restarts it by itself.".to_owned()
+            "Check the error. If the server needs a local app, open it. Clak retries automatically.".to_owned()
         }
         Some(phase::UNREACHABLE) => "The server doesn't answer yet: Clak keeps trying by itself.".to_owned(),
         Some(phase::OFF) => "Turned off: agents don't see it until it's turned on again.".to_owned(),

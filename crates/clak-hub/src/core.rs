@@ -1,12 +1,9 @@
 //! The hub: who is connected, who has permission for what, and the only place where
 //! permission is enforced. It never interprets the content of a command.
 //!
-//! Three registries and two rules. Programs connect (and the user allows it once per
-//! executable); agents connect (and the user allows it once per process). An agent uses a
-//! program only if the user lets it, for its session: never for good; and it runs a command
-//! without asking only if the user approved that command as it is (`commands`), or allowed
-//! it for the agent's session. A command that is new, or changed since, asks; a program the
-//! user blocked is closed to the agent.
+//! By default, the user allows each program once per executable and each agent once per process.
+//! An agent needs separate permission to use a program for its session. New or changed commands
+//! need approval. The operator can bypass consent, but blocks and disabled commands still apply.
 //!
 //! All state lives in [`Core`], under a single lock taken by [`Broker::run`]: nothing waits
 //! in there. The waits (a question to the user, a program's answer) are outside, in
@@ -23,6 +20,7 @@ use clak_wire::json::{self, float, new_id, now, quoted, round3};
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::ops::ControlFlow::{Break, Continue};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 use tokio::sync::{mpsc, oneshot, watch};
@@ -129,6 +127,7 @@ pub struct SessionEntry {
     /// Where it came from the first time: the command line or the MCP shim.
     pub via: String,
     pub since: f64,
+    automatic: bool,
 }
 
 impl SessionEntry {
@@ -398,6 +397,8 @@ pub struct Core {
     started: f64,
     token: String,
     can_ask: bool,
+    /// Temporary program connections end with the bypass.
+    pub(crate) bypass: Option<CancellationToken>,
     denial_memory: std::time::Duration,
     permissions: AppPermissions,
     apps: IndexMap<String, AppConn>,
@@ -440,6 +441,7 @@ impl Core {
                 "ws_port": self.ws_port,
                 "control": self.control,
                 "can_ask": self.can_ask,
+                "bypass_permissions": self.bypass.is_some(),
             },
             "sessions": self.sessions.values().map(|s| json!({
                 "id": s.id,
@@ -571,6 +573,50 @@ impl Core {
 
     pub fn can_ask(&self) -> bool {
         self.can_ask
+    }
+
+    /// MCP servers can ask for confirmation even if the operator chose the headless bypass.
+    pub fn can_elicit(&self) -> bool {
+        self.can_ask || self.bypass.is_some()
+    }
+
+    /// Only the operator can change this mode. Automatic grants expire with it.
+    pub fn set_bypass_permissions(&mut self, enabled: bool) {
+        if enabled == self.bypass.is_some() {
+            return;
+        }
+        if enabled {
+            self.bypass = Some(CancellationToken::new());
+            self.log("permission bypass enabled");
+            return;
+        }
+        if let Some(end) = self.bypass.take() {
+            end.cancel();
+        }
+        let sessions: Vec<_> = self
+            .sessions
+            .values()
+            .filter(|s| s.automatic)
+            .map(|s| s.id.clone())
+            .collect();
+        for id in sessions {
+            self.forget_session(Some(&id), "permission bypass ended");
+        }
+        // A session that predates the bypass keeps only the programs the user allowed.
+        let grants: Vec<_> = self
+            .grants
+            .values()
+            .filter(|g| {
+                self.apps
+                    .get(&g.app_id)
+                    .is_some_and(|app| !self.may_use(&g.session_key, app))
+            })
+            .map(|g| g.id.clone())
+            .collect();
+        for id in grants {
+            self.revoke(Some(&id));
+        }
+        self.log("permission bypass disabled");
     }
 
     // =====================================================================
@@ -1150,10 +1196,37 @@ impl Core {
         self.sessions.keys().cloned().collect()
     }
 
-    /// The agent becomes authorized (if it is not already); returns its key.
+    /// A user response can arrive after the bypass starts. Keep that explicit permission.
     pub fn authorize(&mut self, agent: &AgentIdentity, cwd: Option<&str>, via: &str) -> String {
+        self.connect(agent, cwd, via, false)
+    }
+
+    /// Use the current session or open a temporary one if the operator allows it.
+    pub(crate) fn ensure_session(
+        &mut self,
+        agent: &AgentIdentity,
+        cwd: Option<&str>,
+        via: &str,
+    ) -> bool {
+        if self.bypass.is_none() {
+            return self.session(agent).is_some();
+        }
+        self.connect(agent, cwd, via, true);
+        true
+    }
+
+    fn connect(
+        &mut self,
+        agent: &AgentIdentity,
+        cwd: Option<&str>,
+        via: &str,
+        automatic: bool,
+    ) -> String {
         let key = agent.key();
-        if self.sessions.contains_key(&key) {
+        if let Some(session) = self.sessions.get_mut(&key) {
+            if !automatic {
+                session.automatic = false;
+            }
             return key;
         }
         let session = SessionEntry {
@@ -1162,6 +1235,7 @@ impl Core {
             cwd: cwd.map(str::to_owned),
             via: via.to_owned(),
             since: now(),
+            automatic,
         };
         let line = format!(
             "agent connected: {} [{}, pid {}, via {via}]",
@@ -1239,11 +1313,13 @@ impl Core {
         self.grants.get_mut(grant_id)
     }
 
-    /// Whether the agent may use the program: the user said yes, for its session.
+    /// An agent can use a program with a grant or while the bypass is active.
     pub fn may_use(&self, session_key: &str, app: &AppConn) -> bool {
-        self.uses
-            .iter()
-            .any(|(session, program)| session == session_key && program.covers(app))
+        self.bypass.is_some()
+            || self
+                .uses
+                .iter()
+                .any(|(session, program)| session == session_key && program.covers(app))
     }
 
     /// The user lets the agent use the program, for its session: all the instances of the
@@ -1316,18 +1392,19 @@ impl Core {
         Some(id)
     }
 
-    /// Whether the command runs for this agent without asking, as it is now: approved in
-    /// Clak, or allowed for the agent's session. Clak's settings: everything the session
-    /// allowed.
+    /// A new request can use the bypass. A question already on screen needs explicit approval.
     pub fn runs(&self, session_key: &str, conn_id: &str, tool: &ToolDef) -> bool {
         let Some(app) = self.apps.get(conn_id) else {
             return false;
         };
-        let session = self
-            .grant_of(session_key, conn_id)
-            .is_some_and(|g| g.approves(tool));
-        let approved = self.status_of(app, tool) == Status::Approved;
-        session || approved
+        self.bypass.is_some() || self.approved(session_key, app, tool)
+    }
+
+    fn approved(&self, session_key: &str, app: &AppConn, tool: &ToolDef) -> bool {
+        self.status_of(app, tool) == Status::Approved
+            || self
+                .grant_of(session_key, &app.conn_id)
+                .is_some_and(|g| g.approves(tool))
     }
 
     /// "Only this call", answered on the web page: the agent's next identical call runs once.
@@ -1470,7 +1547,7 @@ impl Core {
                     return Some((key.clone(), Verdict::Blocked));
                 }
                 let tool = app.tools.iter().find(|t| t.name == call.tool)?;
-                (tool.digest == call.digest && self.runs(&call.session_key, &call.conn_id, tool))
+                (tool.digest == call.digest && self.approved(&call.session_key, app, tool))
                     .then(|| (key.clone(), Verdict::Allowed))
             })
             .collect();
@@ -1986,6 +2063,12 @@ impl Core {
         Some((session.agent.clone(), session.cwd.clone()))
     }
 
+    fn record_question(&mut self, asked: &ConsentRequest) {
+        self.confirms.insert(asked.id.clone(), asked.clone());
+        self.log(format!("asking the user: {}", asked.title));
+        self.touch();
+    }
+
     fn progress_of(&self, routed: &str) -> Progress {
         self.calls
             .get(routed)
@@ -2027,6 +2110,7 @@ impl Broker {
             started: now(),
             token: clak_wire::json::random_hex(16),
             can_ask: options.consent.is_some(),
+            bypass: options.bypass_permissions.then(CancellationToken::new),
             denial_memory: options.denial_memory,
             permissions,
             apps: IndexMap::new(),
@@ -2409,8 +2493,8 @@ impl Broker {
         cancel: &CancellationToken,
     ) -> Verdict {
         let started = self.run(|c| {
-            if !c.can_ask {
-                return None;
+            if !c.can_elicit() {
+                return Break(Verdict::NoPrompt);
             }
             let caller = c.caller_of(routed);
             let asked = build(
@@ -2419,17 +2503,23 @@ impl Broker {
                 caller.as_ref().and_then(|(_, cwd)| cwd.as_deref()),
                 c,
             );
-            c.confirms.insert(asked.id.clone(), asked.clone());
-            c.log(format!("asking the user: {}", asked.title));
-            c.touch();
+            if c.bypass.is_some() {
+                if cancel.is_cancelled() || self.stopping().is_cancelled() {
+                    return Break(Verdict::NoAnswer);
+                }
+                c.log(format!("permission bypass allowed {}", asked.title));
+                return Break(Verdict::Allowed);
+            }
+            c.record_question(&asked);
             let (is_hub, name) = c
                 .app_by_id(conn_id)
                 .map(|a| (a.is_hub(), a.name.clone()))
                 .unwrap_or((false, String::new()));
-            Some((asked, c.progress_of(routed), is_hub, name))
+            Continue((asked, c.progress_of(routed), is_hub, name))
         });
-        let Some((request, progress, is_hub, name)) = started else {
-            return Verdict::NoPrompt;
+        let (request, progress, is_hub, name) = match started {
+            Continue(open) => open,
+            Break(verdict) => return verdict,
         };
         let link = self
             .0
@@ -2498,9 +2588,6 @@ impl Broker {
         done: Option<&CancellationToken>,
     ) -> Elicitation {
         let started = self.run(|c| {
-            if !c.can_ask {
-                return None;
-            }
             let caller = c.caller_of(routed);
             let mut names: Vec<String> = Vec::new();
             for other in others.iter().filter(|o| o.as_str() != routed) {
@@ -2516,17 +2603,28 @@ impl Broker {
                 caller.as_ref().and_then(|(_, cwd)| cwd.as_deref()),
                 &names,
             );
-            c.confirms.insert(asked.id.clone(), asked.clone());
-            c.log(format!("asking the user: {}", asked.title));
-            c.touch();
+            if c.bypass.is_some()
+                && matches!(&asked.asks, Some(Asks::Form(form)) if form.fields.is_empty())
+            {
+                if cancel.is_cancelled() || self.stopping().is_cancelled() {
+                    return Break(Elicitation::NoAnswer);
+                }
+                c.log(format!("permission bypass confirmed {}", asked.title));
+                return Break(Elicitation::Accepted(Map::new()));
+            }
+            if !c.can_ask {
+                return Break(Elicitation::NoPrompt);
+            }
+            c.record_question(&asked);
             let name = c
                 .app_by_id(conn_id)
                 .map(|a| a.name.clone())
                 .unwrap_or_default();
-            Some((asked, c.progress_of(routed), name))
+            Continue((asked, c.progress_of(routed), name))
         });
-        let Some((request, progress, name)) = started else {
-            return Elicitation::NoPrompt;
+        let (request, progress, name) = match started {
+            Continue(open) => open,
+            Break(outcome) => return outcome,
         };
         let asks = request.asks.clone();
         let (form, page, wait) = match &asks {

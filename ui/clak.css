@@ -6,12 +6,12 @@
   /* The system's accent, when there is one (look.rs); otherwise Clak's blue. */
   --accent: var(--system-accent-light, #2F5BEA);
   --accent-text: #fff;
-  --text: #1b1b1b;
-  --quiet: #5f5f5f;
-  --faint: #8a8a8a;
+  --text: #182232;
+  --quiet: #566378;
+  --faint: #67748a;
   --layer: rgba(255, 255, 255, 0.62);
-  --card: rgba(255, 255, 255, 0.78);
-  --stroke: rgba(0, 0, 0, 0.08);
+  --card: rgba(255, 255, 255, 0.9);
+  --stroke: rgba(36, 57, 91, 0.13);
   --control: rgba(255, 255, 255, 0.85);
   --control-hover: rgba(249, 249, 249, 0.6);
   /* What has no fill of its own (icons, links): a grey that shows on any card. As WinUI's
@@ -22,14 +22,14 @@
   --subtle: rgba(127, 127, 127, 0.10);
   /* The chosen segment of a segmented control, raised on its track. */
   --segment-on: rgba(255, 255, 255, 0.95);
-  --solid: #f3f3f3;
-  --caution: #9d5d00;
-  --caution-bg: rgba(255, 244, 206, 0.9);
-  --danger: #c42b1c;
-  --ok: #0f7b0f;
+  --solid: #f4f6fa;
+  --caution: #895007;
+  --caution-bg: #fff3d8;
+  --danger: #b52635;
+  --ok: #13704b;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
-  --radius: 4px;
-  --radius-card: 8px;
+  --radius: 6px;
+  --radius-card: 10px;
   color-scheme: light dark;
 }
 
@@ -37,49 +37,53 @@
   :root:not([data-theme="light"]) {
     --accent: var(--system-accent-dark, #7FA0FF);
     --accent-text: #0a1230;
-    --text: #fff;
-    --quiet: #c5c5c5;
-    --faint: #9a9a9a;
-    --layer: rgba(58, 58, 58, 0.30);
-    --card: rgba(255, 255, 255, 0.05);
+    --text: #f2f5fb;
+    --quiet: #b7c1d2;
+    --faint: #9ba8bc;
+    --layer: rgba(61, 70, 90, 0.26);
+    --card: rgba(182, 203, 245, 0.075);
     --stroke: rgba(255, 255, 255, 0.08);
     --control: rgba(255, 255, 255, 0.06);
     --control-hover: rgba(255, 255, 255, 0.09);
     --subtle-hover: rgba(255, 255, 255, 0.0605);
     --subtle-pressed: rgba(255, 255, 255, 0.0419);
     --segment-on: rgba(255, 255, 255, 0.16);
-    --solid: #202020;
-    --caution: #fce100;
-    --caution-bg: rgba(67, 53, 25, 0.9);
+    --solid: #171b23;
+    --caution: #ffcd7b;
+    --caution-bg: #44351f;
     --danger: #ff99a4;
-    --ok: #6ccb5f;
+    --ok: #73dba8;
   }
 }
 
 :root[data-theme="dark"] {
   --accent: var(--system-accent-dark, #7FA0FF);
   --accent-text: #0a1230;
-  --text: #fff;
-  --quiet: #c5c5c5;
-  --faint: #9a9a9a;
-  --layer: rgba(58, 58, 58, 0.30);
-  --card: rgba(255, 255, 255, 0.05);
+  --text: #f2f5fb;
+  --quiet: #b7c1d2;
+  --faint: #9ba8bc;
+  --layer: rgba(61, 70, 90, 0.26);
+  --card: rgba(182, 203, 245, 0.075);
   --stroke: rgba(255, 255, 255, 0.08);
   --control: rgba(255, 255, 255, 0.06);
   --control-hover: rgba(255, 255, 255, 0.09);
   --subtle-hover: rgba(255, 255, 255, 0.0605);
   --subtle-pressed: rgba(255, 255, 255, 0.0419);
   --segment-on: rgba(255, 255, 255, 0.16);
-  --solid: #202020;
+  --solid: #171b23;
+  --caution: #ffcd7b;
+  --caution-bg: #44351f;
+  --danger: #ff99a4;
+  --ok: #73dba8;
 }
 
 /* The accent chosen in System Settings (look.rs); otherwise the system blue. AppKit puts
    white text on it in both appearances. */
 html.mac {
-  --accent: var(--system-accent-light, #007AFF);
+  --accent: var(--system-accent-light, #295bea);
   --accent-text: #fff;
-  --radius: 6px;
-  --radius-card: 10px;
+  --radius: 7px;
+  --radius-card: 12px;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   /* As AppKit's borderless buttons: a little stronger, and darker when pressed. */
   --subtle-hover: rgba(0, 0, 0, 0.06);
@@ -88,7 +92,7 @@ html.mac {
 
 @media (prefers-color-scheme: dark) {
   html.mac:not([data-theme="light"]) {
-    --accent: var(--system-accent-dark, #0A84FF);
+    --accent: var(--system-accent-dark, #3777f2);
     --accent-text: #fff;
     --subtle-hover: rgba(255, 255, 255, 0.1);
     --subtle-pressed: rgba(255, 255, 255, 0.15);
@@ -96,7 +100,7 @@ html.mac {
 }
 
 html.mac[data-theme="dark"] {
-  --accent: var(--system-accent-dark, #0A84FF);
+  --accent: var(--system-accent-dark, #3777f2);
   --accent-text: #fff;
   --subtle-hover: rgba(255, 255, 255, 0.1);
   --subtle-pressed: rgba(255, 255, 255, 0.15);
@@ -111,7 +115,22 @@ html.mac { --fast: 100ms; --normal: 150ms; }
   :root, html.mac { --fast: 0s; --normal: 0s; }
 }
 
+html, body {
+  --accent-ink: color-mix(in srgb, var(--accent) 67%, var(--text));
+  --accent-bg: color-mix(in srgb, var(--accent) 11%, transparent);
+  --ok-bg: color-mix(in srgb, var(--ok) 11%, transparent);
+  --danger-bg: color-mix(in srgb, var(--danger) 11%, transparent);
+  --inset: color-mix(in srgb, var(--quiet) 6%, transparent);
+}
+
 * { box-sizing: border-box; }
+:where(button, summary, a, [tabindex="0"], input[type=radio], input[type=checkbox]):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+input { accent-color: var(--accent); }
+:where(h1, h2, h3, .lines, .card) { overflow-wrap: anywhere; }
+
 
 html, body {
   margin: 0;
@@ -125,7 +144,7 @@ html, body {
   cursor: default;
 }
 
-html.mac body { font: 13px/1.38 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+html.mac body { font: 13px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 html.solid body { background: var(--solid); }
 
 .mono { font-family: var(--mono); }
@@ -134,14 +153,15 @@ html.solid body { background: var(--solid); }
 
 h1 { font-size: 20px; font-weight: 600; margin: 0; }
 h2 { font-size: 14px; font-weight: 600; margin: 16px 0 6px 1px; }
-html.mac h1 { font-size: 17px; }
-html.mac h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--quiet); }
+html.mac h1 { font-size: 19px; font-weight: 650; letter-spacing: -.025em; }
+html.mac h2 { font-size: 14px; letter-spacing: -.01em; color: var(--text); }
 
 .card {
   background: var(--card);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-card);
   padding: 10px 14px;
+  box-shadow: 0 1px 2px rgba(27, 44, 80, .035);
 }
 
 button {
@@ -155,7 +175,7 @@ button {
   min-height: 32px;
   cursor: default;
 }
-html.mac button { min-height: 24px; padding: 2px 12px 3px; box-shadow: 0 0.5px 1px rgba(0,0,0,.15); border-bottom-color: var(--stroke); }
+html.mac button { min-height: 28px; padding: 3px 12px; box-shadow: 0 1px 2px rgba(16, 34, 64, .08); border-bottom-color: var(--stroke); }
 button:hover:not(:disabled) { background: var(--control-hover); }
 button:disabled { opacity: .45; }
 /* Under the pointer and back, the color fades; pressed, it answers at once. */
@@ -169,17 +189,17 @@ html.win button:active:not(:disabled) { color: var(--quiet); }
 html.win button.accent:active:not(:disabled) { background: color-mix(in srgb, var(--fill) 80%, transparent); color: color-mix(in srgb, var(--accent-text) 80%, transparent); }
 html.mac button:active:not(:disabled) { filter: brightness(.92); }
 /* The fill is a variable so that a variant (the caution one in panel.css) keeps its hover. */
-button.accent { --fill: var(--accent); background: var(--fill); color: var(--accent-text); border-color: transparent; }
+button.accent { --fill: var(--accent); font-weight: 550; background: var(--fill); color: var(--accent-text); border-color: transparent; }
 /* Lighter under the pointer: the plain button's hover above would otherwise grey it out. */
-button.accent:hover:not(:disabled) { background: color-mix(in srgb, var(--fill) 78%, #fff); }
-button.link { background: none; border: none; color: var(--accent); padding: 0; min-height: 0; box-shadow: none; }
+button.accent:hover:not(:disabled) { background: color-mix(in srgb, var(--fill) 90%, var(--text)); }
+button.link { background: none; border: none; color: var(--accent-ink); padding: 0; min-height: 0; box-shadow: none; }
 /* On the Mac the plain button's padding and shadow would win over the link's: a link stays text. */
 html.mac button.link { padding: 0; min-height: 0; box-shadow: none; }
 
 /* A choice among a few, side by side (a span of time, a kind of server): one look in every
    window, the Mac's segmented control. The chosen button has `selected` or `on`. */
 .segmented { display: inline-flex; padding: 2px; border-radius: calc(var(--radius) + 2px); background: var(--subtle); }
-.segmented button, html.mac .segmented button { border: none; box-shadow: none; background: none; min-height: 24px; padding: 0 12px; border-radius: var(--radius); color: var(--quiet); }
+.segmented button, html.mac .segmented button { border: none; box-shadow: none; background: none; min-height: 28px; padding: 0 12px; border-radius: var(--radius); color: var(--quiet); }
 .segmented button:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
 .segmented button:is(.on, .selected), html.mac .segmented button:is(.on, .selected), .segmented button:is(.on, .selected):hover:not(:disabled) {
   background: var(--segment-on); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .15);

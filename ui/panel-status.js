@@ -85,18 +85,19 @@
   // --- the overview -------------------------------------------------------------
 
   const stat = (glyph, value, label, tone) =>
-    el("div", { class: "card stat" }, el("span", { class: "tile" + (tone ? " " + tone : "") }, Kit.icon(glyph)),
+    el("div", { class: "card stat" }, el("span", { class: "metric " + (tone || glyph) }, Kit.icon(glyph)),
       el("div", null, el("div", { class: "value" }, String(value)), el("div", { class: "quiet" }, label)));
 
   const brokerLine = (now) => {
     if (!running()) return Clak.mac ? "Not answering · reopening the app starts it" : "Starts when an agent runs clak";
     const b = state.broker;
-    return `Started ${D.ago(b.since, now)} · pid ${b.pid}` + (b.can_ask ? "" : " · no interface: can't grant permissions") + (hosting() ? "" : " · separate process");
+    return `Started ${D.ago(b.since, now)} · PID ${b.pid}` + (b.can_ask || b.bypass_permissions ? "" : " · no new permissions") + (hosting() ? "" : " · separate process");
   };
 
   /// What runs without asking besides the approved commands: those allowed for the session.
   const scopeOf = (g) =>
-    (g.tools || []).length ? `${D.plural(g.tools.length, "command", "commands")} for the session` : "approved commands only";
+    state.broker?.bypass_permissions ? "permissions bypassed" :
+      (g.tools || []).length ? `${D.plural(g.tools.length, "command", "commands")} for the session` : "approved commands only";
 
   /// A program the user blocked for an agent: refused without a question until lifted
   /// here, or until the agent exits.
@@ -115,7 +116,7 @@
     const title = r ? D.resourceTitle(r) : g.resource_id;
     const content = el("span", { class: "row-body" }, Kit.tile(glyphOf(r), 24, null, exeOf(r)),
       el("span", { class: "lines" }, el("strong", { class: "ellipsis" }, title),
-        el("span", { class: "quiet ellipsis", title: "" }, `${D.grantDetail(g, now)} · ${scopeOf(g)}`)),
+        el("span", { class: "quiet", title: D.grantDetail(g, now) }, `${D.plural(g.calls, "call", "calls")} · ${scopeOf(g)}`)),
       g.errors > 0 ? Kit.badge(D.plural(g.errors, "error", "errors"), "err") : null);
     const show = D.showable(r) ? Kit.iconButton("show", `Brings ${title} to the front`, (e) => Kit.bringToFront(e.currentTarget, r.id)) : null;
     return el("div", { class: "grant", "data-id": g.id },
@@ -153,25 +154,26 @@
     const on = running();
     const sessions = byAge(state.sessions);
     const resources = byAge(state.resources);
-    const programs = resources.filter((r) => r.origin?.kind !== "hub").length; // the settings are always there: they don't count
+    const programs = resources.filter((r) => r.origin?.kind !== "hub");
+    const builtin = resources.filter((r) => r.origin?.kind === "hub");
     const grants = (state.grants || []).length;
     const pending = state.pending || [];
     const loose = (state.blocks || []).filter((b) => !b.session_id);
     const review = Commands.toReview(state);
     return [
-      Kit.title("Status"),
-      el("div", { class: "card hero" }, el("span", { class: "tile round " + (on ? "ok" : "err") }, Kit.icon("status")),
-        el("div", null, el("div", { class: "subtitle" }, on ? "Clak is running" : "Clak isn't running"), el("div", { class: "quiet" }, brokerLine(now)))),
+      Kit.title("Status", el("span", { class: "quiet broker" }, brokerLine(now)), Kit.badge(on ? "Running" : "Offline", on ? "ok" : "err")),
       el("div", { class: "stats" },
         stat("agents", sessions.length, sessions.length === 1 ? "agent" : "agents"),
-        stat("program", programs, programs === 1 ? "program" : "programs"),
+        stat("program", programs.length, programs.length === 1 ? "program" : "programs"),
         stat("shield", grants, grants === 1 ? "permission" : "permissions")),
-      // A server or an API that needs the user, before an agent finds out.
+      state.broker?.bypass_permissions
+        ? Kit.bar("warn", "Agents can reconnect automatically, run enabled commands and change settings without a prompt.",
+          el("button", { onclick: () => Panel.show("settings:general") }, "Permissions")) : null,
       D.attention(state).map((n) => Kit.bar("err", `${n.name}: ${n.problem}.`, ctx.readonly ? null
         : el("button", { onclick: () => Clak.invoke(n.kind === "mcp" ? "connector_open" : "api_open", { id: n.id, signIn: n.signIn }).catch(() => {}) },
           n.signIn ? "Sign in…" : "Edit…"))),
       pending.length
-        ? el("div", { title: Clak.mac ? "The question is in a window at the top right" : "The question is in a window at the bottom right" },
+        ? el("div", { title: "Check the Clak permission window" },
           Kit.bar("warn", [el("strong", null, "Waiting for your answer"), ...pending.map((p) => el("div", null, p.title))]))
         : null,
       state.commands_error
@@ -183,13 +185,14 @@
             `${p.label}: ${D.plural(p.to_review, "command", "commands")} new or changed`)))])
         : null,
       Kit.section("Agents", { count: sessions.length }),
-      sessions.length ? sessions.map((s) => agentCard(s, now)) : Kit.empty("agents", "None"),
+      sessions.length ? sessions.map((s) => agentCard(s, now)) : Kit.empty("agents", "No agents connected", "Run clak list from an agent or connect an MCP client in Settings › Integration."),
       // Blocked before they ever connected: no card of their own.
       loose.length ? el("div", { class: "card" }, el("div", { class: "inset" }, loose.map((b) => blockRow(b, now)))) : null,
-      Kit.section("Connected programs", { count: programs }),
-      resources.length
-        ? el("div", { class: "programs" }, resources.map((r) => programCard(r, now)))
-        : Kit.empty("program", "None", "A program connects on its own, usually with a button inside it"),
+      Kit.section("Connected programs", { count: programs.length }),
+      programs.length
+        ? el("div", { class: "programs" }, programs.map((r) => programCard(r, now)))
+        : Kit.empty("program", "No programs connected", "Open a Clak extension in your app, or add an MCP server or REST API."),
+      builtin.length ? [Kit.section("Built-in"), ...builtin.map((r) => programCard(r, now))] : null,
     ];
   };
 
@@ -621,9 +624,12 @@
 
   const drawFooter = () => {
     const on = running();
-    Kit.replace(footer, el("span", { class: "dot " + (on ? "ok" : "err") }),
-      el("div", { class: "lines" }, el("strong", null, on ? "Hub running" : "Hub not running"),
-        el("span", { class: "quiet ellipsis" }, on ? `pid ${state.broker.pid} · ${hosting() ? "in this app" : "separate"}` : "Reopen the app to start it")));
+    const bypass = on && state.broker.bypass_permissions;
+    footer.classList.toggle("bypass", !!bypass);
+    footer.title = bypass ? "Permissions bypassed · Open settings" : "Hub settings";
+    Kit.replace(footer, bypass ? Kit.icon("warn") : el("span", { class: "dot " + (on ? "ok" : "err") }),
+      el("div", { class: "lines" }, el("strong", null, bypass ? "Permissions bypassed" : on ? "Hub running" : "Hub not running"),
+        el("span", { class: "quiet ellipsis" }, on ? `PID ${state.broker.pid} · ${hosting() ? "local" : "separate"}` : "Reopen the app to start it")));
     // Always last: the navigation items are added before it.
     if (footer.parentNode && footer !== footer.parentNode.lastElementChild) footer.parentNode.append(footer);
   };
@@ -641,13 +647,13 @@
   Panel.tab({
     id: "status",
     title: "Status",
-    icon: Kit.navIcon("status", Kit.TINTS.status),
+    icon: "status",
     order: 10,
     count: (s) => (s.pending || []).length,
     accent: true,
     mount(section) {
       page = section;
-      footer = el("div", { class: "hub-footer" });
+      footer = el("button", { class: "hub-footer", onclick: () => Panel.show("settings:general") });
       document.getElementById("nav").append(footer);
       // A click on Status from inside a program goes back to the overview, as expected.
       const back = () => {

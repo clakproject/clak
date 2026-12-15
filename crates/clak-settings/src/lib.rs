@@ -3,9 +3,8 @@
 //!
 //! The name "settings" is reserved ([`cli_names::SETTINGS`]): no program, connector or API
 //! can take it, and the core grants it only to whoever registers with the origin
-//! `{"kind":"hub"}`. Using it asks for permission like any program; on top of that the user
-//! confirms every change, one by one, in a hub window that says what changes: permission to
-//! use "settings" isn't permission to change anything at all.
+//! `{"kind":"hub"}`. By default, the user allows access to this program and confirms each
+//! change separately. The hub can grant both permissions automatically.
 //!
 //! Secrets stay with the hub: an agent never reads them, and a saved secret doesn't follow
 //! a new address on another host (nor a changed OAuth) when an agent makes the change. An
@@ -284,7 +283,7 @@ impl HubSettings {
                 "The user declined this change. Do not retry unless they ask you to.",
             )),
             Verdict::NoPrompt => Err(say(
-                "Changes need the user's confirmation, but this hub has no interface to ask for it: the Clak app must be started.",
+                "Changes need the user's confirmation. Start the Clak app or run clak-daemon with --ask or --web.",
             )),
             _ => Err(say(
                 "Nobody confirmed the change: the question appeared in a Clak window. Ask the user to look at it and try again.",

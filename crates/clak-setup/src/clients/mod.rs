@@ -92,6 +92,9 @@ pub trait McpClient: Send + Sync {
     /// The shim command: executable and arguments.
     fn command(&self) -> &[String];
 
+    /// Read the user's MCP servers without a call to the client.
+    fn servers(&self) -> Vec<import::Found>;
+
     fn status(&self) -> ClientStatus;
     fn add(&self) -> Result<()>;
     fn remove(&self) -> Result<()>;

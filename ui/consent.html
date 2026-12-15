@@ -16,7 +16,8 @@
           <svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2.5 4 5.5v6c0 4.8 3.4 8.9 8 10 4.6-1.1 8-5.2 8-10v-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </span>
         <div>
-          <h1 id="heading"></h1>
+          <div class="caption" id="purpose"></div>
+          <h1 id="heading" tabindex="-1"></h1>
           <p id="question"></p>
         </div>
       </header>
@@ -25,7 +26,7 @@
       <div id="page-block" class="hidden">
         <h2>Page</h2>
         <div id="page" class="card"></div>
-        <p id="page-state" class="quiet"></p>
+        <p id="page-state" class="quiet" role="status"></p>
       </div>
       <div id="form-block" class="hidden">
         <div id="form"></div>
@@ -36,7 +37,7 @@
         <div id="tools"></div>
       </div>
       <details id="details">
-        <summary>Details</summary>
+        <summary>Process and connection details</summary>
         <div class="details-body">
           <dl id="who" class="lines"></dl>
           <dl id="what" class="lines"></dl>
@@ -47,7 +48,7 @@
   </main>
   <section id="decide" class="hidden">
     <fieldset id="scope" class="scope hidden">
-      <legend>Allow</legend>
+      <legend>Permission scope</legend>
     </fieldset>
     <label id="always-row" class="always hidden"><input id="always" type="checkbox"><span id="always-text"></span></label>
   </section>

@@ -28,6 +28,18 @@
   // A command asks often: the wait is shorter, still longer than a keypress.
   const CALL_ARMING_MS = 400;
 
+  // The delay starts when the window reaches the front of the queue.
+  let shown = Infinity;
+  let ready = false;
+  const reveal = () => {
+    shown = Date.now();
+    if (!ready) return;
+    tick();
+    $("heading").focus({ preventScroll: true });
+  };
+  await Clak.listen("consent-shown", (shownId) => {
+    if (shownId === id) reveal();
+  });
   const request = await invoke("consent_request", { id });
   if (!request) {
     await invoke("consent_answer", { id, allow: false });
@@ -46,8 +58,12 @@
 
   // The question arrives in its window as the window opens.
   Clak.enter(document.body, { rise: 6 });
-  $("heading").textContent = request.title;
-  $("question").textContent = request.question;
+  const purpose = { call: "Command request", session: "Agent connection", app: "Application connection",
+    use: "Program access", change: "Configuration change", confirm: "Server request" };
+  $("purpose").textContent = purpose[kind] || "Permission request";
+  const message = kind === "change" || kind === "confirm";
+  $("heading").textContent = message ? request.title : request.question || request.title;
+  $("question").textContent = message ? request.question : "";
   if (request.warning) {
     $("warning").textContent = request.warning;
     $("warning").classList.remove("hidden");
@@ -72,7 +88,7 @@
       icon,
       el("div", { class: "party-lines" },
         el("div", { class: "caption" }, caption),
-        el("div", { class: "party-name" }, el("strong", { class: "ellipsis" }, name),
+        el("div", { class: "party-name" }, el("strong", { title: name }, name),
           runtime ? el("span", { class: "sig runtime", title: `Runs in ${runtime}` }, runtime) : null, signature(sig)),
         detail ? el("div", { class: "quiet ellipsis", title: detail }, detail) : null));
   };
@@ -98,31 +114,28 @@
     } else if (value(what, "Program")) {
       const service = value(what, "Service");
       const exe = value(what, "Executable");
-      rows.push(party(kind === "confirm" ? "Asking" : kind === "call" ? "Wants to run a command of" : "Wants to use", value(what, "Program"), exe, null,
+      rows.push(party(kind === "confirm" ? "Server" : "Program", value(what, "Program"), exe, null,
         service || (isPath(exe) ? file(exe) : exe), "#007aff"));
     }
   }
   $("summary").replaceChildren(...rows);
   $("summary").classList.toggle("hidden", rows.length === 0);
 
-  // The header shows who is asking, with its own icon when it has one.
-  if (isPath(agentExe)) Clak.withIcon($("icon"), agentExe, 52);
-
   $("tools-block").classList.toggle("hidden", tools.length === 0);
   if (kind === "change") $("tools-heading").textContent = "Endpoints";
   if (kind === "call" && tools.length) {
-    // The command as one row: its name, whether it is new or changed, how much the agent
-    // sends. All of it in the window the row opens.
     const t = tools[0];
     $("tools-heading").classList.add("hidden");
-    const row = el("button", { class: "command", type: "button", title: "Opens the command, with what the agent sends, in a window of its own" },
+    const row = el("button", { class: "command", type: "button", title: "Open the full command, arguments and changes" },
       el("span", { class: "name ellipsis" }, t.name),
       t.note ? el("span", { class: "tag" }, t.note) : null,
-      el("span", { class: "more" }, args.length ? Clak.plural(args.length, "argument", "arguments") : "no arguments"),
+      el("span", { class: "more" }, "View details"),
       el("span", { class: "chevron", "aria-hidden": "true" }, "›"));
     row.addEventListener("click", () => invoke("consent_command", { id }).catch(() => {}));
-    $("tools").className = "";
-    $("tools").replaceChildren(row);
+    const preview = el("dl", { class: "lines arguments", "aria-label": "Command arguments" });
+    for (const arg of args) preview.append(el("dt", null, arg.label), el("dd", { class: "selectable" }, arg.value));
+    $("tools").className = "card command-card";
+    $("tools").replaceChildren(row, args.length ? preview : el("div", { class: "quiet no-args" }, "No arguments"));
   } else {
     // The others: names to tap, each with its note (new, changed, asks every time); what one
     // does opens under them.
@@ -202,14 +215,18 @@
   const scopes = choices?.scopes || [];
   let scope = scopes[0]?.value || "once";
   if (scopes.length) {
+    const updateAction = () => {
+      $("allow").textContent = { once: "Allow once", session: "Allow session", approve: "Approve" }[scope] || "Allow";
+    };
     const option = (choice) => {
       const input = el("input", { type: "radio", name: "scope", value: choice.value });
       input.checked = choice.value === scope;
-      input.addEventListener("change", () => { scope = choice.value; });
+      input.addEventListener("change", () => { scope = choice.value; updateAction(); });
       return el("label", null, input, el("span", null, choice.label));
     };
     $("scope").append(...scopes.map(option));
     $("scope").classList.remove("hidden");
+    updateAction();
   }
   if (choices?.always) {
     $("always-text").textContent = choices.always;
@@ -221,17 +238,9 @@
     $("block").classList.remove("hidden");
   }
 
-  // Several questions at once: which one this is.
-  // When the buttons start counting toward working.
-  let shown = Date.now();
-  // Moved in the stack (another question answered): the buttons wait again, so a second
-  // click meant for the one that went doesn't answer this one.
-  let position = request.queue?.position;
   const showQueue = (q) => {
-    if (q && position !== undefined && q.position !== position) shown = Date.now();
-    if (q) position = q.position;
     const many = q && q.total > 1;
-    $("queue").textContent = many ? `${q.position} of ${q.total} · ` : "";
+    $("queue").textContent = many ? `${q.total - 1} more · ` : "";
     $("queue").classList.toggle("hidden", !many);
   };
   showQueue(request.queue);
@@ -252,15 +261,12 @@
   const reply = async (action) => {
     if (answered) return;
     let content;
+    problem("");
     if (action === "accept" && filled && !filled.empty) {
       const read = filled.read();
-      if (read.error) {
-        problem(read.error);
-        return;
-      }
+      if (read.error) return;
       content = read.content;
     }
-    problem("");
     answered = true;
     tick();
     try {
@@ -280,7 +286,7 @@
         waiting = true;
         answered = false;
         shown = Date.now();
-        $("page-state").textContent = "Finish in your browser, then choose Continue. If the server says you're done, this goes by itself.";
+        $("page-state").textContent = "Finish in your browser, then choose Continue. This window closes if the server confirms the step.";
         $("allow").textContent = "Continue";
         $("deny").textContent = "Cancel";
         // A second click meant for "Open" doesn't say the user is done.
@@ -300,10 +306,9 @@
   $("deny").addEventListener("click", () => (asking ? reply("decline") : answer(false)));
   $("block").addEventListener("click", () => answer(false, true));
 
-  // The window appears once the page has taken its measure: the buttons count from then.
-  await Clak.listen("consent-shown", (shownId) => {
-    if (shownId === id) shown = Date.now();
-  });
+  const arming = kind === "call" ? CALL_ARMING_MS : ARMING_MS;
+  ready = true;
+  if (request.shown || shown !== Infinity) reveal();
 
   // As tall as the content wants: the window is capped to the screen, and the content scrolls.
   // Measured on the sheet, not on the box that scrolls it: that box takes the window's
@@ -322,14 +327,14 @@
   resized.observe(document.querySelector("footer"));
   fit();
 
-  const arming = kind === "call" ? CALL_ARMING_MS : ARMING_MS;
   function tick() {
-    const armed = Date.now() - shown >= arming;
+    const left = Math.max(0, Math.ceil(request.expires - Date.now() / 1000));
+    const armed = left > 0 && Date.now() - shown >= arming;
     $("allow").disabled = $("deny").disabled = $("always").disabled = $("block").disabled = !armed || answered;
     filled?.disable(!armed || answered);
-    for (const input of $("scope").querySelectorAll("input")) input.disabled = answered;
-    const left = Math.max(0, Math.ceil(request.expires - Date.now() / 1000));
-    $("countdown").textContent = `Withdrawn in ${left} s`;
+    for (const input of $("scope").querySelectorAll("input")) input.disabled = !armed || answered;
+    $("countdown").textContent = left ? `Expires in ${left} s` : "Expired";
+    $("countdown").classList.toggle("urgent", left <= 15);
   }
   tick();
   setInterval(tick, 250);

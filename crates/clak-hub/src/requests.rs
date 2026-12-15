@@ -8,9 +8,8 @@
 //!     call   {resource, tool, arguments}
 //! ```
 //!
-//! Every missing permission is asked of the user while the request waits. The caller knows
-//! it: `progress` lines arrive before the response («waiting for the user…», «permission
-//! granted…»), so an agent knows what it is waiting for.
+//! By default, the user decides each request for permission. Progress messages tell the
+//! caller when Clak needs an answer. The operator can enable automatic approval.
 
 use crate::commands::Status;
 use crate::consent::{AgentIdentity, Reply, Scope, Verdict};
@@ -112,7 +111,8 @@ fn pending(link: &str, what: &str) -> Map<String, Value> {
 /// What the agent is told while it waits: nothing, when it doesn't wait (the questions are
 /// on the web page, and the link comes in the response).
 fn waiting(cx: &Context, what: &str) {
-    if cx.broker.options().question_link.is_none() {
+    let options = cx.broker.options();
+    if options.consent.is_some() && options.question_link.is_none() {
         cx.tell.waiting(what);
     }
 }
@@ -138,7 +138,7 @@ fn refused(verdict: Verdict, what: &str) -> Map<String, Value> {
         Verdict::NoPrompt => error(
             "no_prompt",
             &format!(
-                "To {what} the user's consent is required, but this hub has no interface to ask for it: the Clak app must be started."
+                "To {what} the user's consent is required. This hub cannot ask for it. Start the Clak app or run clak-daemon with --ask or --web."
             ),
         ),
         _ => error(
@@ -151,20 +151,26 @@ fn refused(verdict: Verdict, what: &str) -> Map<String, Value> {
 }
 
 fn status(cx: &Context) -> Map<String, Value> {
-    let (authorized, resources) = cx
-        .broker
-        .run(|c| (c.session(cx.agent).is_some(), c.app_count()));
-    ok(object(json!({
-        "agent": { "name": cx.agent.name, "exe": cx.agent.exe, "pid": cx.agent.pid },
-        "authorized": authorized,
-        "resources": if authorized { json!(resources) } else { Value::Null },
-    })))
+    cx.broker.run(|c| {
+        let bypass = c.bypass.is_some();
+        let authorized = bypass || c.session(cx.agent).is_some();
+        ok(object(json!({
+            "agent": { "name": cx.agent.name, "exe": cx.agent.exe, "pid": cx.agent.pid },
+            "authorized": authorized,
+            "bypass_permissions": bypass,
+            "can_ask": c.can_ask(),
+            "resources": if authorized { json!(c.app_count()) } else { Value::Null },
+        })))
+    })
 }
 
 /// The connected agent (asking the user if needed): its key, or the response to give.
 async fn session(cx: &Context<'_>) -> Result<Result<String, Map<String, Value>>, Gone> {
     let key = cx.agent.key();
-    if cx.broker.run(|c| c.session(cx.agent).is_some()) {
+    if cx
+        .broker
+        .run(|c| c.ensure_session(cx.agent, cx.cwd, cx.via))
+    {
         return Ok(Ok(key));
     }
     waiting(cx, "whether this agent may connect");
@@ -324,8 +330,7 @@ async fn call(
     // First, may the agent use the program at all? Asked the first time in each of its
     // sessions, even when all its commands are approved: approving a command doesn't choose
     // who uses it.
-    let mut access = cx.broker.run(|c| c.may_use(&key, &app));
-    if !access {
+    if !cx.broker.run(|c| c.may_use(&key, &app)) {
         let asked = if app.is_hub() {
             use_settings(cx, &app).await?
         } else {
@@ -335,11 +340,18 @@ async fn call(
             Ok(()) => waited = true,
             Err(answer) => return Ok(Ok(answer)),
         }
-        access = cx.broker.run(|c| c.may_use(&key, &app));
     }
-    // Its permission on this instance: the yes covers all of the application's.
-    let entered = cx.broker.run(|c| c.enter(&key, &conn_id));
-    if !access || entered.is_none() {
+    // Check access under the same lock as the grant. The operator can end the bypass at any time.
+    let entered = cx.broker.run(|c| {
+        if !c.may_use(&key, &app)
+            || c.blocks(&key, &app)
+            || !c.ensure_session(cx.agent, cx.cwd, cx.via)
+        {
+            return None;
+        }
+        c.enter(&key, &conn_id)
+    });
+    if entered.is_none() {
         return Ok(Ok(error(
             "gone",
             "The permission changed in the meantime: try again.",
@@ -392,7 +404,8 @@ async fn call(
                     "The permission was revoked in the meantime: ask again.",
                 ));
             };
-            if c.runs(&key, &conn_id, &tool) || c.take_permit(&call_key) {
+            // Consume a one-time answer even if the operator just enabled the bypass.
+            if c.take_permit(&call_key) || c.runs(&key, &conn_id, &tool) {
                 // The command changed while the user decided: the parameters given on the
                 // command line are read again with its schema now.
                 let sent = match &flags_given {

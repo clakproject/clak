@@ -88,6 +88,13 @@ impl Places {
         self.home.join("Library").join("Application Support")
     }
 
+    pub(crate) fn codex_home(&self) -> PathBuf {
+        match self.var("CODEX_HOME") {
+            Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+            _ => self.home.join(".codex"),
+        }
+    }
+
     /// The real user.
     #[cfg(windows)]
     pub fn real() -> Places {

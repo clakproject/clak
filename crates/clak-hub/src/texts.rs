@@ -26,8 +26,7 @@ pub fn session(id: String, agent: &AgentIdentity, cwd: Option<&str>) -> ConsentR
         what: vec![],
         tools: vec![],
         warning: None,
-        note: "Valid while this process stays open. Using a program will ask you on its own."
-            .into(),
+        note: "Access ends when this process exits. Each program needs separate permission.".into(),
     }
 }
 
@@ -72,7 +71,7 @@ pub fn use_settings(
         tools: tools_of(app),
         warning: None,
         note: format!(
-            "Valid for this agent while its process stays open. Every change will ask you again; tokens and passwords are never shown.{also}"
+            "Access ends when this agent exits. Clak asks before each change and hides tokens and passwords.{also}"
         ),
     }
 }
@@ -149,7 +148,7 @@ pub fn use_app(id: String, q: &UseQuestion) -> ConsentRequest {
         tools,
         warning: insecure(app),
         note: format!(
-            "Valid while the agent's process stays open{instances}; you can revoke it from the panel. The commands you haven't approved will still ask you.{also}"
+            "Access lasts until the agent exits{instances}. You can revoke it in Status. Unapproved commands still need your permission.{also}"
         ),
         arguments: vec![],
         choices: Some(Choices {
@@ -221,20 +220,20 @@ pub fn call(id: String, q: &CallQuestion) -> ConsentRequest {
             parameters: parameters(tool),
         }],
         warning: (!warning.is_empty()).then(|| warning.join(" ")),
-        note: "A yes for the session holds while the agent's process stays open. An approved command runs, as it is, for every agent you let use the program; if it changes, it asks again."
-            .into(),
+        note: if q.approvable {
+            "Session access ends when the agent exits. Approval applies to all authorized agents until the command changes."
+        } else {
+            "Session access ends when the agent exits."
+        }.into(),
         arguments: arguments(q.arguments, tool),
         choices: Some(Choices {
             scopes: [
                 Some((Scope::Once, "Only this call".to_owned())),
-                Some((
-                    Scope::Session,
-                    format!("“{command}” for this agent's session"),
-                )),
+                Some((Scope::Session, "This command for this agent’s session".to_owned())),
                 q.approvable.then(|| {
                     (
                         Scope::Approve,
-                        format!("Approve “{command}”, as it is, for {program}"),
+                        format!("Approve this command for {program}"),
                     )
                 }),
             ]
@@ -546,7 +545,7 @@ pub fn change(
             })
             .collect(),
         warning: change.warning.clone(),
-        note: "Your answer applies to this change only; you can undo it from the panel.".into(),
+        note: "Your answer applies to this change only. You can undo it from the panel.".into(),
     }
 }
 
@@ -634,7 +633,7 @@ pub fn app(
             .collect(),
         warning,
         note: if remembered {
-            "Clak will remember this for this executable; you can remove it from the panel. Each agent will still have to ask to use it.".into()
+            "Clak remembers this executable. You can remove it in Applications. Each agent still needs permission to use it.".into()
         } else {
             "Valid this time only. Each agent will still have to ask to use it.".into()
         },

@@ -274,6 +274,7 @@ impl Drop for TempDir {
 #[derive(Default, Clone)]
 pub struct Setup {
     pub no_prompt: bool,
+    pub bypass_permissions: bool,
     pub consent_timeout: Option<Duration>,
     pub call_timeout: Option<Duration>,
     pub denial_memory: Option<Duration>,
@@ -293,6 +294,7 @@ impl TestHub {
         let prompt = FakePrompt::new();
         let platform = Arc::new(FakePlatform::default());
         let mut options = HubOptions::new(platform.clone());
+        options.bypass_permissions = setup.bypass_permissions;
         if !setup.no_prompt {
             options.consent = Some(prompt.clone());
         }

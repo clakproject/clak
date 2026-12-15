@@ -616,6 +616,14 @@ impl ConnectorHub {
         Ok(())
     }
 
+    /// Retry a local connector without a change to its configuration or permissions.
+    pub fn retry_stdio(&self, id: &str) {
+        let connector = self.lock().running.get(id).cloned();
+        if let Some(connector) = connector {
+            connector.retry_stdio();
+        }
+    }
+
     pub async fn remove(&self, id: &str) -> Result<(), String> {
         let name = self.name_of(id);
         self.halt(id, "connector removed").await;

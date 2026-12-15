@@ -34,6 +34,11 @@ const STDERR_WIDTH: usize = 500;
 /// How long to wait for the program to exit by itself, after closing its stdin.
 const GRACE: Duration = Duration::from_secs(3);
 
+/// The first start can include a package download, for example with npx.
+const START_LIMIT: Duration = Duration::from_secs(120);
+/// A local app can close while its MCP server still has open pipes.
+const REFRESH_LIMIT: Duration = Duration::from_secs(30);
+
 type Answer = oneshot::Sender<Result<Map<String, Value>, McpError>>;
 
 #[derive(Default)]
@@ -154,6 +159,7 @@ impl McpStdio {
         // There is only one writer: one message per line, in the order they were sent. When
         // the client goes away stdin closes (the queue doesn't: whoever reads stdout holds it too).
         let closing = stop.clone();
+        let writer = shared.clone();
         tokio::spawn(async move {
             while let Some(line) = tokio::select! {
                 line = queue.recv() => line,
@@ -161,10 +167,11 @@ impl McpStdio {
             } {
                 if stdin.write_all(line.as_bytes()).await.is_err()
                     || stdin.write_all(b"\n").await.is_err()
+                    || stdin.flush().await.is_err()
                 {
+                    writer.end("the program closed its input".into());
                     break;
                 }
-                let _ = stdin.flush().await;
             }
         });
         tokio::spawn(read_stderr(BufReader::new(stderr), shared.clone()));
@@ -221,17 +228,23 @@ impl McpStdio {
 
     pub async fn initialize(&self) -> Result<(), McpError> {
         let capabilities = capabilities(self.can_elicit);
-        let result = self
-            .request(
-                "initialize",
-                json!({
-                    "protocolVersion": PROTOCOL_VERSION,
-                    "capabilities": capabilities,
-                    "clientInfo": { "name": "clak", "version": env!("CARGO_PKG_VERSION") },
-                }),
-                None,
-            )
-            .await?;
+        let request = self.request(
+            "initialize",
+            json!({
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": capabilities,
+                "clientInfo": { "name": "clak", "version": env!("CARGO_PKG_VERSION") },
+            }),
+            None,
+        );
+        let result = tokio::time::timeout(START_LIMIT, request)
+            .await
+            .map_err(|_| {
+                McpError::Transport(format!(
+                    "the program didn't answer within {} seconds",
+                    START_LIMIT.as_secs()
+                ))
+            })??;
         {
             let mut state = self.shared.lock();
             state.instructions = wire::str(result.get("instructions"))
@@ -265,6 +278,33 @@ impl McpStdio {
             }
         }
         Ok(tools)
+    }
+
+    /// Keep the last list and the same process through a temporary error.
+    pub(crate) async fn refresh_tools(
+        &self,
+        retry: Duration,
+    ) -> Result<Vec<Map<String, Value>>, McpError> {
+        let list = || async {
+            tokio::time::timeout(REFRESH_LIMIT, self.list_tools())
+                .await
+                .map_err(|_| {
+                    McpError::Transport(
+                        "the program stopped answering requests for its commands".into(),
+                    )
+                })?
+        };
+        match list().await {
+            Err(McpError::Rpc { .. }) => {
+                tokio::select! {
+                    _ = tokio::time::sleep(retry) => {}
+                    _ = self.changed() => {}
+                    reason = self.ended() => return Err(McpError::Transport(reason)),
+                }
+                list().await
+            }
+            result => result,
+        }
     }
 
     pub async fn call_tool(

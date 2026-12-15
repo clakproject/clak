@@ -38,7 +38,6 @@ use clak_wire::json::{self as wire, now, quoted};
 use reqwest::Client;
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use tokio::sync::{Notify, mpsc};
@@ -56,10 +55,6 @@ pub mod phase {
     pub const OFF: &str = "off";
 }
 use phase::*;
-
-/// How long to wait for a just-started program to answer: `npx` may have to download the
-/// package, but a program that doesn't talk must not stay "connecting" forever.
-const START_LIMIT: Duration = Duration::from_secs(120);
 
 /// The server can't run a command until the user has done something in their browser.
 const URL_ELICITATION_REQUIRED: i32 = -32042;
@@ -87,6 +82,8 @@ struct State {
     env: BTreeMap<String, String>,
     /// The client of the open session; nothing when the server must be contacted again.
     client: Option<Arc<McpClient>>,
+    /// A change to credentials or variables interrupts even a stalled handshake.
+    restart: CancellationToken,
 }
 
 /// What the panel sees of a running connector.
@@ -109,8 +106,6 @@ pub(crate) struct Connector {
     inbox: Mutex<Option<mpsc::UnboundedReceiver<Value>>>,
     stop: CancellationToken,
     wake: Notify,
-    /// A token changed in the meantime makes an attempt stale: it starts over.
-    generation: AtomicU64,
     state: Mutex<State>,
     calls: Mutex<HashMap<String, CancellationToken>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
@@ -146,7 +141,6 @@ impl Connector {
             inbox: Mutex::new(Some(inbox)),
             stop,
             wake: Notify::new(),
-            generation: AtomicU64::new(0),
             state: Mutex::new(State {
                 entry,
                 phase: CONNECTING,
@@ -157,6 +151,7 @@ impl Connector {
                 credential,
                 env,
                 client: None,
+                restart: CancellationToken::new(),
             }),
             calls: Mutex::new(HashMap::new()),
             tasks: Mutex::new(Vec::new()),
@@ -195,6 +190,23 @@ impl Connector {
         tasks.push(tokio::spawn(self.clone().run()));
     }
 
+    /// Retry a local program or refresh the commands if it is already active.
+    pub fn retry_stdio(&self) {
+        if !matches!(self.target, Target::Stdio(_)) {
+            return;
+        }
+        let mut st = self.lock();
+        if st.phase == ACTIVE {
+            self.wake.notify_one();
+        } else if st.phase == UNREACHABLE {
+            st.phase = CONNECTING;
+            st.error = None;
+            drop(st);
+            self.wake.notify_one();
+            (self.changed)();
+        }
+    }
+
     /// A new token or sign-in: for agents it's another credential, and the permissions start over.
     pub fn set_credential(
         &self,
@@ -206,7 +218,7 @@ impl Connector {
             let mut st = self.lock();
             let old = std::mem::replace(&mut st.credential, credential);
             st.client = None;
-            self.generation.fetch_add(1, Ordering::SeqCst);
+            std::mem::take(&mut st.restart).cancel();
             self.broker.run(|c| {
                 st.entry = entry;
                 if let Some(id) = st.conn_id.take() {
@@ -221,7 +233,6 @@ impl Connector {
         if let Some(old) = old {
             old.retire();
         }
-        self.wake.notify_one();
         (self.changed)();
     }
 
@@ -231,7 +242,7 @@ impl Connector {
             let mut st = self.lock();
             st.env = env;
             st.client = None;
-            self.generation.fetch_add(1, Ordering::SeqCst);
+            std::mem::take(&mut st.restart).cancel();
             self.broker.run(|c| {
                 st.entry = entry;
                 if let Some(id) = st.conn_id.take() {
@@ -242,7 +253,6 @@ impl Connector {
                 c.touch();
             });
         }
-        self.wake.notify_one();
         (self.changed)();
     }
 
@@ -313,10 +323,17 @@ impl Connector {
     async fn run(self: Arc<Self>) {
         let mut backoff = self.timing.retry_min;
         loop {
+            let restart = self.lock().restart.clone();
+            let started = tokio::time::Instant::now();
             let outcome = tokio::select! {
                 _ = self.stop.cancelled() => return,
-                outcome = self.session(&mut backoff) => outcome,
+                _ = restart.cancelled() => Ok(()),
+                outcome = self.session(&restart) => outcome,
             };
+            if restart.is_cancelled() {
+                backoff = self.timing.retry_min;
+                continue;
+            }
             match outcome {
                 Ok(()) => {}
                 // A new session, right away.
@@ -328,18 +345,28 @@ impl Connector {
                     // Retrying with the same token is noise: wait for the user to change it or sign in again.
                     tokio::select! {
                         _ = self.stop.cancelled() => return,
-                        _ = self.wake.notified() => {}
+                        _ = restart.cancelled() => backoff = self.timing.retry_min,
                     }
                 }
                 Err(e) => {
-                    self.lock().client = None;
+                    let connected = self.lock().client.take().is_some();
                     self.set_phase(UNREACHABLE, Some(e.to_string()));
+                    // A local bridge can list its commands and then exit because its app is closed.
+                    // Only a stable session resets the delay between launches.
+                    if connected
+                        && (matches!(self.target, Target::Http(_))
+                            || started.elapsed() >= self.timing.retry_max)
+                    {
+                        backoff = self.timing.retry_min;
+                    }
                     tokio::select! {
                         _ = self.stop.cancelled() => return,
-                        _ = self.wake.notified() => {}
-                        _ = tokio::time::sleep(backoff) => {}
+                        _ = restart.cancelled() => backoff = self.timing.retry_min,
+                        _ = self.wake.notified() => backoff = self.timing.retry_min,
+                        _ = tokio::time::sleep(backoff) => {
+                            backoff = (backoff * 2).min(self.timing.retry_max);
+                        }
                     }
-                    backoff = (backoff * 2).min(self.timing.retry_max);
                 }
             }
         }
@@ -348,13 +375,12 @@ impl Connector {
     /// A session: open it, publish, and keep it by re-reading the list every so often, or
     /// right away if a command suggests it changed. `Ok` means "start over": the token
     /// changed, or a command found the server down or the session expired.
-    async fn session(&self, backoff: &mut Duration) -> Result<(), McpError> {
-        let generation = self.generation.load(Ordering::SeqCst);
+    async fn session(&self, restart: &CancellationToken) -> Result<(), McpError> {
         let (credential, env) = {
             let st = self.lock();
             (st.credential.clone(), st.env.clone())
         };
-        let can_elicit = self.broker.options().consent.is_some();
+        let can_elicit = self.broker.run(|c| c.can_elicit());
         let client = Arc::new(match &self.target {
             Target::Http(url) => McpClient::Http(McpHttp::new(
                 self.http.clone(),
@@ -366,41 +392,28 @@ impl Connector {
                 McpClient::Stdio(McpStdio::start(launch, &env, can_elicit).await?)
             }
         });
-        let opening = async {
-            client.initialize().await?;
-            client.list_tools().await
-        };
-        let tools = match &self.target {
-            Target::Http(_) => opening.await?,
-            Target::Stdio(_) => tokio::select! {
-                tools = tokio::time::timeout(START_LIMIT, opening) => tools.map_err(|_| {
-                    McpError::Transport(format!("the program didn't answer within {} seconds", START_LIMIT.as_secs()))
-                })??,
-                // A program that exits before answering: it tells why itself.
-                reason = client.ended() => return Err(McpError::Transport(reason)),
-            },
-        };
-        if generation != self.generation.load(Ordering::SeqCst) {
-            return Ok(());
-        }
-        self.publish(&client, tools);
-        *backoff = self.timing.retry_min;
+        let local = matches!(self.target, Target::Stdio(_));
+        client.initialize().await?;
         loop {
+            let tools = client.refresh_tools(self.timing.retry_min).await?;
+            let refresh = if local && tools.is_empty() {
+                // Some bridges have no commands until the user opens the app.
+                self.timing.retry_max.min(self.timing.refresh)
+            } else {
+                self.timing.refresh
+            };
+            if !self.publish(restart, &client, tools) {
+                return Ok(());
+            }
             tokio::select! {
                 _ = self.wake.notified() => {}
-                _ = tokio::time::sleep(self.timing.refresh) => {}
+                _ = tokio::time::sleep(refresh) => {}
                 _ = client.changed() => {}
                 reason = client.ended() => return Err(McpError::Transport(reason)),
             }
-            if self.lock().client.is_none() || generation != self.generation.load(Ordering::SeqCst)
-            {
+            if self.lock().client.is_none() {
                 return Ok(());
             }
-            let tools = client.list_tools().await?;
-            if generation != self.generation.load(Ordering::SeqCst) {
-                return Ok(());
-            }
-            self.publish(&client, tools);
         }
     }
 
@@ -436,7 +449,12 @@ impl Connector {
     }
 
     /// The server's commands become hub commands; the first time, the connector registers.
-    fn publish(&self, client: &Arc<McpClient>, raw: Vec<Map<String, Value>>) {
+    fn publish(
+        &self,
+        restart: &CancellationToken,
+        client: &Arc<McpClient>,
+        raw: Vec<Map<String, Value>>,
+    ) -> bool {
         let mut tools: Vec<ToolDef> = Vec::new();
         let mut skipped: Vec<String> = Vec::new();
         for item in raw {
@@ -458,6 +476,9 @@ impl Connector {
         }
         {
             let mut st = self.lock();
+            if self.stop.is_cancelled() || restart.is_cancelled() {
+                return false;
+            }
             st.client = Some(client.clone());
             st.icon = client.icon();
             let name = clean(Some(&st.entry.name), 40);
@@ -501,6 +522,7 @@ impl Connector {
             });
         }
         (self.changed)();
+        true
     }
 
     fn origin(&self) -> Value {
@@ -524,9 +546,12 @@ impl Connector {
     fn set_phase(&self, phase: &'static str, error: Option<String>) {
         {
             let mut st = self.lock();
+            if st.phase == phase && st.error == error {
+                return;
+            }
             let name = clean(Some(&st.entry.name), 40);
             self.broker.run(|c| {
-                if st.phase != phase || st.error != error {
+                if st.phase != phase || !st.entry.is_stdio() {
                     let why = error
                         .as_deref()
                         .map(|e| format!(" ({e})"))
@@ -623,6 +648,13 @@ impl Connector {
         let Some(client) = client else {
             return if phase == SIGN_IN_REQUIRED || phase == REJECTED {
                 text(&self.auth_text(), true)
+            } else if matches!(self.target, Target::Stdio(_)) {
+                text(
+                    &format!(
+                        "{name} is offline. If it needs a local app, open it. Clak retries automatically. This command did not run."
+                    ),
+                    true,
+                )
             } else {
                 let why = error.map(|e| format!(" ({e})")).unwrap_or_default();
                 text(
@@ -679,6 +711,13 @@ impl Connector {
                     true,
                 )
             }
+            // The session loop observes the same exit. It alone schedules the restart.
+            Err(e) if matches!(self.target, Target::Stdio(_)) => text(
+                &format!(
+                    "{name} stopped responding ({e}). Check the result before you repeat the command. Clak will reconnect automatically."
+                ),
+                true,
+            ),
             Err(e) => {
                 self.lock().client = None;
                 let reason = e.to_string();

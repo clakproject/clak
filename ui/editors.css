@@ -14,7 +14,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ed-field: rgba(255, 255, 255, 0.06);
-    --ed-field-focus: #1f1f1f;
+    --ed-field-focus: #222936;
     --ed-field-line: rgba(255, 255, 255, 0.55);
     --ed-menu: #2c2c2c;
     --ed-info: rgba(255, 255, 255, 0.05);
@@ -24,7 +24,7 @@
 }
 :root[data-theme="dark"] {
   --ed-field: rgba(255, 255, 255, 0.06);
-  --ed-field-focus: #1f1f1f;
+  --ed-field-focus: #222936;
   --ed-field-line: rgba(255, 255, 255, 0.55);
   --ed-menu: #2c2c2c;
   --ed-info: rgba(255, 255, 255, 0.05);
@@ -65,7 +65,7 @@ html.mac .ed-menu { padding: 5px; border-radius: 6px; box-shadow: 0 6px 20px rgb
   min-height: 32px; padding: 0 12px;
 }
 .ed-item:hover, .ed-item:focus-visible { background: var(--subtle-hover); outline: none; }
-html.mac .ed-item { min-height: 22px; padding: 0 10px; }
+html.mac .ed-item { min-height: 27px; padding: 0 10px; box-shadow: none; }
 html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--accent); color: #fff; }
 .ed-sep { height: 1px; background: var(--stroke); margin: 4px 0; }
 
@@ -89,29 +89,35 @@ html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--acc
 
 /* ============================================================ the dialogs */
 
-body.ed-dialog { display: flex; flex-direction: column; }
+body.ed-dialog { display: flex; flex-direction: column; background: color-mix(in srgb, var(--solid) 94%, transparent); }
+html:has(body.ed-dialog) { scroll-padding-block: 36px 86px; }
 body.ed-dialog.tall { height: 100vh; overflow: hidden; }
 .ed-main {
   background: var(--layer);
-  border-top: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke);
+  border-top: 1px solid var(--stroke);
   padding: 20px 24px 22px;
 }
 html.mac .ed-main { padding-top: 36px; background: transparent; border: none; }
 .tall .ed-main { flex: 1; min-height: 0; }
-.ed-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 16px 24px 20px; }
-html.mac .ed-foot { padding: 4px 20px 20px; }
-.ed-foot .ed-buttons { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
-.ed-foot .ed-buttons button { min-width: 126px; }
-html.mac .ed-foot .ed-buttons button { min-width: 90px; }
+.ed-foot {
+  position: sticky; bottom: 0; display: flex; flex: none; align-items: center;
+  justify-content: flex-end; gap: 12px; padding: 14px 24px 16px;
+  background: var(--solid); border-top: 1px solid var(--stroke);
+}
+.ed-foot #validation { flex: 1; min-width: 0; line-height: 1.4; max-height: 5.6em; overflow-y: auto; overflow-wrap: anywhere; }
+.ed-foot #validation:empty, .ed-foot .ed-bar:not(.hidden) + #validation { display: none; }
+.ed-foot .ed-buttons { flex: none; display: flex; gap: 8px; }
+.ed-foot .ed-buttons button { min-width: 96px; }
+html.mac .ed-foot .ed-buttons button { min-width: 90px; min-height: 32px; }
 .ed-foot .ed-bar { flex: 1; margin-right: 16px; }
 
 .ed-dialog h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-intro { color: var(--quiet); margin: 4px 0 0; }
 .ed-intro:empty { display: none; }
-.ed-label { display: block; margin: 14px 0 6px; }
+.ed-label { display: block; margin: 14px 0 6px; font-weight: 600; }
 .ed-label.first { margin-top: 16px; }
-.ed-optional { color: var(--faint); }
-.ed-hint { margin-top: 6px; }
+.ed-optional { color: var(--quiet); font-weight: 400; }
+.ed-hint { margin-top: 6px; overflow-wrap: anywhere; }
 .ed-hint:empty { display: none; }
 .ed-gap { margin-top: 14px; }
 fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
@@ -127,12 +133,12 @@ fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 .ed-dialog textarea:focus { background: var(--ed-field-focus); border-bottom: 2px solid var(--accent); padding-bottom: 5px; }
 .ed-dialog textarea:disabled, fieldset:disabled textarea { opacity: .5; }
 html.mac .ed-dialog textarea {
-  padding: 4px 6px; border-radius: 5px; border: 0.5px solid rgba(0, 0, 0, .25);
-  background: var(--ed-field-focus); box-shadow: 0 0.5px 1px rgba(0, 0, 0, .08);
+  padding: 7px 9px; border-radius: var(--radius); border: 1px solid var(--stroke);
+  background-color: var(--ed-field-focus); box-shadow: 0 1px 2px rgba(18, 30, 50, .04);
 }
 html.mac .ed-dialog textarea:focus {
-  border: 0.5px solid var(--accent); padding-bottom: 4px;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+  border: 1px solid var(--accent); padding-bottom: 7px;
+  box-shadow: 0 0 0 3px var(--accent-bg);
 }
 .ed-kind { margin: 0 0 16px; }
 .ed-dialog input[type="text"], .ed-dialog input[type="password"], .ed-dialog input[type="url"], .ed-dialog select, .setting select {
@@ -143,7 +149,7 @@ html.mac .ed-dialog textarea:focus {
 .ed-dialog input.mono, .ed-dialog select.mono { font-family: var(--mono); font-size: 13px; }
 .ed-dialog input::placeholder { color: var(--faint); opacity: 1; }
 .ed-dialog input:focus, .ed-dialog select:focus, .setting select:focus {
-  background: var(--ed-field-focus); border-bottom: 2px solid var(--accent); padding-bottom: 0;
+  background-color: var(--ed-field-focus); border-bottom: 2px solid var(--accent); padding-bottom: 0;
 }
 .ed-dialog input[readonly] { color: var(--quiet); }
 .ed-dialog input:disabled, .ed-dialog select:disabled, .setting select:disabled, fieldset:disabled input, fieldset:disabled select { opacity: .5; }
@@ -157,16 +163,16 @@ html.mac .ed-dialog textarea:focus {
 /* A select in a row of Settings: as in a dialog, as wide as its options. */
 .setting select { width: auto; }
 html.mac .ed-dialog input[type="text"], html.mac .ed-dialog input[type="password"], html.mac .ed-dialog select, html.mac .setting select {
-  height: 22px; padding: 0 6px; border-radius: 5px; border: 0.5px solid rgba(0, 0, 0, .25);
-  background: var(--ed-field-focus); box-shadow: 0 0.5px 1px rgba(0, 0, 0, .08);
+  height: 32px; padding: 0 9px; border-radius: var(--radius); border: 1px solid var(--stroke);
+  background-color: var(--ed-field-focus); box-shadow: 0 1px 2px rgba(18, 30, 50, .04);
 }
 @media (prefers-color-scheme: dark) {
   html.mac:not([data-theme="light"]) .ed-dialog input[type="text"], html.mac:not([data-theme="light"]) .ed-dialog input[type="password"], html.mac:not([data-theme="light"]) .ed-dialog select, html.mac:not([data-theme="light"]) .setting select { border-color: rgba(255, 255, 255, .14); }
 }
 html.mac .ed-dialog select, html.mac .setting select { padding-right: 24px; background-position: right 6px center; }
 html.mac .ed-dialog input:focus, html.mac .ed-dialog select:focus, html.mac .setting select:focus {
-  border: 0.5px solid var(--accent); padding-bottom: 0;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent);
+  border: 1px solid var(--accent); padding-bottom: 0;
+  box-shadow: 0 0 0 3px var(--accent-bg);
 }
 .ed-dialog input[type="checkbox"]:not(.ed-switch), .ed-dialog input[type="radio"] {
   accent-color: var(--accent); width: 18px; height: 18px; margin: 0; flex: none;
@@ -182,7 +188,7 @@ button.ed-icon {
   background: transparent; border-color: transparent; box-shadow: none;
 }
 button.ed-icon:hover:not(:disabled) { background: var(--subtle-hover); border-color: var(--stroke); }
-html.mac button.ed-icon { width: 24px; height: 24px; border-radius: 12px; }
+html.mac button.ed-icon { width: 28px; height: 28px; border-radius: 8px; box-shadow: none; }
 
 /* "clak" in front of the command. */
 .ed-prefix { display: flex; align-items: center; gap: 10px; }
@@ -207,11 +213,14 @@ details.ed-expander > div { padding: 4px 12px 12px; border-top: 1px solid var(--
 .ed-probe { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .ed-probe button { min-width: 96px; flex: none; }
 .ed-probe span { overflow-wrap: anywhere; }
+#probe-result { font-size: 12px; color: var(--quiet); }
+#probe-result.ok { color: var(--ok); }
+#probe-result.failed { color: var(--caution); }
 .ed-status, .ed-error { margin-top: 14px; }
 
 /* ============================================================ the APIs window */
 
-.ed-api { display: grid; grid-template-columns: 340px 1px 1fr; gap: 0 24px; height: 100%; min-height: 0; }
+.ed-api { display: grid; grid-template-columns: clamp(310px, 36%, 400px) 1px minmax(0, 1fr); gap: 0 24px; height: 100%; min-height: 0; }
 .ed-api > .ed-divider { background: var(--stroke); }
 .ed-api > .ed-left { overflow-y: auto; padding-right: 8px; margin-right: -8px; min-height: 0; }
 .ed-api > .ed-right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -224,28 +233,30 @@ details.ed-expander > div { padding: 4px 12px 12px; border-top: 1px solid var(--
 
 .ed-endpoints-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 12px; }
 .ed-endpoints-head h2 { margin: 0; }
-.ed-count { font-size: 11px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; display: inline-grid; place-items: center; background: var(--control); border: 1px solid var(--stroke); color: var(--quiet); }
-html.mac .ed-count { background: none; border: none; padding: 0; min-width: 0; }
+.ed-count { font-size: 12px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; display: inline-grid; place-items: center; background: var(--control); border: 1px solid var(--stroke); color: var(--quiet); }
+html.mac .ed-count { background: var(--subtle); border: none; margin-left: 4px; }
 .ed-filter { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .ed-filter input { flex: 1; }
-.ed-endpoint-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; }
+.ed-filter button { flex-shrink: 0; }
+.ed-endpoint-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; border-radius: var(--radius-card); background: var(--card); border: 1px solid var(--stroke); padding: 6px; }
 .ed-ep {
-  display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: var(--radius); outline: none;
+  display: flex; align-items: center; gap: 4px; padding: 8px 6px; border-radius: var(--radius); outline: none;
 }
 .ed-ep:hover { background: var(--ed-hover); }
-.ed-ep:focus-visible, .ed-ep.selected { background: var(--control); box-shadow: inset 0 0 0 1px var(--stroke); }
+.ed-ep:focus-visible, .ed-ep.selected { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--stroke); }
 .ed-ep > input[type="checkbox"] { margin-right: 4px !important; }
 .ed-method {
   flex: none; width: 62px; margin-right: 6px; text-align: center; font-family: var(--mono); font-size: 11px;
-  border: 1px solid var(--stroke); border-radius: 4px; padding: 1px 0; background: var(--control);
+  border: 1px solid var(--stroke); border-radius: 4px; padding: 3px 0; background: var(--accent-bg); color: var(--accent-ink);
 }
 .ed-ep-text { flex: 1; min-width: 0; }
 .ed-ep-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-ep-path { font-family: var(--mono); font-size: 13px; }
 .ed-ep-name { font-family: var(--mono); }
 .ed-ep button.ed-icon { width: 28px; height: 28px; }
-.ed-none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--faint); }
-.ed-none > div { font-weight: 600; color: var(--quiet); }
+.ed-none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--accent-ink); padding: 20px; text-align: center; }
+.ed-none strong { color: var(--text); font-size: 15px; }
+.ed-none .quiet { max-width: 38ch; }
 .ed-skipped { margin-top: 10px; }
 
 /* ============================================================ the endpoint */
@@ -259,8 +270,9 @@ html.mac .ed-count { background: none; border: none; padding: 0; min-width: 0; }
 .ed-name-col { width: 300px; flex: none; }
 .ed-params-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 8px; }
 .ed-params-head h2 { margin: 0; }
-.ed-params { padding: 8px 12px 10px; }
-.ed-param { display: grid; grid-template-columns: 160px 100px 108px 84px 1fr 32px; gap: 0 8px; align-items: center; margin: 2px 0; }
+.ed-params { padding: 10px 12px 6px; }
+#no-params { padding: 6px 0 10px; }
+.ed-param { display: grid; grid-template-columns: 160px 100px 108px 84px 1fr 32px; gap: 0 8px; align-items: center; margin: 6px 0; }
 html.mac .ed-param { grid-template-columns: 160px 96px 100px 70px 1fr 26px; }
 .ed-param.head { color: var(--quiet); font-size: 12px; margin: 0 0 6px; }
 .ed-param input[type="checkbox"] { justify-self: start; }

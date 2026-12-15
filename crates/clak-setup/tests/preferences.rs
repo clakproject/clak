@@ -4,6 +4,23 @@ use clak_setup::preferences::Preferences;
 use common::Sandbox;
 
 #[test]
+fn permission_bypass_is_explicit_and_local_to_the_hub_folder() {
+    let sandbox = Sandbox::new();
+    let home = sandbox.dir(&["hub"]);
+    let prefs = Preferences::new(&home);
+    assert!(!prefs.bypass_permissions());
+    prefs.set_bypass_permissions(true).unwrap();
+    assert!(Preferences::new(&home).bypass_permissions());
+    assert!(!Preferences::new(sandbox.dir(&["other"])).bypass_permissions());
+    prefs.set_bypass_permissions(false).unwrap();
+    assert!(!Preferences::new(&home).bypass_permissions());
+    for text in [r#"{"bypassPermissions":"true"}"#, "corrupt"] {
+        std::fs::write(prefs.path(), text).unwrap();
+        assert!(!prefs.bypass_permissions());
+    }
+}
+
+#[test]
 fn connection_sound_is_opt_in_and_independent_of_other_preferences() {
     let sandbox = Sandbox::new();
     let home = sandbox.dir(&["hub"]);

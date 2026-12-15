@@ -106,6 +106,28 @@ async fn no_connector_takes_the_settings_name() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn headless_bypass_allows_settings_changes_without_a_question() {
+    let server = echo_server().await;
+    let hub = TestHub::start_with(Setup { no_prompt: true }).await;
+    hub.hub().broker().run(|c| c.set_bypass_permissions(true));
+    let answer = hub
+        .call_flags(
+            "claude",
+            "settings",
+            "add-server",
+            &[("name", "Fake"), ("url", &server.url)],
+        )
+        .await;
+    assert_eq!(result(&answer)["state"], "active");
+    assert_eq!(hub.prompt.count(), 0);
+    assert!(!hub.progress_text().contains("waiting for the user"));
+    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    let refused = hub.call_flags("claude", "settings", "servers", &[]).await;
+    assert_eq!(code(&refused), Some("no_prompt"));
+    hub.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_agent_adds_an_mcp_server_and_the_user_confirms_it() {
     let server = echo_server().await;
     server.with(|s| s.token = Some("t0k".into()));

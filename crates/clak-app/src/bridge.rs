@@ -190,6 +190,7 @@ impl Bridge {
     /// The hub in this process. False if there is already another one.
     async fn start(&self) -> bool {
         let mut options = clak_host::options();
+        options.bypass_permissions = self.prefs.bypass_permissions();
         options.consent = Some(Arc::new(self.prompt.clone()));
         let log: LogSink = Arc::new(move |line: String| {
             eprintln!("[clak {}] {line}", chrono::Local::now().format("%H:%M:%S"));

@@ -45,7 +45,9 @@
       program("r5", "Open-Meteo", "api.open-meteo.com", "weather",
         { kind: "connector", protocol: "rest", url: "https://api.open-meteo.com/v1", secure: true, loopback: false },
         ["forecast", "historical"], 185),
-      program("r0", "Clak", "Settings", "settings", { kind: "hub" }, ["get", "set"], 185),
+      program("r0", "Clak", "Settings", "settings", { kind: "hub" },
+        ["servers", "apis", "show-api", "add-server", "edit-server", "remove-server",
+          "add-api", "edit-api", "set-endpoint", "remove-endpoint", "remove-api"], 185),
     ],
     grants: [
       { id: "g1", resource_id: "r1", session_id: "s1", since: ago(40), tools: ["render_view"], calls: 23, errors: 0, finished: false, last_call: ago(1) },
@@ -62,8 +64,8 @@
       { key: "a3", exe: QGIS, name: "QGIS", signer: "QGIS.org", since: ago(60 * 24 * 3), label: null, command: null },
     ],
     connectors: [
-      { id: "c1", name: "GitHub", url: "https://api.githubcopilot.com/mcp/", transport: "http", auth: "oauth", enabled: true, state: "active", resource_id: "r4", cli: "github" },
-      { id: "c2", name: "Linear", url: "https://mcp.linear.app/mcp", transport: "http", auth: "oauth", enabled: true, state: "active", resource_id: null, cli: "linear" },
+      { id: "c1", name: "GitHub", url: "https://api.githubcopilot.com/mcp/", transport: "http", auth: "oauth", enabled: true, state: "active", has_token: true, tools: 5, active_since: ago(185), resource_id: "r4", cli: "github" },
+      { id: "c2", name: "Linear", url: "https://mcp.linear.app/mcp", transport: "http", auth: "oauth", enabled: true, state: "connecting", has_token: true, resource_id: null, cli: "linear" },
     ],
     apis: [
       { id: "p1", name: "Open-Meteo", url: "https://api.open-meteo.com/v1", auth: "none", enabled: true, state: "active", endpoints: 2, resource_id: "r5", cli: "weather" },
@@ -91,7 +93,7 @@
     ],
     tools: [{ name: "export_gltf", description: "Exports the scene, or the selected objects, as a glTF 2.0 file.", note: "new", changes: [], parameters: [] }],
     warning: "A command you haven't approved yet.",
-    note: "A yes for the session holds while the agent's process stays open. An approved command runs, as it is, for every agent you let use the program; if it changes, it asks again.",
+    note: "Session access ends when the agent exits. Approval applies to all authorized agents until the command changes.",
     arguments: [
       { label: "path", value: "~/Projects/harbor-pavilion/out/pavilion.glb" },
       { label: "selection_only", value: "false" },
@@ -99,8 +101,8 @@
     choices: {
       scopes: [
         { value: "once", label: "Only this call" },
-        { value: "session", label: "“export_gltf” for this agent's session" },
-        { value: "approve", label: "Approve “export_gltf”, as it is, for Blender" },
+        { value: "session", label: "This command for this agent’s session" },
+        { value: "approve", label: "Approve this command for Blender" },
       ],
       always: null,
       block: "Block Blender for Claude Code",
@@ -108,6 +110,7 @@
     form: null,
     page: null,
     queue: { id: "q1", position: 1, total: 1 },
+    shown: true,
     expires: now + 106,
   };
 
