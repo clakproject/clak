@@ -446,6 +446,38 @@ async fn the_server_s_notifications_arrive_from_the_command_s_stream_and_from_it
 }
 
 #[tokio::test]
+async fn discovery_checks_mcp_on_loopback_without_credentials_or_tool_requests() {
+    let server = FakeMcp::start().await;
+    for sse in [false, true] {
+        server.with(|s| s.sse = sse);
+        assert_eq!(
+            McpHttp::identify_local(&server.url).await.as_deref(),
+            Some("fake")
+        );
+    }
+    assert_eq!(server.requests(), 4);
+    assert_eq!(server.lists(), 0);
+    server.with(|s| {
+        assert_eq!(s.ended_sessions, 2);
+        assert!(s.authorizations.iter().all(String::is_empty));
+        assert_eq!(s.client_capabilities.as_ref(), Some(&json!({})));
+    });
+    for url in [
+        format!("{}/moved", server.origin),
+        format!("{}?token=hidden", server.url),
+        server.url.replace("127.0.0.1", "localhost"),
+        server.url.replace("127.0.0.1", "user:password@127.0.0.1"),
+        server.url.replace("127.0.0.1", "127.0.0.1.example.org"),
+    ] {
+        assert!(McpHttp::identify_local(&url).await.is_none());
+    }
+    assert_eq!(server.requests(), 4);
+    server.with(|s| s.oauth = true);
+    assert!(McpHttp::identify_local(&server.url).await.is_none());
+    assert_eq!(server.registrations(), 0);
+}
+
+#[tokio::test]
 async fn the_probe_tells_whether_the_server_is_there_and_what_it_offers() {
     let server = FakeMcp::start().await;
     tools(&server);

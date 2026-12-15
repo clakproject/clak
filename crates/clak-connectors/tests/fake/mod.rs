@@ -110,6 +110,7 @@ pub struct Inner {
     /// `MCP-Protocol-Version` headers received after it.
     pub client_protocol: Option<String>,
     pub protocol_headers: Vec<String>,
+    pub ended_sessions: usize,
     /// A command's stream is closed right after its first event (with an id and a `retry`):
     /// the client resumes it with a GET.
     pub close_early: bool,
@@ -197,6 +198,7 @@ impl FakeMcp {
                 client_capabilities: None,
                 client_protocol: None,
                 protocol_headers: Vec::new(),
+                ended_sessions: 0,
                 close_early: false,
                 resumed: Vec::new(),
                 listen: false,
@@ -228,7 +230,7 @@ impl FakeMcp {
             issued: AtomicUsize::new(0),
         });
         let router = Router::new()
-            .route("/mcp", post(handle).get(listen))
+            .route("/mcp", post(handle).get(listen).delete(end_session))
             .route("/moved", post(moved))
             .route(
                 "/.well-known/oauth-protected-resource/mcp",
@@ -564,6 +566,19 @@ async fn revoke(
 async fn moved(State(s): State<Arc<Shared>>) -> Response {
     let url = s.lock().url.clone();
     (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, url)]).into_response()
+}
+
+async fn end_session(State(s): State<Arc<Shared>>, headers: HeaderMap) -> StatusCode {
+    let mut state = s.lock();
+    if headers.get("Mcp-Session-Id").and_then(|v| v.to_str().ok()) == Some(&state.session)
+        && headers.contains_key("MCP-Protocol-Version")
+        && !headers.contains_key("Authorization")
+    {
+        state.ended_sessions += 1;
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::BAD_REQUEST
+    }
 }
 
 // =========================================================================

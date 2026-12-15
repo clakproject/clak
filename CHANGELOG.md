@@ -16,9 +16,11 @@ So the entries are grouped by `X.Y`:
 
 ### Added
 
-- The MCP tab finds servers in local profiles for Claude Code, Claude Desktop, Codex,
-  Cursor, Gemini CLI, LM Studio, VS Code and Windsurf. Review the source and select
-  the servers to import. Clak starts them only after you confirm the import.
+- **MCP → Discover** finds servers in eight client profiles, installed apps and
+  Claude Desktop extensions. Review the source and select the servers to import.
+  For a possible server on `PATH`, select **Set up command** to check its arguments.
+- **Check local HTTP** checks the default addresses for Figma and JetBrains.
+  Clak sends no credentials and calls no tools.
 - For unattended sessions, turn on **Bypass permissions** in **Settings → General**
   or run `clak-daemon --bypass-permissions` for one session. The desktop option stays
   on across restarts. Agents can run enabled commands and change the configuration

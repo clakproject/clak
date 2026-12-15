@@ -511,6 +511,13 @@ html.mac .card.group > .app-editor::before { display: none; }
 .discovery .editor-title h2, .discovery h3 { margin: 0; }
 .discovery h3 { color: var(--quiet); font-size: 12px; }
 .discovery .editor-title p { margin: 4px 0 0; }
+.discovery .local-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px; background: var(--subtle); border-radius: var(--radius); }
+.discovery .local-check .lines { flex: 1 1 230px; }
+.discovery .import-row .lines { overflow-wrap: anywhere; }
+.discovery .import-row .mono { white-space: pre-wrap; user-select: text; }
+.discovery .import-row .ed-title { gap: 4px 7px; }
+.discovery label.import-row:has(:enabled) { cursor: pointer; }
+.discovery .import-row button.link { align-self: flex-start; margin-left: -8px; padding: 2px 8px; }
 .discovery .import-row { padding: 8px; border-radius: var(--radius); }
 .discovery .import-row:has(:checked) { background: var(--accent-bg); }
 .discovery .import-row:hover:has(:enabled) { background: var(--subtle-hover); }

@@ -61,7 +61,7 @@ pub fn all(places: &Places, command: &[String]) -> Vec<Box<dyn McpClient>> {
 }
 
 /// Claude Desktop's configuration, the candidates most likely first.
-pub(crate) fn desktop_files(places: &Places) -> Vec<PathBuf> {
+pub fn desktop_files(places: &Places) -> Vec<PathBuf> {
     #[cfg(windows)]
     {
         // Claude Desktop installed from the Store sees its own copy of %APPDATA%: that is

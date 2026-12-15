@@ -99,16 +99,16 @@
 
   const scan = async (review = false) => {
     if (ctx.readonly || discovery?.busy) return;
-    const step = { found: null, chosen: new Set(), results: {}, review, busy: true };
+    const step = { found: null, local: null, chosen: new Set(), results: {}, review, busy: "scan" };
     discovery = step;
     draw();
     try {
-      step.found = await invoke("connector_import_list");
+      step.found = await invoke("connector_import_list") || [];
     } catch (e) {
       step.error = E.message(e);
       step.found = [];
     }
-    step.busy = false;
+    step.busy = null;
     draw();
   };
 
@@ -119,26 +119,54 @@
     page.scrollTop = 0;
   };
 
+  // A local reply confirms the address. Keep the profile that supplies its credentials.
+  const entries = (step) => {
+    if (!step.local?.length) return step.found;
+    const confirmed = new Set(step.local.map(target));
+    const base = step.found.filter((f) => f.evidence !== "app" || !confirmed.has(target(f)));
+    const known = new Set(base.map(target));
+    return [...step.local.filter((f) => !known.has(target(f))), ...base];
+  };
+
+  const checkLocal = async () => {
+    const step = discovery;
+    if (!step || step.busy || ctx.readonly) return;
+    step.busy = "check";
+    step.error = null;
+    draw();
+    try {
+      step.local = await invoke("connector_check_local");
+    } catch (e) {
+      step.local = null;
+      step.error = E.message(e);
+    }
+    const available = new Set(entries(step).filter((f) => !f.added).map((f) => f.key));
+    step.chosen = new Set([...step.chosen].filter((key) => available.has(key)));
+    step.busy = null;
+    draw();
+  };
+
   const runImport = async () => {
     const step = discovery;
     const keys = [...step.chosen];
     if (!keys.length || step.busy) return;
-    step.busy = true;
+    step.busy = "import";
     step.error = null;
     draw();
     try {
       const results = await invoke("connector_import", { keys });
       for (const result of results) step.results[result.key] = result;
-      const added = new Map(step.found.filter((f) => step.results[f.key]?.ok)
+      const found = entries(step);
+      const added = new Map(found.filter((f) => step.results[f.key]?.ok)
         .map((f) => [target(f), step.results[f.key].name || f.name]));
-      for (const f of step.found) {
+      for (const f of found) {
         if (added.has(target(f))) f.added = added.get(target(f));
       }
       step.chosen.clear();
     } catch (e) {
       step.error = E.message(e);
     }
-    step.busy = false;
+    step.busy = null;
     draw();
   };
 
@@ -155,7 +183,7 @@
       checked: discovery.chosen.has(f.key), disabled: blocked || discovery.busy });
     box.addEventListener("change", () => {
       if (box.checked) {
-        for (const item of discovery.found) {
+        for (const item of entries(discovery)) {
           if (target(item) === target(f)) discovery.chosen.delete(item.key);
         }
         discovery.chosen.add(f.key);
@@ -165,6 +193,11 @@
       draw();
     });
     const stdio = f.transport === "stdio";
+    const reply = discovery.local?.find((item) => target(item) === target(f));
+    const possible = f.evidence === "executable";
+    const label = reply ? Kit.badge("MCP replied", "ok") : possible ? Kit.badge("Possible", "warn")
+      : f.evidence === "app" ? Kit.badge("Installed", "accent")
+      : Kit.tag(f.evidence === "bundle" ? "Extension" : "Profile");
     const where = stdio ? [f.program, ...f.args].map((s) => !s || /[\s"']/.test(s) ? JSON.stringify(s) : s).join(" ") : f.url;
     const carries = stdio
       ? (f.env.length ? `Variables: ${f.env.join(", ")}` : "")
@@ -176,37 +209,56 @@
         : f.problem
           ? el("div", { class: "caution" }, `${f.problem} Add it manually.`)
           : carries ? el("div", { class: "quiet" }, carries) : null;
-    return el("label", { class: "pick import-row", "data-id": `import:${f.key}` }, box,
+    const setup = async () => {
+      try {
+        await invoke("connector_open", { id: null, signIn: false, candidate: f.key });
+      } catch (e) {
+        if (discovery) discovery.error = E.message(e);
+        draw();
+      }
+    };
+    return el(possible ? "div" : "label", { class: "pick import-row", "data-id": `import:${f.key}` }, possible ? null : box,
       el("div", { class: "lines" },
         el("div", { class: "ed-title" }, el("strong", null, f.name),
-          Kit.tag(stdio ? "stdio" : "HTTP")),
+          Kit.tag(stdio ? "stdio" : "HTTP"), label),
         el("div", { class: "mono quiet" }, where),
+        reply ? el("div", { class: "quiet" }, `Server name reported by MCP — ${reply.hint}`)
+          : f.hint && !blocked ? el("div", { class: possible ? "caution" : "quiet" }, f.hint) : null,
         !blocked && !stdio && D.unencrypted(f.url)
           ? el("div", { class: "caution" }, f.token ? "HTTP sends the token and data in clear text." : "HTTP sends data in clear text.") : null,
-        detail));
+        detail,
+        possible && !blocked ? el("button", { class: "link", disabled: !!discovery.busy, onclick: setup }, "Set up command…") : null));
   };
 
   const importCard = () => {
-    const { found, busy, chosen, results, error } = discovery;
+    const { local, busy, chosen, results, error } = discovery;
+    const found = entries(discovery);
     const sources = [...new Set((found || []).map((f) => f.source))];
     const duplicates = found && new Set(found.map(target)).size < found.length;
     return el("div", { class: "card ed-dialog import-card discovery" },
-      el("div", { class: "editor-title" }, el("h2", null, "Servers in other apps"),
-        el("p", { class: "quiet" }, "Clak reads local configuration files. Import starts the selected servers and copies their variables or tokens. The original files stay unchanged."),
+      el("div", { class: "editor-title" }, el("h2", null, "Discover MCP servers"),
+        el("p", { class: "quiet" }, "Clak checks client profiles, apps, extensions and programs on PATH. Only import servers you trust. Import starts them and can copy variables or tokens."),
         duplicates ? el("p", { class: "quiet" }, "For duplicate commands or addresses, choose which app supplies the credentials.") : null),
+      el("div", { class: "local-check" },
+        el("div", { class: "lines" }, el("strong", null, "Local HTTP"),
+          el("div", { class: "quiet", role: "status" }, busy === "check" ? "Waiting for local MCP replies…"
+            : local?.length ? Clak.plural(local.length, "MCP server replied", "MCP servers replied")
+            : local ? "No MCP reply. Enable the server in Figma or JetBrains and try again."
+            : "Check the default Figma and JetBrains addresses on this computer without credentials.")),
+        el("button", { disabled: !!busy, onclick: checkLocal }, local ? "Check again" : "Check local HTTP")),
       found === null
         ? el("div", { class: "quiet", role: "status" }, "Looking for MCP servers…")
         : found.length
           ? sources.map((source) => el("div", { class: "import-source" },
             el("div", { class: "section" }, el("h3", null, source)),
             found.filter((f) => f.source === source).map(foundRow)))
-          : !error ? el("div", { class: "quiet" }, "No servers found. Add an address or a local command with Add server.") : null,
+          : !error && !local ? el("div", { class: "quiet" }, "No local files matched. Check local HTTP or use Add server.") : null,
       error ? Kit.bar("err", error) : null,
       el("div", { class: "buttons" },
         el("button", { class: "link", disabled: busy, onclick: () => scan(true) }, "Refresh"),
         el("button", { disabled: busy, onclick: () => scan() }, Object.keys(results).length ? "Done" : "Cancel"),
         found?.length ? el("button", { class: "accent", disabled: !chosen.size || busy, onclick: runImport },
-          busy ? "Importing…" : chosen.size ? `Import ${chosen.size}` : "Import") : null));
+          busy === "import" ? "Importing…" : chosen.size ? `Import ${chosen.size}` : "Import") : null));
   };
 
   const suggestion = () => {
@@ -215,11 +267,10 @@
     if (discovery.error) return Kit.bar("warn", discovery.error, el("button", { onclick: () => scan() }, "Retry"));
     const fresh = (discovery.found || []).filter((f) => !f.added);
     if (!fresh.length) return null;
-    const count = new Set(fresh.filter((f) => !f.problem).map(target)).size;
+    const count = new Set(fresh.map(target)).size;
     const sources = [...new Set(fresh.map((f) => f.source))].join(", ");
     return Kit.bar("info", el("div", { role: "status" },
-      el("strong", null, count ? Clak.plural(count, "server ready to import", "servers ready to import")
-        : "Servers found · manual setup required"),
+      el("strong", null, Clak.plural(count, "possible MCP server", "possible MCP servers")),
       el("div", { class: "quiet" }, sources)), el("button", { onclick: review }, "Review…"));
   };
 
@@ -249,7 +300,7 @@
           ? "Agents see them as connected programs. Tokens and sign-ins stay in your keychain."
           : "Agents see them as connected programs. Tokens and sign-ins stay encrypted for your Windows user.",
       }),
-      connectors.length === 0 ? Kit.empty("mcp", "No MCP servers yet", manage ? "Add a local command or an HTTP address, or import a server from another app." : "This hub has no servers.") : Kit.groups("clak.mcp.closed", groups));
+      connectors.length === 0 && !discovery?.review ? Kit.empty("mcp", "No MCP servers yet", manage ? "Use Discover to find servers on this computer or add a command or address." : "This hub has no servers.") : Kit.groups("clak.mcp.closed", groups));
   };
 
   Panel.tab({
@@ -268,7 +319,7 @@
         "aria-label": "Add server",
         onclick: () => run("connector_open", { id: null, signIn: false }),
       }, E.buttonIcon("plus"), "Add server…");
-      importButton = el("button", { title: "Review MCP servers in other apps", onclick: review }, "Import…");
+      importButton = el("button", { title: "Find MCP servers on this computer", onclick: review }, "Discover…");
       list = el("div");
       page.append(Kit.title("MCP servers", importButton, add), list);
       setInterval(() => !page.classList.contains("hidden") && draw(), 30000);

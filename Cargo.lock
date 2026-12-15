@@ -692,6 +692,7 @@ dependencies = [
  "clak-apis",
  "clak-backup",
  "clak-connectors",
+ "clak-discovery",
  "clak-host",
  "clak-hub",
  "clak-platform",
@@ -784,6 +785,16 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "clak-discovery"
+version = "0.4.0"
+dependencies = [
+ "clak-connectors",
+ "clak-setup",
+ "clak-wire",
+ "serde_json",
 ]
 
 [[package]]

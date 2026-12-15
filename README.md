@@ -59,7 +59,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>🔌 MCP servers and REST APIs too</h3>
-      Import MCP servers from other apps, or add an HTTP address or a local stdio command.
+      Find MCP servers on this computer, or add an HTTP address or a local stdio command.
       Add REST APIs from OpenAPI or by hand. Choose a name such as <code>clak github</code>
       or <code>clak weather</code>.
     </td>
@@ -125,14 +125,27 @@ in the Mac keychain or protects them with DPAPI on Windows.
 
 ### MCP servers on this computer
 
-Open **MCP** to find servers in the local profiles of other apps. Clak checks Claude Code,
-Claude Desktop, VS Code, Cursor, Windsurf, Gemini CLI, Codex and LM Studio. Clak reads
-configuration files. It does not scan network ports or start programs during discovery.
+Open **MCP → Discover** to review servers on this computer. The automatic search reads
+local files. It does not start programs or contact servers.
 
-Select **Review** or **Import** to see the source and command or address for each server.
-Select only servers you trust. Import starts those programs or connects to those addresses.
-It can also copy environment variables and bearer tokens. If a server needs manual setup,
-use **Add server**.
+- **Profile** shows a server from Claude Code, Claude Desktop, VS Code, Cursor, Windsurf,
+  Gemini CLI, Codex or LM Studio.
+- **Installed** means Clak found Xcode Tools, Figma or the JetBrains MCP plugin.
+  You may need to open the app and enable its server.
+- **Extension** shows a command from a Claude Desktop extension manifest.
+- **Possible** means only the executable name on `PATH` suggests MCP.
+  Select **Set up command** to review the path and arguments. Only test or save a command you trust.
+
+Select **Check local HTTP** to try the default addresses for
+[Figma](https://developers.figma.com/docs/figma-mcp-server/local-server-installation/) and
+[JetBrains](https://support.jetbrains.com/hc/en-us/articles/40161045139346-How-to-enable-MCP-Server-on-the-IDE-backend-without-touching-UI).
+Clak sends no credentials and calls no tools. **MCP replied** means a server answered at
+that address. Check the reported name before you trust it. Use **Add server** for other
+addresses or ports.
+
+Select only servers you trust. **Import** starts the selected programs or connects to
+their addresses. It can copy environment variables and bearer tokens. If two profiles
+list the same server, select the profile with the credentials you want.
 
 Some stdio servers need an open desktop app. Clak retries after 5 seconds and increases
 the delay to at most 1 minute. Open the app and select **Retry now** to skip the delay.

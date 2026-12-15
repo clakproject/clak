@@ -17,12 +17,12 @@
 mod catalog;
 mod claude_code;
 mod codex;
-pub mod import;
+mod import;
 mod json;
 mod json_file;
 mod toml;
 
-pub use catalog::all;
+pub use catalog::{all, desktop_files};
 pub use claude_code::{ClaudeCodeClient, CommandRunner};
 pub use codex::CodexClient;
 pub use json_file::JsonFileClient;
@@ -92,8 +92,8 @@ pub trait McpClient: Send + Sync {
     /// The shim command: executable and arguments.
     fn command(&self) -> &[String];
 
-    /// Read the user's MCP servers without a call to the client.
-    fn servers(&self) -> Vec<import::Found>;
+    /// Return the original server entries without a call to the client. Entries can contain credentials.
+    fn servers(&self) -> Option<serde_json::Map<String, serde_json::Value>>;
 
     fn status(&self) -> ClientStatus;
     fn add(&self) -> Result<()>;
