@@ -1,7 +1,7 @@
 //! Local discovery in a temporary home. The tests never inspect the real client profiles.
 
 use super::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 struct Sandbox {
     root: PathBuf,
@@ -418,7 +418,7 @@ fn xcode_respects_the_selected_app_even_with_another_version_installed() {
         let Server::Program { env, .. } = &found[0].server else {
             panic!()
         };
-        assert_eq!(env["DEVELOPER_DIR"], developer.to_str().unwrap());
+        assert_eq!(Path::new(&env["DEVELOPER_DIR"]), developer);
     }
 }
 
@@ -473,8 +473,8 @@ fn an_unpacked_bundle_resolves_its_own_path_and_keeps_secrets_private() {
     let Server::Program { args, env, .. } = &item.server else {
         panic!()
     };
-    assert_eq!(args[0], format!("{}/server/index.js", dir.display()));
-    assert_eq!(env["FOLDER"], dir.display().to_string());
+    assert_eq!(Path::new(&args[0]), dir.join("server/index.js"));
+    assert_eq!(Path::new(&env["FOLDER"]), dir);
     let key = item.key();
     std::fs::write(
         &file,
@@ -593,7 +593,8 @@ fn path_suggestions_require_setup_and_never_execute_a_program() {
     let found = hints();
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].name, "draw-mcp");
-    assert_eq!(found[0].to_json()["program"], command.to_str().unwrap());
+    let preview = found[0].to_json();
+    assert_eq!(Path::new(preview["program"].as_str().unwrap()), command);
     assert_eq!(found[1].name, "mcp-server-files");
     assert_eq!(found[1].to_json()["evidence"], "executable");
     assert_eq!(found[2].name, "mcp-wiki");
