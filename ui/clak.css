@@ -221,8 +221,31 @@ button.danger { color: var(--danger); }
 
 .hidden { display: none !important; }
 
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: rgba(127, 127, 127, .35); border-radius: 5px; border: 3px solid transparent; background-clip: content-box; }
+/* Scroll bars float over the content, as the system's overlay scroll bars: the native ones are
+   hidden everywhere, so no box that scrolls loses width to them, and clak.js draws a thin bar
+   over the edge of the box while it scrolls or the pointer is on it. Under the pointer the bar
+   widens and can be dragged, or clicked to move a page. */
+* { scrollbar-width: none; }
+::-webkit-scrollbar { display: none; }
+
+.scrollbars { position: fixed; inset: 0; z-index: 2000; pointer-events: none; overflow: hidden; }
+.scrollbar {
+  --thin: 4px; --thick: 8px;
+  position: absolute; overflow: hidden; opacity: 0;
+  transition: opacity calc(var(--normal) * 2) var(--ease);
+}
+html.mac .scrollbar { --thin: 6px; --thick: 9px; }
+.scrollbar.shown { opacity: 1; pointer-events: auto; transition-duration: var(--fast); }
+.scrollbar .thumb {
+  position: absolute; border-radius: 5px;
+  background: color-mix(in srgb, var(--text) 40%, transparent);
+  transition: width var(--fast) var(--ease), height var(--fast) var(--ease), background-color var(--fast) var(--ease);
+}
+.scrollbar.y .thumb { width: var(--thin); }
+.scrollbar.x .thumb { height: var(--thin); }
+.scrollbar.y:is(:hover, .dragging) .thumb { width: var(--thick); }
+.scrollbar.x:is(:hover, .dragging) .thumb { height: var(--thick); }
+.scrollbar:is(:hover, .dragging) .thumb { background: color-mix(in srgb, var(--text) 55%, transparent); }
 
 /* On the Mac the title bar is hidden over the content: this strip is where the window is
    dragged from. On Windows the system's title bar does it. */
