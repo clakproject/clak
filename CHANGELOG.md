@@ -35,6 +35,9 @@ So the entries are grouped by `X.Y`:
   keyboard focus. Requests appear one at a time.
 - The desktop panel and web page show the scope of each permission. The editors
   show errors next to the relevant controls and keep the main actions in view.
+- Scroll bars float over the content instead of taking width from it. A bar appears
+  while a list scrolls or the pointer moves over it (on the Mac, at its edge), widens
+  under the pointer to be dragged, and fades a second later.
 
 ## [0.4] - 2026-12-05
 
