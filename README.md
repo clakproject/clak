@@ -25,6 +25,7 @@
 <p align="center">
   <a href="#install"><strong>Install</strong></a> ·
   <a href="#how-it-works"><strong>How it works</strong></a> ·
+  <a href="#extensions"><strong>Extensions</strong></a> ·
   <a href="docs/extensions.md"><strong>Write an extension</strong></a> ·
   <a href="docs/protocol.md"><strong>Protocol</strong></a> ·
   <a href="CHANGELOG.md"><strong>Changelog</strong></a>
@@ -38,6 +39,15 @@
 </picture>
 
 <sub>The pictures show example data: the agents, programs and files are made up.</sub>
+
+<p align="center">
+  <strong>Extensions for your programs</strong><br>
+  <a href="https://github.com/clakproject/clak-blender"><img alt="Clak for Blender" src="https://img.shields.io/badge/Blender-2F5BEA?style=for-the-badge"></a>
+  <a href="https://github.com/clakproject/clak-cloudcompare"><img alt="Clak for CloudCompare" src="https://img.shields.io/badge/CloudCompare-2F5BEA?style=for-the-badge"></a>
+  <a href="https://github.com/clakproject/clak-matlab"><img alt="Clak for MATLAB" src="https://img.shields.io/badge/MATLAB-2F5BEA?style=for-the-badge"></a>
+  <a href="https://github.com/clakproject/clak-photoshop"><img alt="Clak for Photoshop" src="https://img.shields.io/badge/Photoshop-2F5BEA?style=for-the-badge"></a>
+  <a href="https://github.com/clakproject/clak-qgis"><img alt="Clak for QGIS" src="https://img.shields.io/badge/QGIS-2F5BEA?style=for-the-badge"></a>
+</p>
 
 ## What it does
 
@@ -221,7 +231,33 @@ It keeps itself up to date. For terminal, web and unattended sessions, see
 ## Extensions
 
 A desktop program joins Clak through an extension, which connects over a WebSocket on
-loopback and offers its commands.
+loopback and offers its commands. These extensions are ready to install; each repository
+explains how to build and install it.
+
+<table>
+  <tr>
+    <td width="40%" valign="middle"><a href="https://github.com/clakproject/clak-blender"><img alt="Clak for Blender, Blender 5.1 or later" src="https://img.shields.io/badge/Blender-5.1%2B-2F5BEA?style=for-the-badge&labelColor=24292F"></a></td>
+    <td valign="middle">Python in the open file, viewport images, the scene, API search and node trees.</td>
+  </tr>
+  <tr>
+    <td valign="middle"><a href="https://github.com/clakproject/clak-cloudcompare"><img alt="Clak for CloudCompare, CloudCompare 2.14" src="https://img.shields.io/badge/CloudCompare-2.14-2F5BEA?style=for-the-badge&labelColor=24292F"></a></td>
+    <td valign="middle">Python with <code>pycc</code>, 3D view images, the DB tree, API search, loading and saving files. Needs the PythonRuntime plug-in.</td>
+  </tr>
+  <tr>
+    <td valign="middle"><a href="https://github.com/clakproject/clak-matlab"><img alt="Clak for MATLAB, R2025a or later" src="https://img.shields.io/badge/MATLAB-R2025a%2B-2F5BEA?style=for-the-badge&labelColor=24292F"></a></td>
+    <td valign="middle">MATLAB code, figures and help; with Simulink, models to read, edit, simulate and capture. A preview: not yet run in MATLAB.</td>
+  </tr>
+  <tr>
+    <td valign="middle"><a href="https://github.com/clakproject/clak-photoshop"><img alt="Clak for Photoshop, Photoshop 2024 or later" src="https://img.shields.io/badge/Photoshop-2024%2B-2F5BEA?style=for-the-badge&labelColor=24292F"></a></td>
+    <td valign="middle">Open, save and export documents, UXP scripts as one History step, document and layer images, API search.</td>
+  </tr>
+  <tr>
+    <td valign="middle"><a href="https://github.com/clakproject/clak-qgis"><img alt="Clak for QGIS, QGIS 4.0 or later" src="https://img.shields.io/badge/QGIS-4.0%2B-2F5BEA?style=for-the-badge&labelColor=24292F"></a></td>
+    <td valign="middle">PyQGIS in the open project, map images, features by expression, API search and Processing algorithms.</td>
+  </tr>
+</table>
+
+To connect another program, write your own extension:
 
 - The [extension guide](docs/extensions.md) includes examples in
   [Python, JavaScript and C#](examples/) and in Rust with `clak-kit`.
