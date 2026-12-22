@@ -36,13 +36,14 @@ impl Preferences {
         file(&self.home)
     }
 
-    /// Only an explicit true value can skip permission requests.
-    pub fn bypass_permissions(&self) -> bool {
-        self.read("bypassPermissions").unwrap_or(false)
-    }
-
-    pub fn set_bypass_permissions(&self, value: bool) -> Result<()> {
-        self.write("bypassPermissions", Some(value))
+    /// Earlier versions kept the permission bypass here, on across restarts. Now it ends with
+    /// the hub, so a stored one goes.
+    pub fn drop_stored_bypass(&self) -> Result<()> {
+        const KEY: &str = "bypassPermissions";
+        if load(&self.path()).contains_key(KEY) {
+            self.write(KEY, None)?;
+        }
+        Ok(())
     }
 
     /// A notice from the tray when a program connects, or an agent starts or stops using it.

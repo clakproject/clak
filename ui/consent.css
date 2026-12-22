@@ -21,56 +21,34 @@ html.win main { border-top: 1px solid var(--stroke); }
 /* On the Mac the title bar is over the content: leave room for the traffic lights. */
 html.mac main { padding: 34px 22px 14px; scroll-padding: 32px 0 10px; background: transparent; }
 
-.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-
-/* Request and warning */
-
-header { display: flex; gap: 14px; align-items: center; }
-.icon {
-  flex: none; width: 44px; height: 44px; border-radius: 12px;
-  display: grid; place-items: center;
-  background: var(--accent-bg); color: var(--accent-ink);
-}
-header > div { min-width: 0; }
-header .caption { color: var(--accent-ink); font-weight: 650; margin-bottom: 3px; }
+#heading { line-height: 1.3; }
 #heading:focus { outline: none; }
+#question { margin: 4px 0 0; overflow-wrap: anywhere; }
 #question:empty { display: none; }
-h1 { line-height: 1.25; }
-#question { margin: 3px 0 0; overflow-wrap: anywhere; }
-#warning { margin-top: 14px; }
+#warning, #destructive { margin-top: 12px; }
+#warning:not(.hidden) + #destructive { margin-top: 6px; }
 
-/* --- the parties: the agent and the program, one line each ------------------------- */
+/* --- the parties: the agent, the program, and the wire between them ------------------- */
 
-.summary { margin-top: 16px; padding: 4px 12px; }
-.party { display: flex; align-items: center; gap: 12px; padding: 8px 0; min-width: 0; }
-.party + .party, .summary > * + * { border-top: 1px solid var(--stroke); }
-.party-icon {
-  --tint: var(--accent);
-  flex: none; width: 32px; height: 32px; border-radius: 8px;
-  display: grid; place-items: center;
-  background: var(--tint); color: #fff; font-weight: 600; font-size: 15px;
-}
-.party-icon.image { background: none; }
-.party-icon img { display: block; width: 32px; height: 32px; }
-.party-lines { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.caption { font-size: 11px; color: var(--quiet); text-transform: uppercase; letter-spacing: .04em; }
-html.win .caption { text-transform: none; letter-spacing: 0; font-size: 12px; }
-.party-name { display: flex; flex-wrap: wrap; overflow-wrap: anywhere; align-items: center; gap: 8px; min-width: 0; }
-.party-name strong { font-size: 14px; }
-.sig {
-  flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 11px; font-weight: 500; padding: 1px 8px; border-radius: 999px;
-}
-.sig.ok { color: var(--ok); background: var(--ok-bg); }
-.sig.ok::before { content: "✓ "; }
-.sig.warn { color: var(--caution); background: color-mix(in srgb, var(--caution) 16%, transparent); }
-.sig.runtime { color: var(--quiet); background: color-mix(in srgb, var(--quiet) 14%, transparent); }
-.lines.change { padding: 8px 0; grid-template-columns: 100px 1fr; max-height: 200px; overflow-y: auto; }
+.summary { margin-top: 14px; padding: 14px; }
+.party { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.party-lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; overflow-wrap: anywhere; }
+.party-lines strong { font-size: 14px; font-weight: 600; }
+.party-marks { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+/* Who signed is read whole: it wraps, it is never cut. */
+.party-marks .badge { white-space: normal; }
+/* Side by side: each under its icon, and from one icon to the other the wire, dashed as
+   long as nobody has said yes. */
+.summary.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+.pair .party { flex-direction: column; align-items: stretch; gap: 8px; }
+.pair .party-icon { display: flex; align-items: center; }
+.pair .party:first-child .party-icon::after { content: ""; flex: 1; margin: 0 -10px 0 10px; border-top: 2px dashed var(--accent); opacity: .7; }
+.facts.change { grid-template-columns: 100px 1fr; gap: 4px 8px; max-height: 200px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--stroke); overflow-y: auto; }
 
 /* --- the commands: names, and the one a command's question is about ------------------ */
 
 #tools-block h2 { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
-.count { font-weight: 500; letter-spacing: 0; color: var(--faint); }
+.count { font-weight: 400; color: var(--faint); }
 
 /* Four rows of names and half of the fifth, so that it shows there are more: they scroll. */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 136px; overflow-y: auto; }
@@ -83,6 +61,9 @@ html button.chip {
 html button.chip:hover:not(:disabled) { background: var(--control-hover); border-color: var(--stroke); }
 html button.chip.on { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .chip-note { font-family: -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 11px; color: var(--caution); }
+.chip-note.read-only { color: var(--quiet); }
+.chip-note.destructive { color: var(--danger); }
+.chip-effect { margin-top: 4px; }
 .chip-text { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--subtle); max-height: 120px; overflow-y: auto; }
 .chip-name { display: block; font-family: var(--mono); font-weight: 600; color: var(--text); margin-bottom: 2px; }
 
@@ -101,7 +82,7 @@ html button.command {
 }
 html button.command:hover:not(:disabled) { background: var(--subtle-hover); }
 .command .name { font-family: var(--mono); font-weight: 600; min-width: 0; }
-.command .tag { flex: none; font-size: 11px; font-weight: 500; color: var(--caution); padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--caution) 14%, transparent); }
+.command .badge { flex: none; }
 .command .more { margin-left: auto; flex: none; font-size: 12px; color: var(--accent-ink); }
 .command .chevron { flex: none; color: var(--faint); font-size: 18px; line-height: 1; margin-top: -2px; }
 
@@ -119,11 +100,11 @@ html.mac #decide { padding: 12px 22px 0; }
 /* --- the details, folded ----------------------------------------------------------- */
 
 details { margin-top: 10px; }
-summary { color: var(--accent-ink); font-size: 12px; cursor: default; user-select: none; }
+summary { width: fit-content; color: var(--quiet); font-size: 12px; cursor: default; user-select: none; }
 summary:hover { color: var(--text); }
 .details-body { max-height: 200px; overflow-y: auto; }
-details .lines { margin-top: 8px; font-size: 12px; grid-template-columns: 84px 1fr; }
-details .lines + .lines { margin-top: 4px; }
+details .facts { margin-top: 8px; font-size: 12px; grid-template-columns: 84px 1fr; }
+details .facts + .facts { margin-top: 4px; }
 
 #note { margin: 12px 1px 0; }
 #note:empty { display: none; }
@@ -153,26 +134,13 @@ html.mac .buttons button { min-width: 88px; min-height: 32px; }
 .always input { margin-top: 2px; flex: none; }
 .queue { font-variant-numeric: tabular-nums; }
 
-/* --- a server's question: its form, its page ---------------------------------------
-   The fields as the dialogs draw them: WinUI's TextBox (the accent line with the focus),
-   AppKit's NSTextField (the focus ring). */
-
-:root {
-  --field: rgba(255, 255, 255, 0.7);
-  --field-focus: #fff;
-  --field-line: rgba(0, 0, 0, 0.45);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --field: rgba(255, 255, 255, 0.06); --field-focus: #1f1f1f; --field-line: rgba(255, 255, 255, 0.55); }
-}
-:root[data-theme="dark"] { --field: rgba(255, 255, 255, 0.06); --field-focus: #1f1f1f; --field-line: rgba(255, 255, 255, 0.55); }
+/* --- a server's question: its form, its page --------------------------------------- */
 
 #form-block, #page-block { margin-top: 16px; }
 #page-block h2 { margin-top: 0; }
 #page-state { margin: 8px 1px 0; }
 .form { display: flex; flex-direction: column; gap: 14px; }
 .field-label { display: block; margin: 0 0 6px; font-weight: 600; }
-html.mac .field-label { font-weight: 500; }
 .field-optional { font-weight: 400; color: var(--faint); }
 .field-hint { margin-top: 5px; }
 .field-error { margin: 5px 0 0; font-size: 12px; color: var(--danger); }
@@ -181,21 +149,7 @@ html.mac .field-label { font-weight: 500; }
 .field-options { display: flex; flex-direction: column; gap: 6px; }
 .field-options.many { max-height: 168px; overflow-y: auto; padding: 2px; }
 .field-check { display: flex; align-items: flex-start; gap: 8px; cursor: default; }
-.field-check input { margin: 2px 0 0; flex: none; accent-color: var(--accent); }
-.form :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
-  font: inherit; color: var(--text); width: 100%; min-width: 0; min-height: 32px; padding: 5px 10px;
-  background: var(--field); border: 1px solid var(--stroke); border-bottom-color: var(--field-line);
-  border-radius: var(--radius); outline: none; user-select: text; -webkit-user-select: text;
-}
-.form textarea { resize: vertical; }
-.form :disabled { opacity: .5; }
-html.mac .form :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
-  background: var(--field-focus); border-color: var(--stroke); box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
-}
-html .form :where(input:not([type="checkbox"], [type="radio"]), select, textarea):focus {
-  background: var(--field-focus); border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 32%, transparent);
-}
+.field-check input { margin: 2px 0 0; }
 html .form .wrong :where(input, select, textarea) { border-color: var(--danger); }
 
 /* The address whole, the site in bold: what comes before an "@" is not the site. */

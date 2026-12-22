@@ -1,11 +1,13 @@
 //! Clak's wire, shared by hub, command line, shim and app: the protocol JSON, where the
 //! hub lives and how to connect to its control channel.
 
+mod effect;
 pub mod ipc;
 pub mod json;
 pub mod location;
 pub mod names;
 
+pub use effect::Effect;
 pub use serde_json::{Map, Value, json};
 
 /// The program protocol version: the hub writes it to `daemon.json` and repeats it in

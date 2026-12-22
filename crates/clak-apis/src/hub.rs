@@ -22,7 +22,7 @@ use clak_connectors::oauth::{
     self, OAuthClient, OAuthError, OAuthGrant, OpenBrowser, SIGN_IN_TIMEOUT, Status,
 };
 use clak_connectors::{OAuthToken, same_origin, unencrypted};
-use clak_hub::{Broker, Outbox, ResourceDef, ToolDef};
+use clak_hub::{Broker, LogLine, Outbox, ResourceDef, ToolDef};
 use clak_wire::json::{self, float, new_id, now};
 use reqwest::Client;
 use serde_json::{Value, json};
@@ -361,7 +361,8 @@ impl ApiHub {
         }
         if !what.is_empty() {
             let line = format!("API {}: {}", old.name, what.join(", "));
-            self.broker.run(|c| c.log(line));
+            self.broker
+                .run(|c| c.log(LogLine::info(line).app(c.service(id))));
         }
 
         let running = self.lock().running.get(id).cloned();
@@ -407,7 +408,8 @@ impl ApiHub {
         };
         self.store.update(&entry).map_err(|e| format!("{e:#}"))?;
         let line = format!("API {}: {}", entry.name, if enabled { "on" } else { "off" });
-        self.broker.run(|c| c.log(line));
+        self.broker
+            .run(|c| c.log(LogLine::info(line).app(c.service(id))));
         if enabled {
             self.launch(entry);
         } else {
@@ -465,13 +467,14 @@ impl ApiHub {
             }
             state.running.insert(entry.id.clone(), api.clone());
         }
-        let me = self.me.clone();
+        let (me, id) = (self.me.clone(), entry.id.clone());
         let lost: SignInLost = Arc::new(move |name: &str| {
             if let Some(hub) = me.upgrade() {
                 hub.broker.run(|c| {
-                    c.log(format!(
+                    let line = LogLine::err(format!(
                         "{name}: sign-in required (the service no longer renews the access)"
-                    ))
+                    ));
+                    c.log(line.app(c.service(&id)))
                 });
                 hub.push_view();
             }
@@ -812,14 +815,16 @@ fn resource(entry: &ApiEntry) -> ResourceDef {
 /// The commands, one per endpoint, with their signature.
 fn tools(entry: &ApiEntry) -> Vec<ToolDef> {
     entry
-        .tools()
+        .endpoints
         .iter()
-        .map(|t| {
+        .map(|e| {
+            let t = e.to_tool();
             ToolDef::new(
                 t["name"].as_str().unwrap_or(""),
                 t["description"].as_str().unwrap_or(""),
                 t["input_schema"].clone(),
             )
+            .with_effect(e.effect())
         })
         .collect()
 }

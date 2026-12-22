@@ -27,6 +27,11 @@
     $("tag").textContent = tool.note;
     $("tag").classList.remove("hidden");
   }
+  if (tool.effect) {
+    $("tag").after(Clak.effectMark(tool.effect));
+    $("effect").textContent = Clak.effectSays(tool.effect);
+    $("effect").className = tool.effect === "destructive" ? "warning danger" : "quiet";
+  }
   const program = value(request.what, "Program");
   const agent = value(request.who, "Agent");
   $("context").textContent = [program && `in ${program}`, agent && `asked by ${agent}`].filter(Boolean).join(" · ");

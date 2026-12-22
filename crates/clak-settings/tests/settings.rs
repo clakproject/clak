@@ -109,7 +109,10 @@ async fn no_connector_takes_the_settings_name() {
 async fn headless_bypass_allows_settings_changes_without_a_question() {
     let server = echo_server().await;
     let hub = TestHub::start_with(Setup { no_prompt: true }).await;
-    hub.hub().broker().run(|c| c.set_bypass_permissions(true));
+    hub.hub()
+        .broker()
+        .run(|c| c.start_bypass(None, None))
+        .unwrap();
     let answer = hub
         .call_flags(
             "claude",
@@ -121,9 +124,35 @@ async fn headless_bypass_allows_settings_changes_without_a_question() {
     assert_eq!(result(&answer)["state"], "active");
     assert_eq!(hub.prompt.count(), 0);
     assert!(!hub.progress_text().contains("waiting for the user"));
-    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    hub.hub().broker().run(|c| c.end_bypass());
     let refused = hub.call_flags("claude", "settings", "servers", &[]).await;
     assert_eq!(code(&refused), Some("no_prompt"));
+    hub.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_bypass_for_one_agent_leaves_the_settings_to_the_user() {
+    let server = echo_server().await;
+    let hub = TestHub::start().await;
+    hub.prompt.set_allow_all(true);
+    hub.ask("claude", "list", None).await;
+    hub.prompt.set_allow_all(false);
+    let state = hub.snapshot();
+    let claude = state["sessions"][0]["id"].as_str().unwrap();
+    hub.hub()
+        .broker()
+        .run(|c| c.start_bypass(Some(claude), None))
+        .unwrap();
+    // Both the access to the settings and the change: neither is covered.
+    let flags = [("name", "One"), ("url", server.url.as_str())];
+    let (refused, ()) = tokio::join!(
+        hub.call_flags("claude", "settings", "add-server", &flags),
+        async {
+            allow_settings(&hub).await;
+            hub.prompt.next(ConsentKind::Change).await.deny();
+        }
+    );
+    assert!(is_error(&refused), "{refused:?}");
     hub.stop().await;
 }
 

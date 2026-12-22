@@ -567,7 +567,7 @@ const ENV_FORMAT: &str = r#"--env is a JSON object of texts, e.g. {"API_KEY": "�
 fn refuse_code(env: &BTreeMap<String, String>) -> Result<(), Stop> {
     match env.keys().find(|name| ConnectorHub::loads_code(name)) {
         Some(name) => Err(say(format!(
-            "{name} changes what the program loads or where it finds its programs: an agent can't set it. The user can, on the MCP page of Clak's panel."
+            "{name} changes what the program loads or where it finds its programs: an agent can't set it. The user can, in the Programs tab of Clak's panel."
         ))),
         None => Ok(()),
     }
@@ -731,7 +731,7 @@ fn next(mut server: Value) -> Value {
             server["command"].as_str().unwrap_or("")
         ),
         Some(phase::SIGN_IN_REQUIRED) => format!(
-            "The server asks for a sign-in: ask the user to open Clak, MCP tab, and choose Sign in on “{name}”."
+            "The server asks for a sign-in: ask the user to open Clak, Programs tab, and choose Sign in on “{name}”."
         ),
         Some(phase::REJECTED) => {
             "The server rejected the token: pass the right one with edit-server --token, or ask the user.".to_owned()

@@ -8,7 +8,7 @@
 
 use crate::prompt::WindowPrompt;
 use crate::{notices, tray};
-use clak_hub::{LogSink, Outbox};
+use clak_hub::{LogSink, Outbox, keep_log_line};
 use clak_setup::preferences::Preferences;
 use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
@@ -74,9 +74,13 @@ fn offline() -> Value {
 impl Bridge {
     pub fn new(app: AppHandle, home: PathBuf, prompt: WindowPrompt) -> Arc<Bridge> {
         let (messages, receiver) = mpsc::unbounded_channel();
+        let prefs = Preferences::new(&home);
+        if let Err(e) = prefs.drop_stored_bypass() {
+            eprintln!("the old bypass preference couldn't be removed: {}", e.0);
+        }
         let bridge = Arc::new(Bridge {
             app,
-            prefs: Preferences::new(&home),
+            prefs,
             home,
             prompt,
             inner: Mutex::new(Inner {
@@ -190,7 +194,6 @@ impl Bridge {
     /// The hub in this process. False if there is already another one.
     async fn start(&self) -> bool {
         let mut options = clak_host::options();
-        options.bypass_permissions = self.prefs.bypass_permissions();
         options.consent = Some(Arc::new(self.prompt.clone()));
         let log: LogSink = Arc::new(move |line: String| {
             eprintln!("[clak {}] {line}", chrono::Local::now().format("%H:%M:%S"));
@@ -301,10 +304,7 @@ impl Bridge {
                         .into_iter()
                         .flatten()
                     {
-                        inner.log.push_back(item.clone());
-                        if inner.log.len() > BACKLOG {
-                            inner.log.pop_front();
-                        }
+                        keep_log_line(&mut inner.log, item.clone(), BACKLOG);
                     }
                 }
                 _ => {}

@@ -1,53 +1,36 @@
-/* The MCP and APIs tabs and their dialogs. On Windows like WinUI 11 (card, ToggleSwitch,
+/* The Programs tab and its dialogs. On Windows like WinUI 11 (card, ToggleSwitch,
    MenuFlyout, ContentDialog, TextBox with the accent line), on the Mac like AppKit (switch,
    menu, fields with the focus ring). The base variables are those of clak.css. */
-
-:root {
-  --ed-field: rgba(255, 255, 255, 0.7);
-  --ed-field-focus: #fff;
-  --ed-field-line: rgba(0, 0, 0, 0.45);
-  --ed-menu: #f9f9f9;
-  --ed-info: rgba(246, 246, 246, 0.9);
-  --ed-error-bg: #fde7e9;
-  --ed-hover: rgba(0, 0, 0, 0.04);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ed-field: rgba(255, 255, 255, 0.06);
-    --ed-field-focus: #222936;
-    --ed-field-line: rgba(255, 255, 255, 0.55);
-    --ed-menu: #2c2c2c;
-    --ed-info: rgba(255, 255, 255, 0.05);
-    --ed-error-bg: #442726;
-    --ed-hover: rgba(255, 255, 255, 0.06);
-  }
-}
-:root[data-theme="dark"] {
-  --ed-field: rgba(255, 255, 255, 0.06);
-  --ed-field-focus: #222936;
-  --ed-field-line: rgba(255, 255, 255, 0.55);
-  --ed-menu: #2c2c2c;
-  --ed-info: rgba(255, 255, 255, 0.05);
-  --ed-error-bg: #442726;
-  --ed-hover: rgba(255, 255, 255, 0.06);
-}
 
 .ed-glyph { display: inline-grid; place-items: center; flex: none; }
 .ed-glyph svg { display: block; }
 
-/* ============================================================ the tabs */
+/* ============================================================ the tab */
 /* The rest (cards, tiles, pills, bars, switches) belongs to panel.css. */
 
 .ed-card.off .tile { filter: grayscale(1); opacity: .6; }
-.ed-card .row-body { gap: 16px; }
-html.mac .ed-card .row-body { gap: 12px; }
-.ed-card .row-body > .tile { margin-top: 2px; }
-.ed-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.ed-name { font-weight: 600; margin-right: 2px; }
-html.mac .ed-name { font-size: 15px; }
-.ed-state { margin-top: 1px; }
-.ed-actions { display: flex; align-items: center; gap: 8px; align-self: center; flex: none; }
-.ed-bars { display: flex; flex-direction: column; gap: 8px; }
+.ed-card.off .ed-name { color: var(--quiet); }
+.ed-card .mono.quiet { font-size: 11.5px; }
+.ed-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+.ed-name { font-weight: 600; }
+.ed-card .ed-title > span { max-width: 100%; min-width: 0; }
+.ed-more { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; }
+.ed-more button.link { font-size: 12px; }
+/* A connected program, the way to its page: its dot under the name's first letter, like the
+   one of a program that isn't connected. */
+.opening, html.mac .opening { display: flex; align-items: center; gap: 7px; align-self: flex-start; max-width: calc(100% + 12px); min-height: 0; margin: 1px -6px; padding: 2px 6px; border: none; box-shadow: none; background: none; border-radius: 5px; font-size: 12px; text-align: left; }
+.opening:hover:not(:disabled) { background: var(--subtle-hover); }
+.opening > .ellipsis { flex: 0 1 auto; }
+.opening .users { flex: none; max-width: 45%; min-width: 0; align-items: center; margin: 0 0 0 5px; font-size: 12px; color: var(--quiet); }
+.opening .users .glyph { margin: 0; }
+.opening > .chevron { color: var(--quiet); }
+.opening > .chevron svg { width: 9px; height: 9px; }
+.ed-card .idle { display: flex; gap: 7px; padding: 2px 0; }
+.ed-card .idle .dot { margin-top: 5px; }
+.ed-card .health { padding-left: 15px; }
+.ed-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.ed-bars { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0 48px; }
+@media (max-width: 760px) { .ed-bars { margin-left: 0; } }
 .ed-bars > .bar { margin-bottom: 0; }
 .ed-button-glyph { font-size: 12px; margin-right: 8px; vertical-align: -1px; }
 .ed-button-glyph svg { width: 12px; height: 12px; display: inline-block; vertical-align: -1px; }
@@ -55,7 +38,7 @@ html.mac .ed-name { font-size: 15px; }
 /* The menu: WinUI MenuFlyout, NSMenu on the Mac. */
 .ed-menu {
   position: fixed; z-index: 100; min-width: 160px; padding: 4px;
-  background: var(--ed-menu); border: 1px solid var(--stroke); border-radius: 8px;
+  background: var(--menu); border: 1px solid var(--stroke); border-radius: 8px;
   box-shadow: 0 8px 16px rgba(0, 0, 0, .14);
   display: flex; flex-direction: column;
 }
@@ -72,8 +55,8 @@ html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--acc
 /* The bars: WinUI InfoBar, AppKit callouts. */
 .ed-bar {
   display: flex; align-items: center; gap: 10px;
-  border: 1px solid var(--stroke); border-radius: var(--radius); padding: 8px 12px; min-height: 40px;
-  background: var(--ed-info);
+  border-radius: var(--radius); padding: 8px 12px; min-height: 36px;
+  background: var(--subtle);
 }
 .ed-bar::before {
   content: "i"; flex: none; width: 16px; height: 16px; border-radius: 8px; display: grid; place-items: center;
@@ -81,9 +64,8 @@ html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--acc
 }
 .ed-bar.warn { background: var(--caution-bg); }
 .ed-bar.warn::before { content: "!"; background: var(--caution); color: var(--solid); }
-.ed-bar.err { background: var(--ed-error-bg); }
+.ed-bar.err { background: var(--danger-bg); }
 .ed-bar.err::before { content: "\00d7"; background: var(--danger); color: var(--solid); font-size: 13px; }
-.ed-bar.lock::before { content: "\1f513"; background: none; width: auto; font-size: 13px; }
 .ed-bar-text { flex: 1; overflow-wrap: anywhere; }
 .ed-bar button { flex: none; }
 
@@ -122,62 +104,7 @@ html.mac .ed-foot .ed-buttons button { min-width: 90px; min-height: 32px; }
 .ed-gap { margin-top: 14px; }
 fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 
-/* The fields: the WinUI TextBox (the bottom line, accent-colored with focus), NSTextField. */
-.ed-dialog textarea {
-  font: inherit; color: var(--text); width: 100%; min-width: 0; padding: 6px 10px; resize: vertical;
-  background: var(--ed-field); border: 1px solid var(--stroke); border-bottom-color: var(--ed-field-line);
-  border-radius: var(--radius); outline: none; user-select: text; -webkit-user-select: text;
-}
-.ed-dialog textarea.mono { font-family: var(--mono); font-size: 13px; }
-.ed-dialog textarea::placeholder { color: var(--faint); opacity: 1; }
-.ed-dialog textarea:focus { background: var(--ed-field-focus); border-bottom: 2px solid var(--accent); padding-bottom: 5px; }
-.ed-dialog textarea:disabled, fieldset:disabled textarea { opacity: .5; }
-html.mac .ed-dialog textarea {
-  padding: 7px 9px; border-radius: var(--radius); border: 1px solid var(--stroke);
-  background-color: var(--ed-field-focus); box-shadow: 0 1px 2px rgba(18, 30, 50, .04);
-}
-html.mac .ed-dialog textarea:focus {
-  border: 1px solid var(--accent); padding-bottom: 7px;
-  box-shadow: 0 0 0 3px var(--accent-bg);
-}
 .ed-kind { margin: 0 0 16px; }
-.ed-dialog input[type="text"], .ed-dialog input[type="password"], .ed-dialog input[type="url"], .ed-dialog select, .setting select {
-  font: inherit; color: var(--text); width: 100%; min-width: 0; height: 32px; padding: 0 10px;
-  background: var(--ed-field); border: 1px solid var(--stroke); border-bottom-color: var(--ed-field-line);
-  border-radius: var(--radius); outline: none; user-select: text; -webkit-user-select: text;
-}
-.ed-dialog input.mono, .ed-dialog select.mono { font-family: var(--mono); font-size: 13px; }
-.ed-dialog input::placeholder { color: var(--faint); opacity: 1; }
-.ed-dialog input:focus, .ed-dialog select:focus, .setting select:focus {
-  background-color: var(--ed-field-focus); border-bottom: 2px solid var(--accent); padding-bottom: 0;
-}
-.ed-dialog input[readonly] { color: var(--quiet); }
-.ed-dialog input:disabled, .ed-dialog select:disabled, .setting select:disabled, fieldset:disabled input, fieldset:disabled select { opacity: .5; }
-.ed-dialog select, .setting select {
-  appearance: none; -webkit-appearance: none; padding-right: 30px; cursor: default;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23888' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 10px center;
-}
-.ed-dialog select:focus, .setting select:focus { border-bottom: 1px solid var(--ed-field-line); }
-.ed-dialog select option, .setting select option { background: var(--ed-menu); color: var(--text); }
-/* A select in a row of Settings: as in a dialog, as wide as its options. */
-.setting select { width: auto; }
-html.mac .ed-dialog input[type="text"], html.mac .ed-dialog input[type="password"], html.mac .ed-dialog select, html.mac .setting select {
-  height: 32px; padding: 0 9px; border-radius: var(--radius); border: 1px solid var(--stroke);
-  background-color: var(--ed-field-focus); box-shadow: 0 1px 2px rgba(18, 30, 50, .04);
-}
-@media (prefers-color-scheme: dark) {
-  html.mac:not([data-theme="light"]) .ed-dialog input[type="text"], html.mac:not([data-theme="light"]) .ed-dialog input[type="password"], html.mac:not([data-theme="light"]) .ed-dialog select, html.mac:not([data-theme="light"]) .setting select { border-color: rgba(255, 255, 255, .14); }
-}
-html.mac .ed-dialog select, html.mac .setting select { padding-right: 24px; background-position: right 6px center; }
-html.mac .ed-dialog input:focus, html.mac .ed-dialog select:focus, html.mac .setting select:focus {
-  border: 1px solid var(--accent); padding-bottom: 0;
-  box-shadow: 0 0 0 3px var(--accent-bg);
-}
-.ed-dialog input[type="checkbox"]:not(.ed-switch), .ed-dialog input[type="radio"] {
-  accent-color: var(--accent); width: 18px; height: 18px; margin: 0; flex: none;
-}
-html.mac .ed-dialog input[type="checkbox"]:not(.ed-switch), html.mac .ed-dialog input[type="radio"] { width: 14px; height: 14px; }
 .ed-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .ed-check.first { margin-top: 0; }
 .ed-dialog button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
@@ -187,8 +114,9 @@ button.ed-icon {
   width: 32px; height: 32px; min-height: 0; padding: 0; display: inline-grid; place-items: center;
   background: transparent; border-color: transparent; box-shadow: none;
 }
-button.ed-icon:hover:not(:disabled) { background: var(--subtle-hover); border-color: var(--stroke); }
-html.mac button.ed-icon { width: 28px; height: 28px; border-radius: 8px; box-shadow: none; }
+button.ed-icon:hover:not(:disabled) { background: var(--subtle-hover); }
+html.mac button.ed-icon { width: 28px; height: 28px; min-height: 0; padding: 0; box-shadow: none; border-color: transparent; color: var(--quiet); }
+html.mac button.ed-icon:hover:not(:disabled) { color: var(--text); }
 
 /* "clak" in front of the command. */
 .ed-prefix { display: flex; align-items: center; gap: 10px; }
@@ -204,8 +132,8 @@ html.mac .ed-group .ed-sub { margin-left: 24px; }
 details.ed-expander { border: 1px solid var(--stroke); border-radius: var(--radius); background: var(--control); }
 details.ed-expander > summary { padding: 8px 12px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
 details.ed-expander > summary::-webkit-details-marker { display: none; }
-details.ed-expander > summary::after { content: "\2304"; color: var(--quiet); line-height: .5; }
-details.ed-expander[open] > summary::after { transform: rotate(180deg); line-height: 1.2; }
+details.ed-expander > summary::after { content: ""; width: 6px; height: 6px; margin: -3px 3px 0 0; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+details.ed-expander[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); }
 details.ed-expander > div { padding: 4px 12px 12px; border-top: 1px solid var(--stroke); }
 .ed-redirect { margin-top: 8px; }
 .ed-redirect .mono { font-size: 11px; }
@@ -233,8 +161,7 @@ details.ed-expander > div { padding: 4px 12px 12px; border-top: 1px solid var(--
 
 .ed-endpoints-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 12px; }
 .ed-endpoints-head h2 { margin: 0; }
-.ed-count { font-size: 12px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 5px; display: inline-grid; place-items: center; background: var(--control); border: 1px solid var(--stroke); color: var(--quiet); }
-html.mac .ed-count { background: var(--subtle); border: none; margin-left: 4px; }
+.ed-count { font-size: 12px; font-weight: 400; color: var(--faint); margin-left: 4px; font-variant-numeric: tabular-nums; }
 .ed-filter { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .ed-filter input { flex: 1; }
 .ed-filter button { flex-shrink: 0; }
@@ -242,13 +169,16 @@ html.mac .ed-count { background: var(--subtle); border: none; margin-left: 4px; 
 .ed-ep {
   display: flex; align-items: center; gap: 4px; padding: 8px 6px; border-radius: var(--radius); outline: none;
 }
-.ed-ep:hover { background: var(--ed-hover); }
+.ed-ep:hover { background: var(--subtle-hover); }
 .ed-ep:focus-visible, .ed-ep.selected { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--stroke); }
-.ed-ep > input[type="checkbox"] { margin-right: 4px !important; }
+.ed-ep > input[type="checkbox"] { margin-right: 4px; }
+/* The method, in the color of what it does: reading is quiet, removing is red. */
 .ed-method {
-  flex: none; width: 62px; margin-right: 6px; text-align: center; font-family: var(--mono); font-size: 11px;
-  border: 1px solid var(--stroke); border-radius: 4px; padding: 3px 0; background: var(--accent-bg); color: var(--accent-ink);
+  flex: none; width: 58px; margin-right: 8px; text-align: center; font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+  border-radius: 5px; padding: 3px 0; background: var(--accent-bg); color: var(--accent-ink);
 }
+.ed-method.get, .ed-method.head, .ed-method.options { background: var(--subtle); color: var(--quiet); }
+.ed-method.delete { background: var(--danger-bg); color: var(--danger); }
 .ed-ep-text { flex: 1; min-width: 0; }
 .ed-ep-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-ep-path { font-family: var(--mono); font-size: 13px; }

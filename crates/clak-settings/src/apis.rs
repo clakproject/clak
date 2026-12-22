@@ -582,11 +582,11 @@ fn next(mut api: Value, entry: &ApiEntry) -> Value {
     } else if api["state"].as_str() == Some("sign-in required") {
         if entry.auth.kind == AuthKind::OAuthApp {
             format!(
-                "OAuth needs the client secret: ask the user to open Clak, APIs tab, and choose Sign in on “{name}”."
+                "OAuth needs the client secret: ask the user to open Clak, Programs tab, and choose Sign in on “{name}”."
             )
         } else {
             format!(
-                "Sign-in needed: ask the user to open Clak, APIs tab, and choose Sign in on “{name}”."
+                "Sign-in needed: ask the user to open Clak, Programs tab, and choose Sign in on “{name}”."
             )
         }
     } else if api["access"]
@@ -594,7 +594,7 @@ fn next(mut api: Value, entry: &ApiEntry) -> Value {
         .is_some_and(|a| a.ends_with("no secret saved"))
     {
         format!(
-            "No secret saved: pass it with edit-api --secret, or ask the user to add it (Clak, APIs tab, Edit on “{name}”)."
+            "No secret saved: pass it with edit-api --secret, or ask the user to add it (Clak, Programs tab, Edit on “{name}”)."
         )
     } else {
         format!(
@@ -669,7 +669,7 @@ fn secret_for(auth: &ApiAuth, secret: Option<String>) -> Result<Option<String>, 
             "This API has no authentication: the secret has nowhere to go (set --auth).",
         )),
         AuthKind::OAuth | AuthKind::OAuthApp => Err(say(
-            "With OAuth the user signs in from the panel (Clak, APIs tab, Sign in): there's no secret to pass.",
+            "With OAuth the user signs in from the panel (Clak, Programs tab, Sign in): there's no secret to pass.",
         )),
         _ => Ok(Some(secret)),
     }
@@ -736,6 +736,7 @@ fn line(e: &ApiEndpoint, note: Option<&str>) -> ConsentTool {
                 format!(" — {summary}")
             }
         ),
+        effect: e.effect(),
         note: note.map(str::to_owned),
         ..ConsentTool::default()
     }

@@ -4,20 +4,20 @@ use clak_setup::preferences::Preferences;
 use common::Sandbox;
 
 #[test]
-fn permission_bypass_is_explicit_and_local_to_the_hub_folder() {
+fn a_bypass_stored_by_an_earlier_version_is_removed() {
     let sandbox = Sandbox::new();
-    let home = sandbox.dir(&["hub"]);
-    let prefs = Preferences::new(&home);
-    assert!(!prefs.bypass_permissions());
-    prefs.set_bypass_permissions(true).unwrap();
-    assert!(Preferences::new(&home).bypass_permissions());
-    assert!(!Preferences::new(sandbox.dir(&["other"])).bypass_permissions());
-    prefs.set_bypass_permissions(false).unwrap();
-    assert!(!Preferences::new(&home).bypass_permissions());
-    for text in [r#"{"bypassPermissions":"true"}"#, "corrupt"] {
-        std::fs::write(prefs.path(), text).unwrap();
-        assert!(!prefs.bypass_permissions());
-    }
+    let prefs = Preferences::new(sandbox.dir(&["hub"]));
+    prefs.drop_stored_bypass().unwrap();
+    assert!(!prefs.path().exists());
+    std::fs::write(
+        prefs.path(),
+        r#"{"bypassPermissions": true, "notifications": false}"#,
+    )
+    .unwrap();
+    prefs.drop_stored_bypass().unwrap();
+    let left = std::fs::read_to_string(prefs.path()).unwrap();
+    assert!(!left.contains("bypassPermissions"));
+    assert!(!prefs.notifications());
 }
 
 #[test]

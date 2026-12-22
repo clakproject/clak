@@ -52,6 +52,7 @@ pub fn between(before: Option<&Value>, after: &Value) -> Changes {
     };
     let notices = &mut changes.notices;
     let bypass = after["broker"]["bypass_permissions"] == true;
+    let only = bypassed_session(after);
 
     for resource in list(after, "resources")
         .iter()
@@ -103,7 +104,7 @@ pub fn between(before: Option<&Value>, after: &Value) -> Changes {
                 "“{}” no longer in use",
                 text(&resource["resource"], "title")
             ),
-            text: if bypass {
+            text: if bypass || only.is_some_and(|id| id == text(grant, "session_id")) {
                 format!("{name} can reconnect to {app} without a permission prompt.")
             } else {
                 format!("{name} can no longer use {app}.")
@@ -142,7 +143,7 @@ pub fn between(before: Option<&Value>, after: &Value) -> Changes {
             ),
         });
     }
-    for (key, kind, tab) in [("connectors", "MCP server", "MCP"), ("apis", "API", "APIs")] {
+    for key in ["connectors", "apis"] {
         for item in list(after, key) {
             let Some(problem) = attention(item) else {
                 continue;
@@ -153,9 +154,7 @@ pub fn between(before: Option<&Value>, after: &Value) -> Changes {
             }
             notices.push(Notice {
                 title: format!("{} needs you", text(item, "name")),
-                text: format!(
-                    "{problem} The {kind} is in Clak's {tab} tab: fix it before an agent needs it."
-                ),
+                text: format!("{problem} Fix it in Clak's Programs tab before an agent needs it."),
             });
         }
     }
@@ -179,6 +178,11 @@ pub fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// The session the permission bypass is for, when it is for one agent only.
+fn bypassed_session(state: &Value) -> Option<&str> {
+    state["broker"]["bypass"]["session_id"].as_str()
+}
+
 /// "1 agent · 1 program · 1 permission".
 pub fn headline(state: &Value) -> String {
     let counts = [
@@ -189,6 +193,8 @@ pub fn headline(state: &Value) -> String {
     .join(" · ");
     if state["broker"]["bypass_permissions"] == true {
         format!("Permissions bypassed · {counts}")
+    } else if bypassed_session(state).is_some() {
+        format!("Permissions bypassed for one agent · {counts}")
     } else {
         counts
     }
@@ -349,6 +355,31 @@ mod tests {
         let removed = between(Some(&active), &empty);
         assert!(removed.notices[0].text.contains("can reconnect"));
         assert!(headline(&active).contains("Permissions bypassed"));
+    }
+
+    #[test]
+    fn a_bypass_for_one_agent_is_not_everyone_s() {
+        let broker = json!({"bypass_permissions": false, "bypass": {"scope": "session", "session_id": "s", "until": null}});
+        let sessions = json!([{"id": "s", "label": "Agent"}, {"id": "t", "label": "Other"}]);
+        let empty = json!({"broker": broker, "sessions": sessions});
+        let active = json!({
+            "broker": broker,
+            "sessions": sessions,
+            "resources": [{"id": "r", "name": "notes", "resource": {"app": "Notes", "title": "List"}}],
+            "grants": [
+                {"id": "g", "resource_id": "r", "session_id": "s"},
+                {"id": "h", "resource_id": "r", "session_id": "t"},
+            ],
+        });
+        assert!(
+            between(Some(&empty), &active).notices[0]
+                .text
+                .contains("need your permission")
+        );
+        let removed = between(Some(&active), &empty);
+        assert!(removed.notices[0].text.contains("Agent can reconnect"));
+        assert!(removed.notices[1].text.contains("Other can no longer use"));
+        assert!(headline(&active).starts_with("Permissions bypassed for one agent"));
     }
 
     #[test]

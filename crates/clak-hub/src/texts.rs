@@ -8,6 +8,7 @@ use crate::consent::{
     SettingsChange,
 };
 use crate::core::{AppConn, slim};
+use crate::log::About;
 use crate::wire::{ResourceDef, ToolDef, origin_label};
 use chrono::{Local, TimeZone};
 use serde_json::{Map, Value};
@@ -27,6 +28,7 @@ pub fn session(id: String, agent: &AgentIdentity, cwd: Option<&str>) -> ConsentR
         tools: vec![],
         warning: None,
         note: "Access ends when this process exits. Each program needs separate permission.".into(),
+        about: About::default().agent(agent),
     }
 }
 
@@ -36,6 +38,7 @@ fn tools_of(app: &AppConn) -> Vec<ConsentTool> {
         .map(|t| ConsentTool {
             name: t.name.clone(),
             description: clean(Some(&t.description), 400),
+            effect: t.effect,
             ..ConsentTool::default()
         })
         .collect()
@@ -73,6 +76,7 @@ pub fn use_settings(
         note: format!(
             "Access ends when this agent exits. Clak asks before each change and hides tokens and passwords.{also}"
         ),
+        about: About::default().agent(agent).app(app),
     }
 }
 
@@ -118,6 +122,7 @@ pub fn use_app(id: String, q: &UseQuestion) -> ConsentRequest {
         .map(|(t, s)| ConsentTool {
             name: t.name.clone(),
             description: clean(Some(&t.description), 400),
+            effect: t.effect,
             note: match s {
                 Status::Approved => None,
                 Status::Changed => Some("changed".into()),
@@ -156,6 +161,7 @@ pub fn use_app(id: String, q: &UseQuestion) -> ConsentRequest {
             always: None,
             block: Some(format!("Block {program} for {}", agent.name)),
         }),
+        about: About::default().agent(agent).app(app),
     }
 }
 
@@ -185,9 +191,9 @@ pub fn call(id: String, q: &CallQuestion) -> ConsentRequest {
     let command = clean(Some(&tool.name), 64);
     let warning = [
         match q.status {
-            Status::Changed => Some(
-                "The description or parameters of this command changed since you approved it: see what changed.",
-            ),
+            Status::Changed => {
+                Some("This command changed since you approved it: see what changed.")
+            }
             Status::New => Some("A command you haven't approved yet."),
             _ => None,
         }
@@ -211,6 +217,7 @@ pub fn call(id: String, q: &CallQuestion) -> ConsentRequest {
         tools: vec![ConsentTool {
             name: command.clone(),
             description: clean(Some(&tool.description), FULL_TEXT),
+            effect: tool.effect,
             note: match q.status {
                 Status::Changed => Some("changed".into()),
                 Status::New => Some("new".into()),
@@ -228,12 +235,12 @@ pub fn call(id: String, q: &CallQuestion) -> ConsentRequest {
         arguments: arguments(q.arguments, tool),
         choices: Some(Choices {
             scopes: [
-                Some((Scope::Once, "Only this call".to_owned())),
-                Some((Scope::Session, "This command for this agent’s session".to_owned())),
+                Some((Scope::Once, "This call only".to_owned())),
+                Some((Scope::Session, "This agent’s session".to_owned())),
                 q.approvable.then(|| {
                     (
                         Scope::Approve,
-                        format!("Approve this command for {program}"),
+                        "Every agent, until the command changes".to_owned(),
                     )
                 }),
             ]
@@ -243,6 +250,7 @@ pub fn call(id: String, q: &CallQuestion) -> ConsentRequest {
             always: None,
             block: Some(format!("Block {program} for {}", agent.name)),
         }),
+        about: About::default().agent(agent).app(app),
     }
 }
 
@@ -506,6 +514,9 @@ pub fn elicit(
         warning: (!warnings.is_empty()).then(|| warnings.join(" ")),
         note,
         asks: Some(asks),
+        about: agent
+            .map_or_else(About::default, |a| About::default().agent(a))
+            .app(app),
     }
 }
 
@@ -540,12 +551,14 @@ pub fn change(
             .map(|t| ConsentTool {
                 name: clean(Some(&t.name), 64),
                 description: clean(Some(&t.description), 400),
+                effect: t.effect,
                 note: t.note.clone(),
                 ..ConsentTool::default()
             })
             .collect(),
         warning: change.warning.clone(),
         note: "Your answer applies to this change only. You can undo it from the panel.".into(),
+        about: agent.map_or_else(About::default, |a| About::default().agent(a)),
     }
 }
 
@@ -627,16 +640,18 @@ pub fn app(
                 name: t.name.clone(),
                 // Approving them is offered: in full, with what they take.
                 description: clean(Some(&t.description), if full { FULL_TEXT } else { 400 }),
+                effect: t.effect,
                 parameters: if full { parameters(t) } else { vec![] },
                 ..ConsentTool::default()
             })
             .collect(),
         warning,
         note: if remembered {
-            "Clak remembers this executable. You can remove it in Applications. Each agent still needs permission to use it.".into()
+            "Clak remembers this executable. You can forget it in Programs. Each agent still needs permission to use it.".into()
         } else {
             "Valid this time only. Each agent will still have to ask to use it.".into()
         },
+        about: About::default().program(&resource.app),
     }
 }
 

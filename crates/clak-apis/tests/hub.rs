@@ -81,6 +81,22 @@ async fn an_imported_api_answers_agents_with_its_access() {
         .unwrap();
     assert_eq!(resource["origin"]["protocol"], "rest");
     assert_eq!(resource["tools"].as_array().unwrap().len(), 5);
+    // What each one does, from its method.
+    assert_eq!(resource["effects"]["listPets"], "read-only");
+    for endpoint in &import.endpoints {
+        let declared = match endpoint.method.as_str() {
+            "GET" | "HEAD" => json!("read-only"),
+            "DELETE" => json!("destructive"),
+            _ => json!(null),
+        };
+        let shown = resource["effects"].get(&endpoint.name);
+        assert_eq!(
+            shown.unwrap_or(&json!(null)),
+            &declared,
+            "{}",
+            endpoint.name
+        );
+    }
     assert!(
         hub.log
             .lock()

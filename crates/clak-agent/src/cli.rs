@@ -199,7 +199,8 @@ pub fn run<S: AsRef<str>>(
                 .unwrap_or("");
             text = if flag(&response, "bypass_permissions") {
                 format!(
-                    "Clak bypasses permissions for {name}. Run 'clak list' to see available programs."
+                    "Clak bypasses permissions for {name}, {}. Run 'clak list' to see available programs.",
+                    bypass_end(&response)
                 )
             } else if flag(&response, "authorized") {
                 format!(
@@ -359,6 +360,18 @@ pub fn run<S: AsRef<str>>(
         }
     }
     Exit::OK
+}
+
+/// When the bypass ends, for the sentence of `clak status`.
+fn bypass_end(response: &Object) -> String {
+    match response.get("bypass_until").and_then(Value::as_f64) {
+        Some(until) => {
+            let minutes = ((until - clak_wire::json::now()) / 60.0).ceil().max(1.0);
+            let unit = if minutes == 1.0 { "minute" } else { "minutes" };
+            format!("for {minutes} more {unit}")
+        }
+        None => "until Clak quits".into(),
+    }
 }
 
 /// A value put into a text: a string as is, a number as is,
@@ -583,13 +596,16 @@ mod tests {
 
     #[test]
     fn status_describes_headless_access() {
-        for (bypass, message) in [
-            (true, "bypasses permissions"),
-            (false, "no consent interface"),
+        let soon = clak_wire::json::now() + 89.0;
+        for (bypass, until, message) in [
+            (true, Value::Null, "for Codex, until Clak quits."),
+            (true, json!(soon), "for Codex, for 2 more minutes."),
+            (true, json!(soon - 60.0), "for Codex, for 1 more minute."),
+            (false, Value::Null, "no consent interface"),
         ] {
             let hub = FakeHub::new(vec![FakeHub::response(json!({
                 "ok": true, "agent": {"name": "Codex"}, "authorized": bypass,
-                "bypass_permissions": bypass, "can_ask": false,
+                "bypass_permissions": bypass, "bypass_until": until, "can_ask": false,
             }))]);
             assert!(clak(&hub, &["status"]).out.contains(message));
         }

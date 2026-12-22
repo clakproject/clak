@@ -390,8 +390,8 @@ A program is whatever is connected to Clak and offers commands. `clak list` name
 | Kind | What it is | How it is added |
 | --- | --- | --- |
 | Application | A desktop program the user has open, through a Clak extension installed in it. Its commands act on what is open now: the user's own file, not a copy. | The user installs the extension and connects from inside the application, usually with a Clak button or panel. The first time, Clak asks them to allow it. |
-| MCP server | A remote server (HTTP, with a token or OAuth) or a local one (a program over stdio). Its tools are the commands. | `clak settings add-server`, or the MCP tab of Clak's panel. |
-| REST API | A web API: each endpoint is a command. | `clak settings add-api`, from its OpenAPI document or endpoint by endpoint, or the APIs tab of Clak's panel. |
+| MCP server | A remote server (HTTP, with a token or OAuth) or a local one (a program over stdio). Its tools are the commands. | `clak settings add-server`, or the Programs tab of Clak's panel. |
+| REST API | A web API: each endpoint is a command. | `clak settings add-api`, from its OpenAPI document or endpoint by endpoint, or the Programs tab of Clak's panel. |
 | `settings` | Clak itself: lists, adds, changes and removes MCP servers and REST APIs. | Always there. |
 
 ## An application
@@ -449,7 +449,7 @@ Calls compose in a script or a pipe, in one shell command: fewer turns, and less
 
 const PERMISSIONS: &str = r#"# Clak: permissions
 
-Run clak directly so it can identify you from the process tree. Only the user can enable permission bypass. In this mode Clak approves access, enabled commands and configuration changes automatically. Forms and browser sign-ins still need the user.
+Run clak directly so it can identify you from the process tree. Only the user can enable permission bypass. In this mode Clak approves access, enabled commands and configuration changes automatically; if the bypass is for one agent only, the user still confirms access to Clak's settings and each change there. Forms and browser sign-ins still need the user.
 
 ## Default permissions
 

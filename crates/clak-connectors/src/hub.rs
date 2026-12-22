@@ -20,7 +20,7 @@ use crate::oauth::{
 use crate::store::{ConnectorEntry, ConnectorStore};
 use crate::token::OAuthToken;
 use clak_hub::texts::clean;
-use clak_hub::{Broker, ConnectorTiming, Core, cli_names};
+use clak_hub::{Broker, ConnectorTiming, Core, LogLine, cli_names};
 use clak_wire::json::float;
 use reqwest::Client;
 use serde_json::{Value, json};
@@ -445,7 +445,8 @@ impl ConnectorHub {
         let what = what.join(", ");
         if !what.is_empty() {
             let line = format!("connector {}: {what}", old.name);
-            self.broker.run(|c| c.log(line));
+            self.broker
+                .run(|c| c.log(LogLine::info(line).app(c.service(id))));
         }
 
         let running = self.lock().running.get(id).cloned();
@@ -534,7 +535,8 @@ impl ConnectorHub {
         let what = what.join(", ");
         if !what.is_empty() {
             let line = format!("connector {}: {what}", old.name);
-            self.broker.run(|c| c.log(line));
+            self.broker
+                .run(|c| c.log(LogLine::info(line).app(c.service(id))));
         }
 
         let running = self.lock().running.get(id).cloned();
@@ -582,7 +584,8 @@ impl ConnectorHub {
         }
         let running = self.lock().running.get(id).cloned();
         let line = format!("connector {}: {what}", self.name_of(id));
-        self.broker.run(|c| c.log(line));
+        self.broker
+            .run(|c| c.log(LogLine::info(line).app(c.service(id))));
         if let (Some(entry), Some(running)) = (entry, running) {
             running.set_credential(entry.clone(), self.credential(&entry), what);
         }
@@ -607,7 +610,8 @@ impl ConnectorHub {
             entry.name,
             if enabled { "on" } else { "off" }
         );
-        self.broker.run(|c| c.log(line));
+        self.broker
+            .run(|c| c.log(LogLine::info(line).app(c.service(id))));
         if enabled {
             self.launch(entry);
         } else {

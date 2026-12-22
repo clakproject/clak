@@ -93,21 +93,21 @@ const Describe = (() => {
   const sessionTitle = (s) => label(s);
 
   const sessionDetail = (s, now) => {
-    const parts = [];
-    if (s.exe) parts.push(`${file(s.exe)} (pid ${s.pid})`);
-    parts.push(signature(s.signed, s.signer));
-    parts.push(`connected ${ago(s.since, now)}`);
-    return parts.join(" · ");
+    const signed = signature(s.signed, s.signer);
+    return `${signed.charAt(0).toUpperCase()}${signed.slice(1)} · connected ${ago(s.since, now)}`;
+  };
+
+  /// The agent's process, for who wants to check: on hover.
+  const sessionProcess = (s) => (s.exe ? `${s.exe} (pid ${s.pid})` : `pid ${s.pid}`);
+
+  /// The program and what is open in it: nothing for the second when it says the same.
+  const nameParts = (r, fallback) => {
+    if (!r) return { app: fallback ?? "?", what: "" };
+    const { app, title } = info(r);
+    return { app, what: String(app).toLowerCase() === String(title).toLowerCase() ? "" : title };
   };
 
   const resourceTitle = (r) => `${info(r).app} — ${info(r).title}`;
-
-  /// For the tray: "Revit", not "Revit — Revit", when program and document have the same name.
-  const resourceShort = (r) =>
-    String(info(r).app).toLowerCase() === String(info(r).title).toLowerCase() ? info(r).app : resourceTitle(r);
-
-  const resourceDetail = (r, now) =>
-    `clak ${r.name} · ${r.status ? `${r.status} · ` : ""}${plural((r.tools || []).length, "command", "commands")} · connected ${ago(r.since, now)}`;
 
   /// Who connected, according to the operating system and not to the program.
   const origin = (o, publisher) => {
@@ -127,10 +127,10 @@ const Describe = (() => {
     return publisher ? `${text}; claims to be “${publisher}”` : text;
   };
 
-  /// For the tray: "166 · just now", or "idle" if it hasn't called anything yet.
-  const grantBrief = (g, now) => (g.calls === 0 ? "idle" : `${g.calls} · ${ago(g.last_call ?? g.since, now)}`);
+  /// "23 calls · last 3 min ago", or "Not used yet".
+  const grantBrief = (g, now) => (g.calls === 0 ? "Not used yet" : `${plural(g.calls, "call", "calls")} · last ${ago(g.last_call ?? g.since, now)}`);
 
-  /// A command in the last few moments: in the tray, the green dot.
+  /// A command in the last few moments: its wire lights up.
   const recent = (g, now) => g.last_call != null && seconds(now) - g.last_call < 45;
 
   const grantDetail = (g, now) =>
@@ -146,10 +146,33 @@ const Describe = (() => {
   const allowedAppDetail = (app, now) =>
     `${app.exe} · ${app.signer ? `${Clak.runtime(app.exe) ? `${Clak.runtime(app.exe)} ` : ""}signed by ${app.signer}` : "unsigned: valid for this version of the file"} · allowed ${ago(app.since, now)}`;
 
+  /// Which line a full log loses: the oldest, but the oldest call while calls are more than
+  /// half. The hub does the same (log.rs), so that calls don't push out the permissions.
+  const logToDrop = (lines) =>
+    lines.filter((l) => l.call_id).length * 2 > lines.length ? lines.findIndex((l) => l.call_id) : 0;
+
   /// Who is using a program: "Claude Code · repo, Codex", or "No agent is using it".
   const users = (state, resourceId, none = "No agent is using it") => {
     const names = (state?.grants || []).filter((g) => g.resource_id === resourceId).map((g) => agentOf(state, g));
     return names.length === 0 ? none : names.join(", ");
+  };
+
+  /// The permission bypass in force, or null: whose requests skip the questions, how long it
+  /// still lasts, and whether it covers a session in a program. For
+  /// one agent, Clak's own settings still ask.
+  const bypass = (state, now) => {
+    const b = state?.broker?.bypass;
+    if (!b) return null;
+    const all = b.scope === "all";
+    const session = all ? null : (state.sessions || []).find((s) => s.id === b.session_id);
+    const minutes = b.until == null ? null : Math.ceil((b.until - seconds(now)) / 60);
+    return {
+      all,
+      until: b.until,
+      who: all ? "all agents" : session ? label(session) : "one agent",
+      left: minutes === null ? "Until Clak quits" : minutes > 1 ? `${minutes} min left` : "Less than a minute left",
+      covers: (sessionId, resource) => all || (sessionId === b.session_id && resource?.origin?.kind !== "hub"),
+    };
   };
 
   const headline = (state) =>
@@ -231,6 +254,7 @@ const Describe = (() => {
     return {
       name: text(t.name) ?? "?",
       description,
+      effect: text(t.effect),
       /// The first line of the description: for the list.
       summary: first.length <= 200 ? first : first.slice(0, 199) + "…",
       parameters,
@@ -267,6 +291,8 @@ const Describe = (() => {
     return "warn";
   };
 
+  const sentence = (parts) => parts.join(" · ").replace(/^./, (c) => c.toUpperCase());
+
   const connectorState = (c, now) => {
     if (!c.enabled) return "Hidden from agents";
     const state = c.state ?? "?";
@@ -277,12 +303,12 @@ const Describe = (() => {
     if (state === "active" || c.tools > 0) parts.push(plural(c.tools || 0, "command", "commands"));
     if (c.transport === "stdio") {
       parts.push(c.env?.length ? plural(c.env.length, "environment variable", "environment variables") : "local program");
-      return parts.join(" · ");
+      return sentence(parts);
     }
     parts.push(isOAuth(c)
       ? c.has_token ? `signed in${c.signin_host ? ` at ${c.signin_host}` : ""}` : "not signed in"
       : c.has_token ? "with token" : "no token");
-    return parts.join(" · ");
+    return sentence(parts);
   };
 
   /// How a connected program has been answering the agents, in one line: "15 commands · 2
@@ -312,14 +338,14 @@ const Describe = (() => {
 
   /// An API in one line: how many endpoints, how it signs in, and whether the secret is there.
   const apiState = (a) => {
-    if (!a.enabled) return "off: agents don't see it";
+    if (!a.enabled) return "Hidden from agents";
     const parts = [plural(a.endpoints || 0, "endpoint", "endpoints")];
     if (a.auth === "none") parts.push("no authentication");
     else if (a.auth === "oauth" || a.auth === "oauth-app")
       parts.push(a.state === "sign-in required" || !a.has_secret ? "not signed in" : `signed in at ${a.signin_host}`);
     else parts.push(`${a.auth_label}${a.has_secret ? "" : ", not set"}`);
     if (a.source) parts.push("from OpenAPI");
-    return parts.join(" · ");
+    return sentence(parts);
   };
 
   /// An `http` address to another computer: token and data travel in the clear.
@@ -362,17 +388,17 @@ const Describe = (() => {
   };
 
   /// `items` by the domain of their address (`urlOf`), in groups `{ key, title, items }`:
-  /// the domains in alphabetical order, each in the order they were added; what has no
-  /// address (a program on this computer) last, under `local`.
+  /// what has no address (a program on this computer) first, under `local`, then the domains
+  /// in alphabetical order. Each group keeps the order of `items`.
   const byDomain = (items, urlOf, local) => {
     const groups = new Map();
-    for (const item of [...items].sort((a, b) => a.since - b.since)) {
+    for (const item of items) {
       const key = domain(urlOf(item)) ?? "";
       if (!groups.has(key)) groups.set(key, { key: key || "local", title: key || local, items: [] });
       groups.get(key).items.push(item);
     }
     return [...groups.entries()]
-      .sort(([a], [b]) => (a === "") - (b === "") || a.localeCompare(b))
+      .sort(([a], [b]) => a.localeCompare(b))
       .map(([, g]) => g);
   };
 
@@ -385,23 +411,12 @@ const Describe = (() => {
     return p.replace(/(.)\/+$/, "$1");
   };
 
-  // --- the log ------------------------------------------------------------------
-
-  const BAD = ["denied", "refused", "error", "unreachable", "rejected", "failed"];
-  const ENDED = ["revoked", "disconnected", "closed", "forgot"];
-
-  /// err | warn | "": the noes and the errors stand out at once.
-  const logKind = (line) => {
-    const lower = String(line).toLowerCase();
-    return BAD.some((w) => lower.includes(w)) ? "err" : ENDED.some((w) => lower.includes(w)) ? "warn" : "";
-  };
-
   return {
     plural, ago, clock, when, duration, signature, label, sessionOf, agentOf, resourceOf, showable, iconSource,
-    sessionTitle, sessionDetail, resourceTitle, resourceShort, resourceDetail, origin,
-    grantBrief, recent, grantDetail, allowedAppDetail, users, headline,
+    sessionTitle, sessionDetail, sessionProcess, nameParts, resourceTitle, origin,
+    grantBrief, recent, grantDetail, allowedAppDetail, users, bypass, logToDrop, headline,
     history, usageLine, failureLine, outcome,
     tool, tools, usage, parameterType,
-    connectorKind, connectorState, apiState, health, attention, unencrypted, domain, byDomain, folderKey, logKind,
+    connectorKind, connectorState, apiState, health, attention, unencrypted, domain, byDomain, folderKey,
   };
 })();

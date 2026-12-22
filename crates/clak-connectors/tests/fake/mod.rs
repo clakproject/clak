@@ -140,6 +140,8 @@ pub struct Inner {
     pub refreshes: usize,
     /// The forms received by `/token`, in order.
     pub token_forms: Vec<HashMap<String, String>>,
+    /// The `annotations` of the commands that have them, by name.
+    pub annotations: HashMap<String, Value>,
 
     tools: Vec<Tool>,
     session: String,
@@ -213,6 +215,7 @@ impl FakeMcp {
                 revoked: Vec::new(),
                 refreshes: 0,
                 token_forms: Vec::new(),
+                annotations: HashMap::new(),
                 tools: Vec::new(),
                 session: new_session(),
                 clients: HashMap::new(),
@@ -797,7 +800,14 @@ fn list(shared: &Shared, parameters: &Map<String, Value>) -> Value {
         .iter()
         .skip(from)
         .take(s.page_size)
-        .map(|t| json!({"name": t.name, "description": t.description, "inputSchema": t.schema}))
+        .map(|t| {
+            let mut tool =
+                json!({"name": t.name, "description": t.description, "inputSchema": t.schema});
+            if let Some(annotations) = s.annotations.get(&t.name) {
+                tool["annotations"] = annotations.clone();
+            }
+            tool
+        })
         .collect();
     let mut result = json!({ "tools": page });
     if from + s.page_size < s.tools.len() {

@@ -42,7 +42,7 @@ pub fn hub_send(app: AppHandle, window: WebviewWindow, message: Map<String, Valu
     }
 }
 
-/// Runs a program's command as the user, from the Status tab: only from the panel, and only
+/// Runs a program's command as the user, from its page: only from the panel, and only
 /// with the hub in here (the control channel never offers it: any process could ask).
 #[tauri::command]
 pub async fn program_try(
@@ -214,8 +214,8 @@ fn panel_broker(app: &AppHandle, window: &WebviewWindow) -> Result<clak_hub::Bro
 }
 
 /// The name an allowed application is shown by: the user's, or its own.
-/// Gives one opening of a program, from Status, a suffix of the user's own («revit-test»
-/// instead of «revit-2»); empty, the automatic one. Its new name.
+/// Gives one opening of a program, from its page, a suffix of the user's own («notes-test»
+/// instead of «notes-2»); empty, the automatic one. Its new name.
 #[tauri::command]
 pub fn program_suffix(
     app: AppHandle,
@@ -299,6 +299,36 @@ pub fn quit(app: AppHandle) {
     crate::quit(app, true);
 }
 
+/// What the panel can set the permission bypass to.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BypassMode {
+    Off,
+    Hour,
+    UntilQuit,
+}
+
+/// The permission bypass, for all agents or for one (`session_id`). It is never stored: a
+/// restart leaves it off. Its state comes back in the hub's (`broker.bypass`).
+#[tauri::command]
+pub fn bypass_set(
+    app: AppHandle,
+    window: WebviewWindow,
+    mode: BypassMode,
+    session_id: Option<String>,
+) -> Result<(), String> {
+    const HOUR: std::time::Duration = std::time::Duration::from_secs(3600);
+    let session = session_id.as_deref();
+    panel_broker(&app, &window)?.run(|c| match mode {
+        BypassMode::Off => {
+            c.end_bypass();
+            Ok(())
+        }
+        BypassMode::Hour => c.start_bypass(session, Some(HOUR)),
+        BypassMode::UntilQuit => c.start_bypass(session, None),
+    })
+}
+
 #[tauri::command]
 pub fn prefs_get(app: AppHandle) -> Value {
     let bridge = bridge::of(&app);
@@ -314,23 +344,9 @@ pub fn prefs_get(app: AppHandle) -> Value {
 }
 
 #[tauri::command]
-pub fn prefs_set(
-    app: AppHandle,
-    window: WebviewWindow,
-    name: String,
-    value: bool,
-) -> Result<(), String> {
+pub fn prefs_set(app: AppHandle, name: String, value: bool) -> Result<(), String> {
     let bridge = bridge::of(&app);
     match name.as_str() {
-        "bypass_permissions" => {
-            let broker = panel_broker(&app, &window)?;
-            bridge
-                .prefs
-                .set_bypass_permissions(value)
-                .map_err(|e| e.0)?;
-            broker.run(|c| c.set_bypass_permissions(value));
-            Ok(())
-        }
         "notifications" => bridge.prefs.set_notifications(value).map_err(|e| e.0),
         "consent_sound" => bridge.prefs.set_consent_sound(value).map_err(|e| e.0),
         "connection_sound" => bridge.prefs.set_connection_sound(value).map_err(|e| e.0),

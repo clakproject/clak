@@ -21,11 +21,9 @@ const Kit = (() => {
     log: '<rect x="2.5" y="1.5" width="11" height="13" rx="2"/><path d="M5 5h6M5 8h6M5 11h4"/>',
     settings: '<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
     program: '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M1.5 5.5h13"/>',
-    connector: '<rect x="2" y="2.5" width="12" height="4.5" rx="1.2"/><rect x="2" y="9" width="12" height="4.5" rx="1.2"/><path d="M4.5 4.75h.5M4.5 11.25h.5"/>',
     mcp: '<rect x="2" y="2.5" width="12" height="4.5" rx="1.2"/><rect x="2" y="9" width="12" height="4.5" rx="1.2"/><path d="M4.5 4.75h.5M4.5 11.25h.5"/>',
     api: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/>',
     terminal: '<rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6l2 2-2 2M8 10.5h3.5"/>',
-    chat: '<path d="M2 3.5A1.5 1.5 0 0 1 3.5 2h9A1.5 1.5 0 0 1 14 3.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 3v-3h-.5A1.5 1.5 0 0 1 2 9.5z"/>',
     people: '<circle cx="6" cy="5.5" r="2.3"/><path d="M1.8 13.5c.5-2.5 2.2-3.8 4.2-3.8s3.7 1.3 4.2 3.8"/><circle cx="11.5" cy="6" r="1.8"/><path d="M11.8 9.6c1.5.2 2.4 1.4 2.7 3"/>',
     folder: '<path d="M1.5 4A1.5 1.5 0 0 1 3 2.5h3L7.5 4H13a1.5 1.5 0 0 1 1.5 1.5V12a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12z"/>',
     chevron: '<path d="M6 3l5 5-5 5"/>',
@@ -42,7 +40,6 @@ const Kit = (() => {
     speaker: '<path d="M2 6h2.5L8 3v10l-3.5-3H2z"/><path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.5 6.5 0 0 1 0 9"/>',
     options: '<path d="M2 4h7M12 4h2M2 12h2M7 12h7"/><circle cx="10.5" cy="4" r="1.5"/><circle cx="5.5" cy="12" r="1.5"/>',
     calls: '<path d="M2 5.5h11M10 2.5l3 3-3 3M14 10.5H3M6 7.5l-3 3 3 3"/>',
-    stopwatch: '<circle cx="8" cy="9" r="5.5"/><path d="M8 9V6M6.5 1.5h3"/>',
     shield: '<path d="M8 1.5l5.5 2v4c0 3.5-2.4 6-5.5 7-3.1-1-5.5-3.5-5.5-7v-4z"/><path d="M5.5 8l1.8 1.8 3.5-3.5"/>',
     show: '<path d="M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
     ok: filled('<circle cx="8" cy="8" r="6.5" fill="currentColor" stroke="none"/>', "M5 8.2l2 2 4-4"),
@@ -75,13 +72,46 @@ const Kit = (() => {
   };
 
   /// A tile with a symbol; with `exe`, the program's own icon takes its place once read.
-  const tile = (name, size, tint, exe) => {
-    const node = el("span", { class: "tile", style: `--size:${size || 32}px${tint ? `;--tint:${tint}` : ""}` }, icon(name));
-    return exe ? Clak.withIcon(node, exe, size || 32) : node;
+  const tile = (name, size, exe) =>
+    Clak.withIcon(el("span", { class: "tile", style: `--size:${size}px` }, icon(name)), exe, size);
+
+  /// An agent's tile: its own icon, or its initials. The name without the folder it is in:
+  /// the same agent has the same color everywhere.
+  const agentTile = (session, size) => Clak.withIcon(Clak.initials(session.name || session.label, size), session.exe, size);
+
+  /// A connected program's tile: the icon of its executable, of the MCP server or API behind
+  /// it, or Clak's for the hub's own settings.
+  const programTile = (state, r, size) => {
+    const o = r?.origin;
+    if (o?.kind === "hub") return tile("settings", size, "clak");
+    if (o?.kind === "connector") return tile(o.protocol === "rest" ? "api" : "mcp", size, Describe.iconSource(state, r.id));
+    return tile("program", size, o?.kind ? null : o?.exe);
+  };
+
+  /// A program's name, with what is open in it next to it, quieter.
+  const programName = (r, fallback) => {
+    const { app, what } = Describe.nameParts(r, fallback);
+    return el("span", { class: "program-name ellipsis", title: what ? `${app} — ${what}` : null },
+      el("strong", null, app), what ? el("span", { class: "what" }, what) : null);
   };
 
   /// The page title, with what it needs on the right (a filter, a button).
   const title = (text, ...right) => el("header", { class: "title" }, el("h1", null, text), right.length ? el("div", { class: "actions" }, right) : null);
+
+  /// The way back, then the page's title: "Status › Blender — Project". `trail` is [text, on
+  /// click]…: on the Mac only the page above, over the title; on Windows all of it, the large
+  /// NavigationView breadcrumbs.
+  const crumbs = (trail, last, mono) => {
+    if (Clak.mac) {
+      const [text, back] = trail[trail.length - 1];
+      return [el("button", { class: "back", onclick: back }, icon("back"), el("span", null, text)),
+        el("header", { class: "title" }, el("h1", { class: mono ? "mono" : "" }, last))];
+    }
+    const parts = [];
+    for (const [text, onclick] of trail) parts.push(el("button", { class: "crumb", onclick, title: text }, text), icon("chevron", "sep"));
+    parts.push(el("h1", { class: mono ? "mono" : "" }, last));
+    return [el("header", { class: "title crumbs" }, parts)];
+  };
 
   /// A section title, with the small count and what goes on the right.
   const section = (text, options = {}) =>
@@ -90,18 +120,29 @@ const Kit = (() => {
       options.count === undefined ? null : el("span", { class: "count" }, String(options.count)),
       options.right ? el("div", { class: "actions" }, options.right) : null);
 
-  const card = (...children) => el("div", { class: "card" }, children);
+  /// Nothing here: what would be, and optionally the button to start with.
+  const empty = (name, text, help, button) =>
+    el("div", { class: "empty" }, name ? icon(name) : null,
+      el("div", { class: "lines" }, el("strong", null, text), help ? el("div", { class: "quiet" }, help) : null), button || null);
 
-  const empty = (name, text, help) =>
-    el("div", { class: "empty" }, name ? icon(name) : null, el("strong", null, text),
-      help ? el("div", { class: "quiet" }, help) : null);
+  /// No hub: nothing to list, whatever the page.
+  const offline = () =>
+    empty("power", "The hub isn't running", Clak.mac ? "Agents can't reach your programs. Reopen Clak to start it." : "It starts by itself when an agent runs clak.");
+
+  /// A row of Settings: icon, title, the detail below, and the control on the right.
+  const setting = (glyph, title, detail, control, options = {}) =>
+    el("div", { class: "setting", title: options.help }, icon(glyph, "lead"),
+      el("div", { class: "lines" }, el("div", null, title),
+        detail ? el("div", { class: (options.tone || "quiet") + " selectable" + (options.mono ? " mono" : "") }, detail) : null,
+        options.below || null),
+      control ? el("div", { class: "actions" }, control) : null);
 
   /// The pill of a state: tone is ok | warn | err | off | accent.
   const badge = (text, tone) => el("span", { class: "badge " + (tone || "off") }, text);
 
   /// A label: `clak notion`, "12 commands".
   const tag = (text, options = {}) =>
-    el("span", { class: "tag" + (options.accent ? " accent" : "") + (options.tone ? " " + options.tone : "") + (options.mono ? " mono" : ""), title: options.help }, text);
+    el("span", { class: "tag" + (options.tone ? " " + options.tone : "") + (options.mono ? " mono" : ""), title: options.help }, text);
 
   /// An alert bar (info | warn | err | ok), with a button on the right if needed.
   const bar = (tone, text, button) =>
@@ -139,8 +180,8 @@ const Kit = (() => {
   };
 
   /// A row that opens on click, with the arrow on the right.
-  const clickRow = (content, onclick, help, label) =>
-    el("button", { class: "click-row", onclick, title: help, "aria-label": label }, content, icon("chevron", "chevron"));
+  const clickRow = (content, onclick, help) =>
+    el("button", { class: "click-row", onclick, title: help }, content, icon("chevron", "chevron"));
 
   /// What a control is called: its label, its title, its text, or the text of the label
   /// it sits in.
@@ -238,8 +279,12 @@ const Kit = (() => {
 
   /// Cards in groups that open and close, each under its name and how many: `list` is
   /// `[{ key, title, help, alert, items }]`, `alert` the ones that need the user (a badge,
-  /// seen even closed). Opening or closing doesn't redraw: the list stays where it is.
+  /// seen even closed). One item alone has no header to open: it is just its card; nor has
+  /// the only group, with nothing to tell it from. Opening or closing doesn't redraw: the
+  /// list stays where it is.
   const groups = (store, list) => list.map((g) => {
+    if (g.items.length === 1) return g.items[0];
+    if (list.length === 1) return el("div", { class: "card group" }, el("div", { class: "group-body" }, g.items));
     const open = !closedGroups(store).has(g.key);
     const body = el("div", { class: "group-body" }, g.items);
     // The heading holds the button (not the other way round): a screen reader finds the
@@ -249,7 +294,7 @@ const Kit = (() => {
       el("span", { class: "group-name" }, g.title),
       el("span", { class: "count" }, String(g.items.length)),
       g.alert ? badge(g.alert === 1 ? "1 needs you" : `${g.alert} need you`, "err") : null);
-    const node = el("section", { class: "group" + (open ? "" : " closed"), "data-id": `group:${g.key}` },
+    const node = el("section", { class: "card group" + (open ? "" : " closed"), "data-id": `group:${g.key}` },
       el("h2", { class: "group-heading" }, head), body);
     head.addEventListener("click", () => {
       const closed = closedGroups(store);
@@ -264,5 +309,5 @@ const Kit = (() => {
     return node;
   });
 
-  return { icon, logo, tile, title, section, card, empty, badge, tag, bar, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
+  return { icon, logo, tile, agentTile, programTile, programName, title, crumbs, setting, section, empty, offline, badge, tag, bar, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
 })();

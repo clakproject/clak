@@ -35,7 +35,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.png">
-  <img alt="An agent in a terminal lists the programs it can use, reads Blender's commands and exports the open scene; beside it, the Clak panel shows the agents at work in Blender, Rhino and GitHub" src="docs/images/hero-light.png" width="100%">
+  <img alt="An agent in a terminal lists the programs it can use, reads Blender's commands and exports the open scene; beside it, the Clak panel shows the agents at work in Blender, Photoshop and GitHub" src="docs/images/hero-light.png" width="100%">
 </picture>
 
 <sub>The pictures show example data: the agents, programs and files are made up.</sub>
@@ -135,8 +135,8 @@ in the Mac keychain or protects them with DPAPI on Windows.
 
 ### MCP servers on this computer
 
-Open **MCP → Discover** to review servers on this computer. The automatic search reads
-local files. It does not start programs or contact servers.
+Open **Programs**, select **Add**, then **Discover MCP servers…** to review the servers on
+this computer. The automatic search reads local files. It does not start programs or contact servers.
 
 - **Profile** shows a server from Claude Code, Claude Desktop, VS Code, Cursor, Windsurf,
   Gemini CLI, Codex or LM Studio.
@@ -150,8 +150,8 @@ Select **Check local HTTP** to try the default addresses for
 [Figma](https://developers.figma.com/docs/figma-mcp-server/local-server-installation/) and
 [JetBrains](https://support.jetbrains.com/hc/en-us/articles/40161045139346-How-to-enable-MCP-Server-on-the-IDE-backend-without-touching-UI).
 Clak sends no credentials and calls no tools. **MCP replied** means a server answered at
-that address. Check the reported name before you trust it. Use **Add server** for other
-addresses or ports.
+that address. Check the reported name before you trust it. For other addresses
+or ports, select **Add**, then **MCP server…**.
 
 Select only servers you trust. **Import** starts the selected programs or connects to
 their addresses. It can copy environment variables and bearer tokens. If two profiles
@@ -170,15 +170,26 @@ the command yourself.
 By default, the first request for access opens a window at the center of the active screen.
 Clak brings it to the front and shows one request at a time.
 
-For unattended use, open **Settings → General** and enable **Bypass permissions**.
-This option stays on across restarts. Use it only if you trust every agent and local program
-that can reach Clak. Clak automatically approves connections, enabled commands, configuration
-changes and simple MCP confirmations. Agents can add and run local programs.
+A program can declare that a command is read-only or destructive. For a REST API, the mark
+comes from the HTTP method. Clak shows the mark and does not check it. The mark never
+approves a command. In a program's approvals, **Approve all** and **Approve read-only** list
+the commands before you confirm. They include the commands set to ask every time, but not
+the disabled ones.
 
-This option applies to new requests. Blocks and disabled commands still apply.
-Forms and browser sign-ins still need you.
+For unattended use, open **Settings → General** and turn on **Bypass permissions**. Choose
+all agents or one connected agent, for one hour or until Clak quits. The bypass is off each
+time Clak starts. Use it only if you trust the agents and local programs that it covers.
+Clak then approves enabled commands, configuration changes and simple MCP confirmations
+without a question. Agents can add and run local programs.
 
-Use `clak status` to check the mode. If you turn the option off, automatic grants expire.
+A bypass for all agents also approves new connections. A bypass for one agent ends when
+that agent disconnects. Programs that connect still ask you, and so do Clak's settings: that
+agent can't add servers or APIs without a question. The bypass covers only new
+requests. Blocks and disabled commands still apply. Forms and browser sign-ins still need you.
+
+**Status** and the tray show who the bypass covers and the time left. `clak status` tells an
+agent whether the bypass covers it, and for how long.
+When the bypass ends, the permissions that it gave also end.
 Changes that agents already made stay in effect. For a single daemon session, use
 `clak-daemon --bypass-permissions` as described in [Clak on Linux](docs/linux.md).
 
@@ -189,18 +200,18 @@ Changes that agents already made stay in effect. For a single daemon session, us
     <td width="58%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/programs-dark.png">
-        <img alt="The panel's connected programs: Blender, Rhino, QGIS, an MCP server and a REST API, each with the agents using it" src="docs/images/programs-light.png" width="100%">
+        <img alt="The Programs page of the panel: Blender, Photoshop and QGIS on this computer, then two MCP servers, with the agents that use each one" src="docs/images/programs-light.png" width="100%">
       </picture>
     </td>
     <td width="42%" valign="top">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/images/consent-dark.png">
-        <img alt="Clak's question: Claude Code wants to run a new command in Blender; allow only this call, for the agent's session, or approve the command" src="docs/images/consent-light.png" width="100%">
+        <img alt="Clak's question: Claude Code wants to run a new command in Blender; allow this call only, this agent's session, or every agent until the command changes" src="docs/images/consent-light.png" width="100%">
       </picture>
     </td>
   </tr>
   <tr>
-    <td align="center"><sub><b>The panel</b> shows who uses each program.</sub></td>
+    <td align="center"><sub><b>Programs</b> shows what agents can use, and who uses it.</sub></td>
     <td align="center"><sub><b>A request</b> for the first call to a new command.</sub></td>
   </tr>
 </table>

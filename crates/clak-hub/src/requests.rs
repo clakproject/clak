@@ -14,6 +14,7 @@
 use crate::commands::Status;
 use crate::consent::{AgentIdentity, Reply, Scope, Verdict};
 use crate::core::{Asked, Broker, CallTarget, Core, Gone, Progress, outcome};
+use crate::log::LogLine;
 use crate::wire::{Malformed, ToolDef};
 use crate::{flags, texts};
 use clak_wire::json::{self};
@@ -152,12 +153,13 @@ fn refused(verdict: Verdict, what: &str) -> Map<String, Value> {
 
 fn status(cx: &Context) -> Map<String, Value> {
     cx.broker.run(|c| {
-        let bypass = c.bypass.is_some();
+        let bypass = c.bypasses(&cx.agent.key());
         let authorized = bypass || c.session(cx.agent).is_some();
         ok(object(json!({
             "agent": { "name": cx.agent.name, "exe": cx.agent.exe, "pid": cx.agent.pid },
             "authorized": authorized,
             "bypass_permissions": bypass,
+            "bypass_until": if bypass { c.bypass_until() } else { Value::Null },
             "can_ask": c.can_ask(),
             "resources": if authorized { json!(c.app_count()) } else { Value::Null },
         })))
@@ -727,7 +729,9 @@ async fn ask_call(
                     Scope::Approve => {
                         if let Some(cache) = &cache_for {
                             c.commands.approve(cache, shown, "question");
-                            c.log(format!("approved: “{}” of {program}", shown.name));
+                            let line =
+                                LogLine::info(format!("approved: “{}” of {program}", shown.name));
+                            c.log(line.agent(&agent).app(c.app_by_id(&target)));
                         }
                         // Nothing to keep it in: for this session, or it would ask again.
                         // Otherwise the approval alone, which the panel can take back.

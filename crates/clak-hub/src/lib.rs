@@ -11,6 +11,7 @@
 //! The hub asks for permissions, with its own windows: not the agent, and not the program.
 
 pub mod app_channel;
+mod bypass;
 pub mod cli_names;
 pub mod commands;
 pub mod consent;
@@ -19,11 +20,13 @@ pub mod core;
 pub mod elicitation;
 pub mod flags;
 pub mod hub;
+mod log;
 pub mod permissions;
 pub mod requests;
 pub mod texts;
 pub mod wire;
 
+pub use clak_wire::Effect;
 pub use consent::{
     AgentIdentity, Asks, Choices, ConnectorTiming, ConsentKind, ConsentLine, ConsentPrompt,
     ConsentRequest, ConsentTool, Elicitation, Elicited, HubOptions, Platform, QuestionLink, Reply,
@@ -32,4 +35,5 @@ pub use consent::{
 pub use core::{AppConn, Asked, Broker, Core, Gone, Outbox, Progress, failure};
 pub use elicitation::{Form, Page};
 pub use hub::{Hub, LogSink};
+pub use log::{About, LogKind, LogLine, keep as keep_log_line};
 pub use wire::{Malformed, ResourceDef, ToolDef};

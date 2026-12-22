@@ -13,7 +13,7 @@
   <nav id="nav" aria-label="Pages">
     <div class="drag" data-tauri-drag-region></div>
   </nav>
-  <!-- The pages: each one is drawn by its own panel-<id>.js file. -->
+  <!-- The pages: each one is registered by its own panel-<id>.js file. -->
   <main id="pages"></main>
   <div id="readonly" class="readonly hidden">Read-only: the hub runs in another process.</div>
 
@@ -22,11 +22,12 @@
   <script src="panel.js"></script>
   <script src="panel-kit.js"></script>
   <script src="commands.js"></script>
+  <script src="panel-first-run.js"></script>
   <script src="panel-status.js"></script>
-  <script src="panel-apps.js"></script>
   <script src="editors.js"></script>
-  <script src="panel-mcp.js"></script>
-  <script src="panel-apis.js"></script>
+  <script src="panel-program-page.js"></script>
+  <script src="panel-discovery.js"></script>
+  <script src="panel-programs.js"></script>
   <script src="panel-log.js"></script>
   <script src="panel-setup.js"></script>
   <script src="panel-backup.js"></script>

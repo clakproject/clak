@@ -130,7 +130,7 @@
       const summary = e.description ? "  ·  " + e.description.split("\n")[0] : "";
       const item = el("div", { class: "ed-ep" + (selected === r.id ? " selected" : ""), role: "option", "aria-selected": String(r.include), tabindex: "0", title: tip(e) },
         box,
-        el("span", { class: "ed-method" }, e.method),
+        el("span", { class: "ed-method " + e.method.toLowerCase() }, e.method),
         el("div", { class: "ed-ep-text" },
           el("div", { class: "ed-ep-path" }, e.path),
           el("div", { class: "quiet" }, el("span", { class: "ed-ep-name" }, e.name), summary)),

@@ -12,14 +12,14 @@
   const icons = () => window.__DEMO_ICONS__ || {};
 
   const BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender";
-  const RHINO = "/Applications/Rhino 8.app/Contents/MacOS/Rhinoceros";
+  const PHOTOSHOP = "/Applications/Adobe Photoshop 2027/Adobe Photoshop 2027.app/Contents/MacOS/Adobe Photoshop 2027";
   const QGIS = "/Applications/QGIS.app/Contents/MacOS/QGIS";
   const CLAUDE = "/Users/demo/.local/bin/claude";
   const CODEX = "/opt/homebrew/bin/codex";
 
-  const program = (id, app, title, name, origin, tools, since) => ({
+  const program = (id, app, title, name, origin, tools, since, cache = null) => ({
     id, name, base: name, suffix: "", resource: { app, title, instance_id: id, publisher: null },
-    origin, key: null, status: null, since: ago(since), tools, cache: null, health: null,
+    origin, key: null, status: null, since: ago(since), tools, cache, health: null,
   });
   const signedExe = (exe, signer, pid) => ({ exe, signed: "valid", signer, pid });
 
@@ -34,17 +34,17 @@
     ],
     resources: [
       program("r1", "Blender", "pavilion.blend", "blender", signedExe(BLENDER, "Stichting Blender Foundation", 5120),
-        ["scene_info", "list_objects", "set_material", "render_view", "export_gltf"], 120),
-      program("r2", "Rhino 8", "pavilion-structure.3dm", "rhino", signedExe(RHINO, "Robert McNeel & Associates", 5304),
-        ["document_info", "list_layers", "select_objects", "boolean_union", "bake_grasshopper", "export_step"], 96),
+        ["scene_info", "list_objects", "set_material", "render_view", "export_gltf"], 120, "app:a1"),
+      program("r2", "Photoshop", "pavilion-render.psd", "photoshop", signedExe(PHOTOSHOP, "Adobe Inc.", 5304),
+        ["document_info", "layer_image", "run_script", "open_document", "save_document", "export_document"], 96, "app:a2"),
       program("r3", "QGIS", "site-survey.qgz", "qgis", signedExe(QGIS, "QGIS.org", 6011),
-        ["list_layers", "add_layer", "reproject", "run_processing", "export_map"], 30),
+        ["list_layers", "add_layer", "reproject", "run_processing", "export_map"], 30, "app:a3"),
       program("r4", "GitHub", "api.githubcopilot.com", "github",
         { kind: "connector", protocol: "mcp", transport: "http", url: "https://api.githubcopilot.com/mcp/", secure: true, loopback: false },
-        ["search_issues", "create_issue", "get_pull_request", "create_pull_request", "list_commits"], 185),
+        ["search_issues", "create_issue", "get_pull_request", "create_pull_request", "list_commits"], 185, "mcp:c1"),
       program("r5", "Open-Meteo", "api.open-meteo.com", "weather",
         { kind: "connector", protocol: "rest", url: "https://api.open-meteo.com/v1", secure: true, loopback: false },
-        ["forecast", "historical"], 185),
+        ["forecast", "historical"], 185, "api:p1"),
       program("r0", "Clak", "Settings", "settings", { kind: "hub" },
         ["servers", "apis", "show-api", "add-server", "edit-server", "remove-server",
           "add-api", "edit-api", "set-endpoint", "remove-endpoint", "remove-api"], 185),
@@ -60,7 +60,7 @@
     pending: [],
     apps: [
       { key: "a1", exe: BLENDER, name: "Blender", signer: "Stichting Blender Foundation", since: ago(60 * 24 * 9), label: null, command: null },
-      { key: "a2", exe: RHINO, name: "Rhino 8", signer: "Robert McNeel & Associates", since: ago(60 * 24 * 9), label: null, command: null },
+      { key: "a2", exe: PHOTOSHOP, name: "Photoshop", signer: "Adobe Inc.", since: ago(60 * 24 * 9), label: null, command: null },
       { key: "a3", exe: QGIS, name: "QGIS", signer: "QGIS.org", since: ago(60 * 24 * 3), label: null, command: null },
     ],
     connectors: [
@@ -68,7 +68,7 @@
       { id: "c2", name: "Linear", url: "https://mcp.linear.app/mcp", transport: "http", auth: "oauth", enabled: true, state: "connecting", has_token: true, resource_id: null, cli: "linear" },
     ],
     apis: [
-      { id: "p1", name: "Open-Meteo", url: "https://api.open-meteo.com/v1", auth: "none", enabled: true, state: "active", endpoints: 2, resource_id: "r5", cli: "weather" },
+      { id: "p1", name: "Open-Meteo", base_url: "https://api.open-meteo.com/v1", auth: "none", enabled: true, state: "active", endpoints: 2, resource_id: "r5", cli: "weather" },
     ],
     commands: [],
     commands_error: null,
@@ -100,9 +100,9 @@
     ],
     choices: {
       scopes: [
-        { value: "once", label: "Only this call" },
-        { value: "session", label: "This command for this agent’s session" },
-        { value: "approve", label: "Approve this command for Blender" },
+        { value: "once", label: "This call only" },
+        { value: "session", label: "This agent’s session" },
+        { value: "approve", label: "Every agent, until the command changes" },
       ],
       always: null,
       block: "Block Blender for Claude Code",
@@ -140,15 +140,6 @@
   // The events never come: the pages keep what they drew first.
   const listen = () => Promise.resolve(() => {});
   const windowApi = { listen, setSize: () => Promise.resolve(), show: () => Promise.resolve() };
-
-  // ?scroll=<section title>: the page opens scrolled to that section, for a picture of it.
-  const scroll = new URLSearchParams(location.search).get("scroll");
-  if (scroll) {
-    window.addEventListener("load", () => setTimeout(() => {
-      const heading = [...document.querySelectorAll(".section h2")].find((h) => h.textContent === scroll);
-      heading?.parentElement.scrollIntoView({ block: "start" });
-    }, 600));
-  }
 
   window.__TAURI__ = {
     core: { invoke },

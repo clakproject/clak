@@ -9,12 +9,14 @@
 //! in there. The waits (a question to the user, a program's answer) are outside, in
 //! [`Broker::consent`], [`Broker::confirm`] and in whoever waits for an answer.
 
+use crate::bypass::{self, Bypass};
 use crate::commands::{CommandCache, Status};
 use crate::consent::{
     AgentIdentity, Asks, ConsentRequest, Elicitation, Elicited, HubOptions, Reply, Verdict,
 };
+use crate::log::{self, About, LogKind, LogLine};
 use crate::permissions::AppPermissions;
-use crate::wire::{ResourceDef, ToolDef, origin_label, origin_short};
+use crate::wire::{ResourceDef, ToolDef, origin_label, origin_short, still_approved};
 use crate::{cli_names, texts};
 use clak_wire::json::{self, float, new_id, now, quoted, round3};
 use indexmap::IndexMap;
@@ -251,7 +253,9 @@ pub const HISTORY_LIMIT: usize = 500;
 
 impl GrantEntry {
     pub fn approves(&self, tool: &ToolDef) -> bool {
-        self.approved.get(&tool.name) == Some(&tool.digest)
+        self.approved
+            .get(&tool.name)
+            .is_some_and(|approved| still_approved(approved, &tool.digest))
     }
 
     fn record(&mut self, call: CallRecord) {
@@ -378,6 +382,8 @@ struct PendingCall {
     session_key: String,
     grant_id: Option<String>,
     tool: String,
+    /// Whose call it is and on what, for the log.
+    about: About,
     /// What the agent sent, already trimmed, for the call's detail.
     arguments: Value,
     started: f64,
@@ -397,8 +403,7 @@ pub struct Core {
     started: f64,
     token: String,
     can_ask: bool,
-    /// Temporary program connections end with the bypass.
-    pub(crate) bypass: Option<CancellationToken>,
+    bypass: Option<Bypass>,
     denial_memory: std::time::Duration,
     permissions: AppPermissions,
     apps: IndexMap<String, AppConn>,
@@ -412,7 +417,7 @@ pub struct Core {
     blocks: IndexMap<String, Block>,
     /// The programs each agent may use, by its key: the user said yes, for its session.
     uses: Vec<(String, ProgramRef)>,
-    /// "Only this call", answered on the web page: the call it was for, until the agent asks
+    /// "This call only", answered on the web page: the call it was for, until the agent asks
     /// again.
     permits: HashMap<String, Instant>,
     confirms: IndexMap<String, ConsentRequest>,
@@ -441,7 +446,13 @@ impl Core {
                 "ws_port": self.ws_port,
                 "control": self.control,
                 "can_ask": self.can_ask,
-                "bypass_permissions": self.bypass.is_some(),
+                // Only the bypass for everyone; `bypass` has the rest.
+                "bypass_permissions": self.program_bypass().is_some(),
+                "bypass": self.bypass.as_ref().map(|b| json!({
+                    "scope": if b.agent().is_some() { "session" } else { "all" },
+                    "session_id": b.agent().and_then(|key| self.sessions.get(key)).map(|s| s.id.clone()),
+                    "until": b.until(),
+                })),
             },
             "sessions": self.sessions.values().map(|s| json!({
                 "id": s.id,
@@ -466,6 +477,10 @@ impl Core {
                 "status": a.status,
                 "since": float(a.since),
                 "tools": a.tools.iter().map(|t| t.name.clone()).collect::<Vec<_>>(),
+                // Only of the commands that declare one.
+                "effects": a.tools.iter()
+                    .filter_map(|t| Some((t.name.clone(), json!(t.effect?.as_str()))))
+                    .collect::<Map<_, _>>(),
                 "cache": self.cache_key(a).map(|(key, ..)| key),
                 "health": self.health(&a.conn_id),
             })).collect::<Vec<_>>(),
@@ -526,19 +541,19 @@ impl Core {
         }
     }
 
-    pub fn log(&mut self, text: impl Into<String>) {
-        let text = text.into();
-        let item = json!({ "ts": float(now()), "text": text });
-        self.events.push_back(item.clone());
-        if self.events.len() > BACKLOG {
-            self.events.pop_front();
-        }
+    /// A text alone is a line for information, about nobody in particular.
+    pub fn log(&mut self, line: impl Into<LogLine>) {
+        let line = line.into();
+        let session = line.about.agent.as_ref();
+        let session = session.and_then(|a| self.sessions.get(&a.key));
+        let item = line.to_json(now(), session.map(|s| s.id.as_str()));
+        log::keep(&mut self.events, item.clone(), BACKLOG);
         for monitor in self.monitors.values() {
             monitor.send(json!({ "type": "log", "items": [item.clone()] }));
         }
         self.touch();
         if let Some(sink) = &self.sink {
-            let _ = sink.send(text);
+            let _ = sink.send(line.text);
         }
     }
 
@@ -580,24 +595,114 @@ impl Core {
         self.can_ask || self.bypass.is_some()
     }
 
-    /// Only the operator can change this mode. Automatic grants expire with it.
-    pub fn set_bypass_permissions(&mut self, enabled: bool) {
-        if enabled == self.bypass.is_some() {
-            return;
+    /// Whether this agent's requests skip the questions.
+    pub fn bypasses(&self, session_key: &str) -> bool {
+        self.bypass.as_ref().is_some_and(|b| b.covers(session_key))
+    }
+
+    /// As [`Core::bypasses`], for what the agent does with this program: a bypass for one
+    /// agent leaves Clak's own settings to the user.
+    fn bypasses_in(&self, session_key: &str, app: &AppConn) -> bool {
+        self.bypass
+            .as_ref()
+            .is_some_and(|b| b.programs().is_some() || (!app.is_hub() && b.covers(session_key)))
+    }
+
+    /// As [`Core::bypasses_in`], for a command in progress. A bypass for one agent needs to
+    /// know whose command it is.
+    fn bypasses_call(&self, routed: &str) -> bool {
+        self.bypass.as_ref().is_some_and(|b| {
+            b.programs().is_some()
+                || self.calls.get(routed).is_some_and(|call| {
+                    self.apps
+                        .get(&call.conn_id)
+                        .is_some_and(|app| self.bypasses_in(&call.session_key, app))
+                })
+        })
+    }
+
+    /// Set while programs get in without a question: cancelled when they must leave.
+    pub(crate) fn program_bypass(&self) -> Option<CancellationToken> {
+        self.bypass.as_ref()?.programs().cloned()
+    }
+
+    /// When the bypass ends, in seconds since 1970; null without an end or without a bypass.
+    pub(crate) fn bypass_until(&self) -> Value {
+        self.bypass.as_ref().map_or(Value::Null, Bypass::until)
+    }
+
+    /// Requests skip the questions from now on: those of one connected agent (by session id),
+    /// or everyone's, programs included. It takes the place of the bypass there was, and ends
+    /// after `lasts`, or with the hub. Only the operator can ask for it: never offered on the
+    /// control channel.
+    pub fn start_bypass(
+        &mut self,
+        session_id: Option<&str>,
+        lasts: Option<std::time::Duration>,
+    ) -> Result<(), String> {
+        let (scope, whose) = match session_id {
+            Some(id) => {
+                let (key, session) = self
+                    .sessions
+                    .iter()
+                    .find(|(_, s)| s.id == id)
+                    .ok_or("This agent is no longer connected.")?;
+                (bypass::Scope::Agent(key.clone()), session.label())
+            }
+            // The programs already in stay in when only the end changes.
+            None => (
+                bypass::Scope::Everyone(self.program_bypass().unwrap_or_default()),
+                "all agents".to_owned(),
+            ),
+        };
+        self.replace_bypass(Some(Bypass::new(scope, lasts)));
+        let how_long = match lasts {
+            Some(lasts) => format!("for {} min", lasts.as_secs().div_ceil(60)),
+            None => "until Clak quits".to_owned(),
+        };
+        let mut line = LogLine::warn(format!("permission bypass enabled: {whose}, {how_long}"));
+        if let Some(session) = self
+            .bypass
+            .as_ref()
+            .and_then(Bypass::agent)
+            .and_then(|key| self.sessions.get(key))
+        {
+            line = line.agent(&session.agent);
         }
-        if enabled {
-            self.bypass = Some(CancellationToken::new());
-            self.log("permission bypass enabled");
-            return;
+        self.log(line);
+        Ok(())
+    }
+
+    pub fn end_bypass(&mut self) {
+        if self.bypass.is_some() {
+            self.replace_bypass(None);
+            self.log("permission bypass disabled");
         }
-        if let Some(end) = self.bypass.take() {
+    }
+
+    /// Every hub step starts here (see [`Broker::run`]): no decision can use a bypass whose
+    /// time is up. With no requests, the sweep's steps end it.
+    fn expire_bypass(&mut self) {
+        if self.bypass.as_ref().is_some_and(Bypass::is_over) {
+            self.replace_bypass(None);
+            self.log("permission bypass expired");
+        }
+    }
+
+    /// What only the previous bypass allowed ends, unless the next one allows it too.
+    fn replace_bypass(&mut self, next: Option<Bypass>) {
+        let programs = self.program_bypass();
+        self.bypass = next;
+        if let Some(end) = programs
+            && self.program_bypass().is_none()
+        {
             end.cancel();
         }
         let sessions: Vec<_> = self
             .sessions
-            .values()
-            .filter(|s| s.automatic)
-            .map(|s| s.id.clone())
+            .iter()
+            .filter(|(key, s)| s.automatic && !self.bypasses(key))
+            .map(|(_, s)| s.id.clone())
             .collect();
         for id in sessions {
             self.forget_session(Some(&id), "permission bypass ended");
@@ -616,7 +721,6 @@ impl Core {
         for id in grants {
             self.revoke(Some(&id));
         }
-        self.log("permission bypass disabled");
     }
 
     // =====================================================================
@@ -713,6 +817,7 @@ impl Core {
             origin_label(&app.origin),
             if count == 1 { "command" } else { "commands" }
         );
+        let line = LogLine::info(line).app(&app);
         app.send(
             json!({ "type": "registered", "name": app.name, "protocol": clak_wire::PROTOCOL }),
         );
@@ -831,7 +936,7 @@ impl Core {
             if !observed.changed.is_empty() {
                 line.push_str(&format!(" changed {}", quoted(&observed.changed)));
             }
-            self.log(line);
+            self.log(LogLine::info(line).app(self.apps.get(conn_id)));
         }
         self.touch();
     }
@@ -854,6 +959,13 @@ impl Core {
         if let Some(app) = self.apps.get_mut(conn_id) {
             app.key = key;
         }
+    }
+
+    /// The server or API with this id, while it is connected.
+    pub fn service(&self, id: &str) -> Option<&AppConn> {
+        self.apps
+            .values()
+            .find(|a| a.is_connector() && a.resource.instance_id == id)
     }
 
     pub fn app_names(&self) -> Vec<String> {
@@ -896,7 +1008,7 @@ impl Core {
             if !removed.is_empty() {
                 line.push_str(&format!("-{}", quoted(&removed)));
             }
-            self.log(line.trim_end().to_owned());
+            self.log(LogLine::info(line.trim_end()).app(self.apps.get(conn_id)));
         }
         self.touch();
     }
@@ -915,6 +1027,7 @@ impl Core {
             app.name, title, app.resource.title
         );
         app.resource.title = title;
+        let line = LogLine::info(line).app(&*app);
         self.log(line);
         self.touch();
     }
@@ -953,6 +1066,7 @@ impl Core {
                 app.resource.label()
             )
         };
+        let line = LogLine::info(line).app(&*app);
         self.log(line);
         self.touch();
     }
@@ -993,10 +1107,11 @@ impl Core {
         app.suffix = suffix;
         let before = std::mem::replace(&mut app.name, name.clone());
         if before != name {
-            let line = format!(
+            let line = LogLine::info(format!(
                 "program renamed: {before} → {name} = {}",
                 app.resource.label()
-            );
+            ))
+            .app(&*app);
             self.log(line);
         }
         self.touch();
@@ -1032,11 +1147,14 @@ impl Core {
                 outcome::CLOSED,
             );
         }
-        self.log(format!(
-            "program disconnected: {} = {} ({reason})",
-            app.name,
-            app.resource.label()
-        ));
+        self.log(
+            LogLine::warn(format!(
+                "program disconnected: {} = {} ({reason})",
+                app.name,
+                app.resource.label()
+            ))
+            .app(&app),
+        );
         self.touch();
     }
 
@@ -1208,7 +1326,7 @@ impl Core {
         cwd: Option<&str>,
         via: &str,
     ) -> bool {
-        if self.bypass.is_none() {
+        if !self.bypasses(&agent.key()) {
             return self.session(agent).is_some();
         }
         self.connect(agent, cwd, via, true);
@@ -1243,6 +1361,7 @@ impl Core {
             agent.exe.as_deref().unwrap_or("?"),
             agent.pid
         );
+        let line = LogLine::info(line).agent(agent);
         self.sessions.insert(key.clone(), session);
         self.log(line);
         self.touch();
@@ -1259,6 +1378,15 @@ impl Core {
         else {
             return;
         };
+        let why = if reason == "harness_gone" {
+            "process ended"
+        } else {
+            reason
+        };
+        // Logged while the session is still there, which the line names.
+        let session = &self.sessions[&key];
+        let line = LogLine::warn(format!("agent disconnected: {} ({why})", session.label()));
+        self.log(line.agent(&session.agent));
         let session = self.sessions.shift_remove(&key).expect("found above");
         // A block outlives the session the user (or anyone on the channel) disconnects: it
         // ends with the agent's process, which the sweep watches.
@@ -1277,12 +1405,12 @@ impl Core {
         for grant in ended {
             self.end(&grant, reason, &session);
         }
-        let why = if reason == "harness_gone" {
-            "process ended"
-        } else {
-            reason
-        };
-        self.log(format!("agent disconnected: {} ({why})", session.label()));
+        // Its own bypass had nothing else to clean up.
+        if self.bypass.as_ref().and_then(Bypass::agent) == Some(key.as_str()) {
+            self.bypass = None;
+            let line = LogLine::info("permission bypass ended with the agent's session");
+            self.log(line.agent(&session.agent));
+        }
         self.touch();
     }
 
@@ -1313,9 +1441,9 @@ impl Core {
         self.grants.get_mut(grant_id)
     }
 
-    /// An agent can use a program with a grant or while the bypass is active.
+    /// An agent can use a program with a grant or while the bypass covers it.
     pub fn may_use(&self, session_key: &str, app: &AppConn) -> bool {
-        self.bypass.is_some()
+        self.bypasses_in(session_key, app)
             || self
                 .uses
                 .iter()
@@ -1369,6 +1497,7 @@ impl Core {
         let label = session.label();
         app.send(json!({ "type": "granted", "grant_id": grant.id, "harness": label }));
         let line = format!("{label} uses {} ({})", app.name, app.resource.label());
+        let line = LogLine::info(line).agent(&session.agent).app(app);
         let id = grant.id.clone();
         self.grants.insert(id.clone(), grant);
         self.log(line);
@@ -1397,7 +1526,7 @@ impl Core {
         let Some(app) = self.apps.get(conn_id) else {
             return false;
         };
-        self.bypass.is_some() || self.approved(session_key, app, tool)
+        self.bypasses_in(session_key, app) || self.approved(session_key, app, tool)
     }
 
     fn approved(&self, session_key: &str, app: &AppConn, tool: &ToolDef) -> bool {
@@ -1407,7 +1536,7 @@ impl Core {
                 .is_some_and(|g| g.approves(tool))
     }
 
-    /// "Only this call", answered on the web page: the agent's next identical call runs once.
+    /// "This call only", answered on the web page: the agent's next identical call runs once.
     pub fn permit(&mut self, call_key: &str) {
         self.permits
             .insert(call_key.to_owned(), Instant::now() + PERMIT_TTL);
@@ -1471,7 +1600,8 @@ impl Core {
             since: now(),
         };
         self.blocks.insert(block.id.clone(), block);
-        self.log(format!("blocked: {who} can no longer use {label}"));
+        let line = LogLine::err(format!("blocked: {who} can no longer use {label}"));
+        self.log(line.agent(agent).app(self.apps.get(conn_id)));
         self.touch();
     }
 
@@ -1485,10 +1615,12 @@ impl Core {
     /// The user lifts a block: the agent's next call asks again.
     pub fn unblock(&mut self, id: Option<&str>) {
         if let Some(block) = id.and_then(|id| self.blocks.shift_remove(id)) {
-            self.log(format!(
+            let line = format!(
                 "unblocked: {} may ask to use {} again",
                 block.agent.name, block.label
-            ));
+            );
+            let app = self.apps.values().find(|a| block.target.covers(a));
+            self.log(LogLine::info(line).agent(&block.agent).app(app));
             self.touch();
         }
     }
@@ -1588,6 +1720,7 @@ impl Core {
             session.label(),
             app.name
         );
+        let line = LogLine::warn(line).agent(&session.agent).app(app);
         let session_key = grant.session_key.clone();
         let label = session.label();
         // The agent may no longer use the program: on any of its instances, until it asks
@@ -1654,12 +1787,20 @@ impl Core {
             .get(key)
             .map(|p| p.label.clone())
             .unwrap_or_default();
-        self.log(format!(
-            "“{name}” of {label}: {} in the panel",
-            state.as_str()
-        ));
+        let line = format!("“{name}” of {label}: {} in the panel", state.as_str());
+        self.log(LogLine::info(line).app(self.app_by_cache(key)));
         self.settle_calls(None);
         self.touch();
+    }
+
+    /// The connected program whose commands are under this key, if it is only one: of several
+    /// instances none is the one meant.
+    fn app_by_cache(&self, key: &str) -> Option<&AppConn> {
+        let mut apps = self
+            .apps
+            .values()
+            .filter(|a| self.cache_key(a).is_some_and(|(k, ..)| k == key));
+        apps.next().filter(|_| apps.next().is_none())
     }
 
     /// The commands allowed for the session on the program's instances, taken back: one
@@ -1690,13 +1831,14 @@ impl Core {
         let Some(key) = key else {
             return;
         };
-        let count = self.commands.approve_all(key, "panel", Some(shown));
+        let count = self.commands.approve_all(key, "panel", shown);
         let label = self
             .commands
             .get(key)
             .map(|p| p.label.clone())
             .unwrap_or_default();
-        self.log(format!("{label}: {count} commands approved in the panel"));
+        let line = LogLine::info(format!("{label}: {count} commands approved in the panel"));
+        self.log(line.app(self.app_by_cache(key)));
         self.settle_calls(None);
         self.touch();
     }
@@ -1707,7 +1849,8 @@ impl Core {
         if let Some(key) = key {
             self.commands.reset(key);
             self.take_back(key, None);
-            self.log(format!("{key}: approvals reset in the panel"));
+            let line = LogLine::info(format!("{key}: approvals reset in the panel"));
+            self.log(line.app(self.app_by_cache(key)));
             self.touch();
         }
     }
@@ -1881,7 +2024,9 @@ impl Core {
             "arguments": arguments,
             "harness": "You, from Clak's panel",
         }));
-        self.log(format!("{} {}: tried from the panel", app.name, tool.name));
+        let about = About::default().app(app);
+        let line = LogLine::info(format!("{} {}: tried from the panel", app.name, tool.name));
+        self.log(line.about(about.clone()));
         self.calls.insert(
             routed.clone(),
             PendingCall {
@@ -1890,6 +2035,7 @@ impl Core {
                 session_key: String::new(),
                 grant_id: None,
                 tool: tool.name.clone(),
+                about,
                 arguments: kept,
                 started: now(),
                 progress: Progress::default(),
@@ -1969,6 +2115,10 @@ impl Core {
         let session = self.sessions.get(&session_key);
         let label = session.map(SessionEntry::label).unwrap_or_default();
         let app = self.apps.get(&conn_id)?;
+        let mut about = About::default().app(app);
+        if let Some(session) = session {
+            about = about.agent(&session.agent);
+        }
         let routed = new_id("call");
         let (answer, receiver) = oneshot::channel();
         let arguments = Value::Object(arguments.unwrap_or_default());
@@ -1988,6 +2138,7 @@ impl Core {
                 session_key,
                 grant_id: Some(grant_id.to_owned()),
                 tool: tool.name.clone(),
+                about,
                 arguments: kept,
                 started,
                 progress,
@@ -2001,11 +2152,14 @@ impl Core {
         let Some(call) = self.calls.remove(routed) else {
             return;
         };
+        let mut about = call.about;
         if let Some(grant) = call
             .grant_id
             .as_deref()
             .and_then(|id| self.grants.get_mut(id))
         {
+            // Only while the permission lasts can the panel open the call.
+            about = about.call(&grant.id, routed);
             grant.record(CallRecord {
                 id: routed.to_owned(),
                 tool: call.tool.clone(),
@@ -2018,6 +2172,10 @@ impl Core {
                 }),
             });
             self.dirty = true;
+        }
+        // One the user tried from the panel was logged when it started.
+        if call.grant_id.is_some() {
+            self.log(LogLine::finished(about, &call.tool, outcome));
         }
         let _ = call.answer.send(result);
     }
@@ -2065,7 +2223,9 @@ impl Core {
 
     fn record_question(&mut self, asked: &ConsentRequest) {
         self.confirms.insert(asked.id.clone(), asked.clone());
-        self.log(format!("asking the user: {}", asked.title));
+        self.log(
+            LogLine::info(format!("asking the user: {}", asked.title)).about(asked.about.clone()),
+        );
         self.touch();
     }
 
@@ -2110,7 +2270,9 @@ impl Broker {
             started: now(),
             token: clak_wire::json::random_hex(16),
             can_ask: options.consent.is_some(),
-            bypass: options.bypass_permissions.then(CancellationToken::new),
+            bypass: options
+                .bypass_permissions
+                .then(|| Bypass::new(bypass::Scope::Everyone(CancellationToken::new()), None)),
             denial_memory: options.denial_memory,
             permissions,
             apps: IndexMap::new(),
@@ -2150,6 +2312,7 @@ impl Broker {
     /// One whole hub step. At the end, if the state changed, watchers receive a snapshot.
     pub fn run<T>(&self, step: impl FnOnce(&mut Core) -> T) -> T {
         let mut core = self.lock();
+        core.expire_bypass();
         let result = step(&mut core);
         core.publish();
         result
@@ -2300,7 +2463,9 @@ impl Broker {
                 return Start::Now(Verdict::Denied);
             }
             if !c.can_ask {
-                c.log("consent is needed, but this hub has no interface to ask for it");
+                let about = build(new_id("ask"), c).about;
+                let line = "consent is needed, but this hub has no interface to ask for it";
+                c.log(LogLine::warn(line).about(about));
                 return Start::Now(Verdict::NoPrompt);
             }
             let mut ask = None;
@@ -2308,7 +2473,8 @@ impl Broker {
                 let request = build(new_id("ask"), c);
                 let (done, _) = watch::channel(None);
                 let cancel = CancellationToken::new();
-                c.log(format!("asking the user: {}", request.title));
+                let line = LogLine::info(format!("asking the user: {}", request.title));
+                c.log(line.about(request.about.clone()));
                 ask = Some((request.clone(), cancel.clone()));
                 c.pending.insert(
                     key.to_owned(),
@@ -2415,13 +2581,14 @@ impl Broker {
                 limit.cancel();
             });
             let title = request.title.clone();
+            let about = request.about.clone();
             let id = request.id.clone();
             let answer = tokio::select! {
                 answer = prompt.ask(request, cancel.clone()) => Some(answer),
                 _ = cancel.cancelled() => None,
             };
             timer.abort();
-            let (verdict, reply) = verdict_of(&broker, answer, &cancel);
+            let (verdict, reply) = verdict_of(&broker, answer, &cancel, &about);
             let done = broker.run(|c| {
                 // Another answer may have settled it already (see `settle_calls`).
                 if c.pending.get(&key).is_none_or(|p| p.request.id != id) {
@@ -2443,20 +2610,18 @@ impl Broker {
                     .map(|r| crate::consent::Choices::allowed(pending.request.choices.as_ref(), r));
                 match (verdict, reply) {
                     (Verdict::Allowed | Verdict::Blocked, Some(reply)) => {
-                        c.log(format!(
-                            "{}: {title}",
-                            if verdict == Verdict::Blocked {
-                                "blocked"
-                            } else {
-                                "allowed"
-                            }
-                        ));
+                        let (kind, word) = if verdict == Verdict::Blocked {
+                            (LogKind::Err, "blocked")
+                        } else {
+                            (LogKind::Info, "allowed")
+                        };
+                        c.log(LogLine::new(kind, format!("{word}: {title}")).about(about));
                         if let Some(allow) = pending.allow.take() {
                             allow(c, reply);
                         }
                     }
                     (Verdict::Denied, _) => {
-                        c.log(format!("denied: {title}"));
+                        c.log(LogLine::err(format!("denied: {title}")).about(about));
                         // One per call asked (its arguments too), and one for any call of the
                         // command: the old ones go.
                         let now = Instant::now();
@@ -2466,7 +2631,7 @@ impl Broker {
                             c.denied.insert(call.command_key(), now + c.denial_memory);
                         }
                     }
-                    _ => c.log(format!("no answer: {title}")),
+                    _ => c.log(LogLine::warn(format!("no answer: {title}")).about(about)),
                 }
                 c.touch();
                 Some((pending, verdict))
@@ -2493,9 +2658,6 @@ impl Broker {
         cancel: &CancellationToken,
     ) -> Verdict {
         let started = self.run(|c| {
-            if !c.can_elicit() {
-                return Break(Verdict::NoPrompt);
-            }
             let caller = c.caller_of(routed);
             let asked = build(
                 new_id("ask"),
@@ -2503,12 +2665,16 @@ impl Broker {
                 caller.as_ref().and_then(|(_, cwd)| cwd.as_deref()),
                 c,
             );
-            if c.bypass.is_some() {
+            if c.bypasses_call(routed) {
                 if cancel.is_cancelled() || self.stopping().is_cancelled() {
                     return Break(Verdict::NoAnswer);
                 }
-                c.log(format!("permission bypass allowed {}", asked.title));
+                let line = LogLine::info(format!("permission bypass allowed {}", asked.title));
+                c.log(line.about(asked.about));
                 return Break(Verdict::Allowed);
+            }
+            if !c.can_ask {
+                return Break(Verdict::NoPrompt);
             }
             c.record_question(&asked);
             let (is_hub, name) = c
@@ -2537,25 +2703,28 @@ impl Broker {
             },
         );
 
-        let mut open = self.open_question(&request.id, cancel);
+        let mut open = self.open_question(&request, cancel);
         let prompt = self.0.options.consent.clone().expect("can_ask checked");
-        let title = request.title.clone();
         let asking = tokio::spawn(prompt.ask(request, open.limit.clone()));
         let answer = tokio::select! {
             answer = asking => Some(answer.unwrap_or_else(|e| Err(e.to_string()))),
             _ = open.limit.cancelled() => None,
         };
-        let verdict = match verdict_of(self, answer, &open.limit).0 {
+        let verdict = match verdict_of(self, answer, &open.limit, &open.about).0 {
             Verdict::Blocked => Verdict::Denied,
             verdict => verdict,
         };
         open.close(
             match verdict {
+                Verdict::Allowed => LogKind::Info,
+                Verdict::Denied => LogKind::Err,
+                _ => LogKind::Warn,
+            },
+            match verdict {
                 Verdict::Allowed => "confirmed",
                 Verdict::Denied => "canceled",
                 _ => "no answer",
             },
-            &title,
         );
         progress.tell(
             if verdict == Verdict::Allowed {
@@ -2603,13 +2772,16 @@ impl Broker {
                 caller.as_ref().and_then(|(_, cwd)| cwd.as_deref()),
                 &names,
             );
-            if c.bypass.is_some()
+            // It may come from any of these commands: the bypass must cover them all.
+            if c.bypasses_call(routed)
+                && others.iter().all(|other| c.bypasses_call(other))
                 && matches!(&asked.asks, Some(Asks::Form(form)) if form.fields.is_empty())
             {
                 if cancel.is_cancelled() || self.stopping().is_cancelled() {
                     return Break(Elicitation::NoAnswer);
                 }
-                c.log(format!("permission bypass confirmed {}", asked.title));
+                let line = LogLine::info(format!("permission bypass confirmed {}", asked.title));
+                c.log(line.about(asked.about));
                 return Break(Elicitation::Accepted(Map::new()));
             }
             if !c.can_ask {
@@ -2652,9 +2824,8 @@ impl Broker {
             },
         );
 
-        let open = self.open_question(&request.id, cancel);
+        let open = self.open_question(&request, cancel);
         let prompt = self.0.options.consent.clone().expect("can_ask checked");
-        let title = request.title.clone();
         let asking = tokio::spawn(prompt.elicit(request, open.limit.clone()));
         let finished = async {
             match done {
@@ -2668,7 +2839,7 @@ impl Broker {
             _ = finished => {
                 // The interface withdraws the question: it no longer needs an answer.
                 open.limit.cancel();
-                return self.elicited(open, &title, progress, Elicitation::Completed, page, wait, form.is_some());
+                return self.elicited(open, progress, Elicitation::Completed, page, wait, form.is_some());
             }
         };
         let withdrawn = open.limit.is_cancelled();
@@ -2677,7 +2848,8 @@ impl Broker {
                 Some(form) => match form.check(&content) {
                     Ok(content) => Elicitation::Accepted(content),
                     Err(problem) => {
-                        self.run(|c| c.log(format!("the form came back unfit: {problem}")));
+                        let line = LogLine::err(format!("the form came back unfit: {problem}"));
+                        self.run(|c| c.log(line.about(open.about.clone())));
                         Elicitation::Cancelled
                     }
                 },
@@ -2686,20 +2858,18 @@ impl Broker {
             Some(Ok(Elicited::Declined)) if !withdrawn => Elicitation::Declined,
             Some(Ok(Elicited::Cancelled)) if !withdrawn => Elicitation::Cancelled,
             Some(Err(problem)) => {
-                self.run(|c| c.log(format!("the question couldn't be shown: {problem}")));
+                self.run(|c| c.log(not_shown(&problem).about(open.about.clone())));
                 Elicitation::NoAnswer
             }
             _ => Elicitation::NoAnswer,
         };
-        self.elicited(open, &title, progress, outcome, page, wait, form.is_some())
+        self.elicited(open, progress, outcome, page, wait, form.is_some())
     }
 
     /// A server's question has an outcome: the list, the log and the agent know.
-    #[allow(clippy::too_many_arguments)]
     fn elicited(
         &self,
         mut open: OpenQuestion,
-        title: &str,
         progress: Progress,
         outcome: Elicitation,
         page: bool,
@@ -2715,7 +2885,12 @@ impl Broker {
             Elicitation::Cancelled => "closed",
             _ => "no answer",
         };
-        open.close(word, title);
+        let kind = match &outcome {
+            Elicitation::Accepted(_) | Elicitation::Completed => LogKind::Info,
+            Elicitation::Declined => LogKind::Err,
+            _ => LogKind::Warn,
+        };
+        open.close(kind, word);
         let (stage, text) = match (&outcome, page, wait) {
             (Elicitation::Accepted(_), true, true) | (Elicitation::Completed, _, _) => (
                 "allowed",
@@ -2752,7 +2927,7 @@ impl Broker {
     /// A question that holds for one command is open: its time limit runs, and it is in the
     /// list until [`OpenQuestion::close`]. The interface asks in a task of its own, with the
     /// limit: if whoever waits goes away first, it still sees the question withdrawn.
-    fn open_question(&self, id: &str, cancel: &CancellationToken) -> OpenQuestion {
+    fn open_question(&self, request: &ConsentRequest, cancel: &CancellationToken) -> OpenQuestion {
         let limit = CancellationToken::new();
         let (watch_cancel, watch_stop, watch_limit) =
             (cancel.clone(), self.stopping(), limit.clone());
@@ -2768,7 +2943,9 @@ impl Broker {
         });
         OpenQuestion {
             broker: self.clone(),
-            id: id.to_owned(),
+            id: request.id.clone(),
+            title: request.title.clone(),
+            about: request.about.clone(),
             limit,
             closed: false,
         }
@@ -2780,17 +2957,20 @@ impl Broker {
 struct OpenQuestion {
     broker: Broker,
     id: String,
+    title: String,
+    about: About,
     limit: CancellationToken,
     closed: bool,
 }
 
 impl OpenQuestion {
-    fn close(&mut self, word: &str, title: &str) {
+    fn close(&mut self, kind: LogKind, word: &str) {
         self.closed = true;
         self.limit.cancel();
         self.broker.run(|c| {
             c.confirms.shift_remove(&self.id);
-            c.log(format!("{word}: {title}"));
+            let line = LogLine::new(kind, format!("{word}: {}", self.title));
+            c.log(line.about(self.about.clone()));
             c.touch();
         });
     }
@@ -2810,6 +2990,10 @@ impl Drop for OpenQuestion {
     }
 }
 
+fn not_shown(problem: &str) -> LogLine {
+    LogLine::err(format!("the question couldn't be shown: {problem}"))
+}
+
 /// What a window's answer means, and the reply when it is the user's. A «no» that came
 /// because the question was withdrawn (the asker went away, time ran out, another answer
 /// covered it) is not a «no» from the user.
@@ -2817,13 +3001,14 @@ fn verdict_of(
     broker: &Broker,
     answer: Option<Result<Reply, String>>,
     cancel: &CancellationToken,
+    about: &About,
 ) -> (Verdict, Option<Reply>) {
     match answer {
         Some(Ok(reply @ Reply::Allow { .. })) => (Verdict::Allowed, Some(reply)),
         Some(Ok(Reply::Block)) if !cancel.is_cancelled() => (Verdict::Blocked, Some(Reply::Block)),
         Some(Ok(_)) if !cancel.is_cancelled() => (Verdict::Denied, Some(Reply::Deny)),
         Some(Err(problem)) => {
-            broker.run(|c| c.log(format!("the question couldn't be shown: {problem}")));
+            broker.run(|c| c.log(not_shown(&problem).about(about.clone())));
             (Verdict::NoAnswer, None)
         }
         _ => (Verdict::NoAnswer, None),

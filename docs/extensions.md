@@ -170,6 +170,11 @@ capable but literal colleague.
 - **Stable text.** The user's approval covers each command's exact name, description and
   schema. Changing them asks every agent again, so keep counts, file names and other
   changing data out of descriptions.
+- **Declared effects.** Set `effect` to `read-only` for a command that changes nothing and to
+  `destructive` for one that can delete or overwrite. Leave it out when neither is certain.
+  Clak shows the user what you declare, and can approve your read-only commands together.
+  A command approved as `read-only` asks again if you remove the declaration
+  ([protocol](protocol.md), section 6).
 - **Active commands.** Declare everything in `tools` and use `active` to say what makes
   sense now (no selection, no `delete_selection`). Update it with `tools_changed`.
 

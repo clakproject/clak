@@ -2,6 +2,7 @@
 //! to describe where it comes from. No object serialization: JSON trees, so what a program
 //! declares crosses the hub intact.
 
+use clak_wire::Effect;
 use clak_wire::json::{self};
 use regex::Regex;
 use serde_json::{Map, Value, json};
@@ -130,13 +131,33 @@ impl ResourceDef {
 /// A command as the program declared it. The digest covers name, description and schema
 /// verbatim: the description ends up in the model's context, so even a comma is attack
 /// surface, and a rule the program can get around with a synonym is not a rule. It is the
-/// whole fingerprint, kept on disk with the commands the user approved (`commands`).
+/// whole fingerprint, kept on disk with the commands the user approved (`commands`). A
+/// declared effect follows it after a colon (see [`still_approved`]): two versions are the
+/// same one only if they also declare the same.
 #[derive(Debug, Clone)]
 pub struct ToolDef {
     pub name: String,
     pub description: String,
     json: Value,
     pub digest: String,
+    /// What the program says the command does; none: it doesn't say.
+    pub effect: Option<Effect>,
+}
+
+/// Whether what the user approved (`approved`, a digest) still covers the command as it is
+/// `now`. The definition must be the same; the effect matters only if the user approved a
+/// command declared read-only, and it no longer is. So an approval from before effects were
+/// kept, or of a command that said nothing, holds when the program starts to declare one.
+pub fn still_approved(approved: &str, now: &str) -> bool {
+    fn parts(digest: &str) -> (&str, Option<Effect>) {
+        match digest.split_once(':') {
+            Some((definition, effect)) => (definition, Effect::parse(effect)),
+            None => (digest, None),
+        }
+    }
+    let ((before, effect_before), (after, effect_after)) = (parts(approved), parts(now));
+    before == after
+        && (effect_before != Some(Effect::ReadOnly) || effect_after == Some(Effect::ReadOnly))
 }
 
 static TOOL_NAME: LazyLock<Regex> =
@@ -152,7 +173,26 @@ impl ToolDef {
             description: description.to_owned(),
             json,
             digest,
+            effect: None,
         }
+    }
+
+    /// The same command with the effect its program declares.
+    pub fn with_effect(self, effect: Option<Effect>) -> ToolDef {
+        if self.effect == effect {
+            return self;
+        }
+        let mut tool = ToolDef::new(
+            &self.name,
+            &self.description,
+            self.json["input_schema"].clone(),
+        );
+        if let Some(effect) = effect {
+            tool.digest = format!("{}:{}", tool.digest, effect.as_str());
+            tool.json["effect"] = json!(effect.as_str());
+            tool.effect = Some(effect);
+        }
+        tool
     }
 
     /// The parameter schema. To read, not to modify: it is part of the digest.
@@ -178,7 +218,12 @@ impl ToolDef {
             Some(Value::Object(s)) => Value::Object(s.clone()),
             _ => return Err(Malformed::type_error("“input_schema” must be an object")),
         };
-        Ok(ToolDef::new(name, description, schema))
+        // An effect this version doesn't know is one the program didn't declare.
+        let effect = d
+            .get("effect")
+            .and_then(Value::as_str)
+            .and_then(Effect::parse);
+        Ok(ToolDef::new(name, description, schema).with_effect(effect))
     }
 }
 
@@ -350,6 +395,34 @@ mod tests {
         assert_eq!(tool.digest, same.digest);
         let other = ToolDef::from_json(&json!({"name":"a","description":"d."})).unwrap();
         assert_ne!(tool.digest, other.digest);
+    }
+
+    #[test]
+    fn an_effect_is_part_of_the_version_and_an_unknown_one_is_none() {
+        let tool = |effect: Value| {
+            ToolDef::from_json(&json!({"name":"a","description":"d","effect":effect})).unwrap()
+        };
+        let silent = ToolDef::from_json(&json!({"name":"a","description":"d"})).unwrap();
+        for odd in [json!(null), json!("harmless"), json!(true)] {
+            let odd = tool(odd);
+            assert_eq!((odd.effect, &odd.digest), (None, &silent.digest));
+            assert_eq!(odd.to_json(), silent.to_json());
+        }
+        let (reads, deletes) = (tool(json!("read-only")), tool(json!("destructive")));
+        assert_eq!(reads.effect, Some(Effect::ReadOnly));
+        assert_eq!(reads.to_json()["effect"], "read-only");
+        assert_ne!(reads.digest, silent.digest);
+        assert_ne!(reads.digest, deletes.digest);
+
+        // Only a declaration the user relied on, and gone, ends the approval.
+        assert!(still_approved(&silent.digest, &reads.digest));
+        assert!(still_approved(&silent.digest, &deletes.digest));
+        assert!(still_approved(&deletes.digest, &silent.digest));
+        assert!(still_approved(&reads.digest, &reads.digest));
+        assert!(!still_approved(&reads.digest, &silent.digest));
+        assert!(!still_approved(&reads.digest, &deletes.digest));
+        let other = ToolDef::from_json(&json!({"name":"a","description":"d."})).unwrap();
+        assert!(!still_approved(&silent.digest, &other.digest));
     }
 
     #[test]

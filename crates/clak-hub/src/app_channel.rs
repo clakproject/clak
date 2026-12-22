@@ -7,6 +7,7 @@
 
 use crate::consent::{Reply, Verdict};
 use crate::core::{Broker, Outbox};
+use crate::log::LogLine;
 use crate::permissions::AppPermissions;
 use crate::texts;
 use crate::wire::{self, Malformed, ResourceDef, ToolDef};
@@ -156,7 +157,10 @@ async fn serve(stream: TcpStream, broker: Broker, stop: CancellationToken) {
             Ok(Flow::Drop) => break,
             Err(e) => {
                 broker.run(|c| {
-                    c.log(format!("malformed message from the app: {}", e.repr()));
+                    let line =
+                        LogLine::err(format!("malformed message from the app: {}", e.repr()));
+                    let line = line.app(app.as_deref().and_then(|id| c.app_by_id(id)));
+                    c.log(line);
                     outbox.send(error(&format!("malformed message: {}", e.text())));
                 });
                 break;
@@ -352,7 +356,7 @@ async fn admit(
             .ok()
             .flatten();
     let (known, bypass) =
-        broker.run(|c| (c.permissions().allows(key.as_deref()), c.bypass.clone()));
+        broker.run(|c| (c.permissions().allows(key.as_deref()), c.program_bypass()));
     if known {
         return Some((key, false));
     }
