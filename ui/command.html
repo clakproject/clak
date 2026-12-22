@@ -11,16 +11,17 @@
   <div class="titlebar" data-tauri-drag-region></div>
   <main id="content">
     <header>
-      <h1><span id="name" class="name selectable"></span><span id="tag" class="tag hidden"></span></h1>
+      <h1><span id="name" class="name selectable"></span><span id="tag" class="badge warn hidden"></span></h1>
       <p id="context" class="quiet"></p>
+      <p id="effect" class="hidden"></p>
     </header>
     <section id="changes-block" class="hidden">
       <h2>Changes since approval</h2>
-      <dl id="changes" class="card lines"></dl>
+      <dl id="changes" class="card facts"></dl>
     </section>
     <section id="arguments-block" class="hidden">
       <h2>Arguments <span class="count">sent by the agent</span></h2>
-      <dl id="arguments" class="card lines code"></dl>
+      <dl id="arguments" class="card facts code"></dl>
     </section>
     <section id="description-block" class="hidden">
       <h2>Description</h2>
@@ -28,7 +29,7 @@
     </section>
     <section id="parameters-block" class="hidden">
       <h2>Parameters</h2>
-      <dl id="parameters" class="card lines named"></dl>
+      <dl id="parameters" class="card facts named"></dl>
     </section>
   </main>
   <script src="clak.js"></script>

@@ -126,6 +126,10 @@ async fn the_panel_reads_commands_descriptions_and_parameters_without_asking_per
         Arc::new(|_, _| Box::pin(async { Answer::Text("[]".to_owned()) })),
         Some(schema.clone()),
     );
+    server.with(|s| {
+        s.annotations
+            .insert("issues_list".into(), json!({"readOnlyHint": true}))
+    });
     let hub = TestHub::start().await;
     let entry = hub
         .connectors
@@ -144,6 +148,7 @@ async fn the_panel_reads_commands_descriptions_and_parameters_without_asking_per
         "Lists the issues of a project.\nReturns at most 50 rows."
     );
     assert_eq!(tool["input_schema"], schema);
+    assert_eq!(tool["effect"], "read-only");
     assert_eq!(hub.prompt.count(), 0); // the panel is watching: no question to the user
     assert_eq!(
         hub.hub()
@@ -1119,7 +1124,7 @@ async fn a_revoked_sign_in_is_redone_from_the_panel_with_the_same_client() {
     assert!(is_error(&failed));
     assert_eq!(
         content(&failed),
-        "Fake needs the user to sign in again: ask them to open Clak, MCP tab, and choose Sign in on Fake."
+        "Fake needs the user to sign in again: ask them to open Clak, Programs tab, and choose Sign in on Fake."
     );
     let state = hub.connector(&entry.id, phase::SIGN_IN_REQUIRED).await;
     assert!(

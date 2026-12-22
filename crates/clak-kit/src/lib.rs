@@ -33,6 +33,8 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::Message;
 
+pub use clak_wire::Effect;
+
 /// The result of a command: text or JSON, or an error to tell the agent.
 pub type ToolResult = Result<Value, String>;
 
@@ -65,6 +67,7 @@ struct Entry {
     name: String,
     description: String,
     schema: Value,
+    effect: Option<Effect>,
     handler: Handler,
 }
 
@@ -205,6 +208,7 @@ impl LiveResource {
             name: name.to_owned(),
             description: description.to_owned(),
             schema: schema.unwrap_or_else(|| json!({ "type": "object", "properties": {} })),
+            effect: None,
             handler: Arc::new(move |arguments| Box::pin(handler(arguments))),
         };
         let mut state = self.state();
@@ -216,6 +220,15 @@ impl LiveResource {
             state.active.insert(name.to_owned());
         } else {
             state.active.remove(name);
+        }
+    }
+
+    /// Optional: what a declared command does to the user's things. The hub shows it as the
+    /// program's claim: it helps the user decide, and approves nothing. Declaring the
+    /// command again takes it away. After connecting, [`LiveResource::publish`] is needed.
+    pub fn set_effect(&self, name: &str, effect: Option<Effect>) {
+        if let Some(tool) = self.state().tools.iter_mut().find(|t| t.name == name) {
+            tool.effect = effect;
         }
     }
 
@@ -484,7 +497,15 @@ fn panic_text(join: tokio::task::JoinError) -> String {
 
 fn describe<'a>(tools: impl Iterator<Item = &'a Entry>) -> Value {
     Value::Array(
-        tools.map(|t| json!({ "name": t.name, "description": t.description, "input_schema": t.schema })).collect(),
+        tools
+            .map(|t| {
+                let mut tool = json!({ "name": t.name, "description": t.description, "input_schema": t.schema });
+                if let Some(effect) = t.effect {
+                    tool["effect"] = json!(effect.as_str());
+                }
+                tool
+            })
+            .collect(),
     )
 }
 

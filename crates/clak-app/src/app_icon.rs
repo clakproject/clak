@@ -1,7 +1,8 @@
 //! The real icons of programs and agents, for the panel and the tray flyout: the icon of the
 //! executable on Windows, the icon of the outermost `.app` bundle on the Mac (a helper inside
 //! an app, like Blender's Python or the `claude` inside Claude.app, gets the icon of the app
-//! the user recognizes). A program without an icon of its own gets none, and the page keeps
+//! the user recognizes). A command-line agent has none: it gets the one of its maker's desktop
+//! app, if that is installed. Any other program without an icon gets none, and the page keeps
 //! its symbol: better than the generic one.
 //!
 //! Each icon is read once per path and size, off the main thread, and reaches the page as a
@@ -9,7 +10,7 @@
 
 use base64::Engine;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 /// The icons already read, by size and path; `None` for a program without one.
@@ -64,11 +65,64 @@ fn read(path: &Path, size: u32) -> Option<String> {
     if !path.is_absolute() || !path.exists() {
         return None;
     }
-    let png = png_of(path, size)?;
+    let png = png_of(path, size).or_else(|| png_of(&desktop_app(path)?, size))?;
     Some(format!(
         "data:image/png;base64,{}",
         base64::engine::general_purpose::STANDARD.encode(png)
     ))
+}
+
+/// The desktop app of whoever makes the command-line agent at `path`. The maker is the one who
+/// signed the file, not what the file is called: another program can't borrow the icon with a
+/// name.
+fn desktop_app(path: &Path) -> Option<PathBuf> {
+    let signature = clak_platform::signature_of(path.to_str()?);
+    if signature.signed != "valid" {
+        return None;
+    }
+    let apps = desktop_apps_of(&signature.signer?)?;
+    app_folders()
+        .iter()
+        .flat_map(|folder| apps.iter().map(move |app| folder.join(app)))
+        .find(|app| app.exists())
+}
+
+/// The desktop apps of the agents' makers, the closest to the agent first. The signer is
+/// written slightly differently on Windows ("Anthropic, PBC") and on the Mac.
+fn desktop_apps_of(signer: &str) -> Option<&'static [&'static str]> {
+    const MAKERS: [(&str, &[&str]); 2] = if cfg!(windows) {
+        [
+            ("Anthropic", &["AnthropicClaude\\claude.exe"]),
+            ("OpenAI", &[]),
+        ]
+    } else {
+        [
+            ("Anthropic", &["Claude.app"]),
+            ("OpenAI", &["Codex.app", "ChatGPT.app"]),
+        ]
+    };
+    MAKERS
+        .iter()
+        .find(|(maker, _)| {
+            signer
+                .strip_prefix(maker)
+                .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric))
+        })
+        .map(|(_, apps)| *apps)
+}
+
+/// Where the desktop apps are installed.
+fn app_folders() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .into_iter()
+            .collect()
+    } else {
+        std::iter::once(PathBuf::from("/Applications"))
+            .chain(std::env::home_dir().map(|home| home.join("Applications")))
+            .collect()
+    }
 }
 
 #[cfg(windows)]
@@ -218,8 +272,8 @@ mod windows {
 /// On the Mac: the `.icns` of the outermost app bundle, turned into a PNG by `sips`.
 /// The outermost `.app` the executable lives in: the app the user recognizes.
 #[cfg(target_os = "macos")]
-pub fn bundle_of(path: &Path) -> Option<std::path::PathBuf> {
-    let mut bundle = std::path::PathBuf::new();
+pub fn bundle_of(path: &Path) -> Option<PathBuf> {
+    let mut bundle = PathBuf::new();
     for part in path.components() {
         bundle.push(part);
         if part.as_os_str().to_string_lossy().ends_with(".app") {
@@ -243,7 +297,7 @@ fn plist_value(bundle: &Path, name: &str) -> Option<String> {
 
 /// The executable an app bundle starts: what the hub sees connect.
 #[cfg(target_os = "macos")]
-pub fn executable_in(bundle: &Path) -> Option<std::path::PathBuf> {
+pub fn executable_in(bundle: &Path) -> Option<PathBuf> {
     let exe = bundle
         .join("Contents")
         .join("MacOS")
@@ -316,6 +370,18 @@ mod tests {
 #[cfg(all(test, target_os = "macos"))]
 mod mac_tests {
     use super::*;
+
+    #[test]
+    fn only_a_known_maker_lends_the_icon_of_its_app() {
+        assert_eq!(desktop_apps_of("Anthropic PBC"), Some(&["Claude.app"][..]));
+        assert_eq!(
+            desktop_apps_of("OpenAI OpCo, LLC"),
+            Some(&["Codex.app", "ChatGPT.app"][..])
+        );
+        assert_eq!(desktop_apps_of("OpenAIry Ltd"), None);
+        // Signed, but by nobody who makes an agent.
+        assert_eq!(desktop_app(Path::new("/bin/ls")), None);
+    }
 
     #[test]
     fn an_app_starts_the_executable_its_info_names() {

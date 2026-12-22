@@ -58,9 +58,6 @@
 
   // The question arrives in its window as the window opens.
   Clak.enter(document.body, { rise: 6 });
-  const purpose = { call: "Command request", session: "Agent connection", app: "Application connection",
-    use: "Program access", change: "Configuration change", confirm: "Server request" };
-  $("purpose").textContent = purpose[kind] || "Permission request";
   const message = kind === "change" || kind === "confirm";
   $("heading").textContent = message ? request.title : request.question || request.title;
   $("question").textContent = message ? request.question : "";
@@ -69,56 +66,67 @@
     $("warning").classList.remove("hidden");
   }
 
+  // The commands marked as destructive: by name, or the list would hide it.
+  const destructive = tools.filter((t) => t.effect === "destructive").map((t) => t.name);
+  if (destructive.length) {
+    const more = destructive.length - 5;
+    $("destructive").textContent = kind === "call" ? Clak.effectSays("destructive")
+      : `Marked as destructive: ${destructive.slice(0, 5).join(", ")}${more > 0 ? ` and ${more} more` : ""}. ${destructive.length === 1 ? "It" : "They"} can delete or overwrite data.`;
+    $("destructive").classList.remove("hidden");
+  }
+
   // The signature as a badge: who signed, in green; anything else, in amber.
   const signature = (text) => {
     if (!text) return null;
     const signer = text.startsWith("signed by ") ? text.slice("signed by ".length) : null;
     const good = signer || text === "signed";
-    return el("span", { class: "sig " + (good ? "ok" : "warn"), title: good ? "Signed by" : "Signature" }, signer || text);
+    return el("span", { class: "badge " + (good ? "ok" : "warn"), title: good ? "Signed by" : "Signature" }, `${good ? "✓ " : ""}${signer || text}`);
   };
 
   /// One party of the question: its icon, its name, the signature and one line about it.
   /// A program that runs in Java or Python says so: the signature is the runtime's.
-  const party = (caption, name, exe, sig, detail, tint) => {
-    // Until the real icon arrives, and for whoever has none: the initial on a colored tile.
-    const icon = el("span", { class: "party-icon", style: `--tint:${tint}` }, String(name || "?").trim().charAt(0).toUpperCase());
-    if (isPath(exe)) Clak.withIcon(icon, exe, 32);
+  const party = (caption, name, exe, sig, detail) => {
+    // Until the real icon arrives, and for whoever has none: its initials.
+    const icon = Clak.withIcon(Clak.initials(name, 40), isPath(exe) ? exe : null, 40);
     const runtime = isPath(exe) ? Clak.runtime(exe) : null;
     return el("div", { class: "party" },
-      icon,
+      el("div", { class: "party-icon" }, icon),
       el("div", { class: "party-lines" },
-        el("div", { class: "caption" }, caption),
-        el("div", { class: "party-name" }, el("strong", { title: name }, name),
-          runtime ? el("span", { class: "sig runtime", title: `Runs in ${runtime}` }, runtime) : null, signature(sig)),
-        detail ? el("div", { class: "quiet ellipsis", title: detail }, detail) : null));
+        el("div", { class: "quiet" }, caption),
+        el("strong", { title: name }, name),
+        detail ? el("div", { class: "quiet party-detail", title: detail }, detail) : null,
+        runtime || sig ? el("div", { class: "party-marks" },
+          runtime ? el("span", { class: "badge", title: `Runs in ${runtime}` }, runtime) : null, signature(sig)) : null));
   };
 
   const agentExe = value(who, "Executable");
   const folder = value(who, "Folder")?.replace(/ \(declared\)$/, "");
   const agentRow = () =>
     party("Agent", value(who, "Agent") || "Agent", agentExe, value(who, "Signature"),
-      folder ? `in ${folder}` : isPath(agentExe) ? file(agentExe) : agentExe, "#ff9500");
+      folder ? `in ${folder}` : isPath(agentExe) ? file(agentExe) : agentExe);
 
   const rows = [];
   if (kind === "app") {
     // A program connecting: it is the one asking.
     rows.push(party("Program", value(what, "Program") || request.title, agentExe, value(who, "Signature"),
-      isPath(agentExe) ? file(agentExe) : agentExe, "#007aff"));
+      isPath(agentExe) ? file(agentExe) : agentExe));
   } else {
     if (who.length) rows.push(agentRow());
     if (kind === "change") {
       // The change itself, line by line: it is what is being decided.
-      const dl = el("dl", { class: "lines change" });
+      const dl = el("dl", { class: "facts change" });
       for (const line of what) dl.append(el("dt", null, line.label), el("dd", { class: "selectable" }, line.value));
       if (what.length) rows.push(dl);
     } else if (value(what, "Program")) {
       const service = value(what, "Service");
       const exe = value(what, "Executable");
       rows.push(party(kind === "confirm" ? "Server" : "Program", value(what, "Program"), exe, null,
-        service || (isPath(exe) ? file(exe) : exe), "#007aff"));
+        service || (isPath(exe) ? file(exe) : exe)));
     }
   }
   $("summary").replaceChildren(...rows);
+  // An agent and a program: side by side, with the wire that a yes would close.
+  $("summary").classList.toggle("pair", rows.length === 2 && rows.every((r) => r.classList.contains("party")));
   $("summary").classList.toggle("hidden", rows.length === 0);
 
   $("tools-block").classList.toggle("hidden", tools.length === 0);
@@ -128,11 +136,12 @@
     $("tools-heading").classList.add("hidden");
     const row = el("button", { class: "command", type: "button", title: "Open the full command, arguments and changes" },
       el("span", { class: "name ellipsis" }, t.name),
-      t.note ? el("span", { class: "tag" }, t.note) : null,
+      t.note ? el("span", { class: "badge warn" }, t.note) : null,
+      Clak.effectMark(t.effect),
       el("span", { class: "more" }, "View details"),
       el("span", { class: "chevron", "aria-hidden": "true" }, "›"));
     row.addEventListener("click", () => invoke("consent_command", { id }).catch(() => {}));
-    const preview = el("dl", { class: "lines arguments", "aria-label": "Command arguments" });
+    const preview = el("dl", { class: "facts arguments", "aria-label": "Command arguments" });
     for (const arg of args) preview.append(el("dt", null, arg.label), el("dd", { class: "selectable" }, arg.value));
     $("tools").className = "card command-card";
     $("tools").replaceChildren(row, args.length ? preview : el("div", { class: "quiet no-args" }, "No arguments"));
@@ -144,7 +153,8 @@
     let open = null;
     const chips = tools.map((t) => {
       const chip = el("button", { class: "chip", type: "button", "aria-expanded": "false" },
-        t.name, t.note ? el("span", { class: "chip-note" }, t.note) : null);
+        t.name, t.note ? el("span", { class: "chip-note" }, t.note) : null,
+        t.effect ? el("span", { class: `chip-note ${t.effect}` }, t.effect) : null);
       chip.addEventListener("click", () => {
         open?.classList.remove("on");
         open?.setAttribute("aria-expanded", "false");
@@ -157,6 +167,7 @@
         chip.classList.add("on");
         chip.setAttribute("aria-expanded", "true");
         text.replaceChildren(el("span", { class: "chip-name" }, t.name), t.description || "No description.");
+        if (t.effect) text.append(el("div", { class: "chip-effect" }, Clak.effectSays(t.effect)));
         text.classList.remove("hidden");
       });
       return chip;
@@ -333,7 +344,7 @@
     $("allow").disabled = $("deny").disabled = $("always").disabled = $("block").disabled = !armed || answered;
     filled?.disable(!armed || answered);
     for (const input of $("scope").querySelectorAll("input")) input.disabled = !armed || answered;
-    $("countdown").textContent = left ? `Expires in ${left} s` : "Expired";
+    $("countdown").textContent = left ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Expired";
     $("countdown").classList.toggle("urgent", left <= 15);
   }
   tick();

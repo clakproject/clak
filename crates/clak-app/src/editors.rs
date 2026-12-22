@@ -1,6 +1,6 @@
-//! The MCP and APIs tabs: adding, changing, turning on, turning off and removing MCP servers and
+//! The Programs tab: adding, changing, turning on, turning off and removing MCP servers and
 //! REST APIs, with their dialogs. Only with the hub in this process: watching another
-//! process's hub, nothing changes (the tabs are read-only).
+//! process's hub, nothing changes (the tab is read-only).
 //!
 //! The dialogs are real windows, one at a time per kind, above the panel: "connector"
 //! (an MCP server, also filled in from a `clak://` link), "api" (a REST API) and, above
@@ -444,10 +444,10 @@ pub async fn connector_open(
     open_connector(&app, draft)
 }
 
-/// A `clak://connect?…` link: opens the connector window already filled in, on the MCP
-/// tab. It connects nothing by itself: the user confirms.
+/// A `clak://connect?…` link: opens the connector window already filled in, over the
+/// MCP servers. It connects nothing by itself: the user confirms.
 pub fn open_link(app: &AppHandle, uri: &str) {
-    crate::windows::panel(app, Some("mcp"));
+    crate::windows::panel(app, Some("programs:mcp"));
     let link = ConnectorLink::parse(Some(uri));
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
@@ -1093,7 +1093,6 @@ where
 #[tauri::command]
 pub async fn api_open(app: AppHandle, id: Option<String>, sign_in: bool) -> Result<(), String> {
     let hub = apis(&app)?;
-    crate::windows::panel(&app, Some("apis"));
     if let Some(window) = app.get_webview_window(API) {
         let _ = window.unminimize();
         let _ = window.set_focus();

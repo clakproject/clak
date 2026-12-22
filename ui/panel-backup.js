@@ -1,4 +1,4 @@
-// The backup, in Settings › General: off until the user turns it on, with a folder and a
+// The backup, in Settings › Backup: off until the user turns it on, with a folder and a
 // password of theirs; then written by itself after every change (backup.rs). And the
 // restore from a file: the password, then each item as it stands on this computer, ticked
 // or not, with what to point to (an application moved) or to change afterwards (a program
@@ -135,7 +135,7 @@ const Backup = (() => {
     } else {
       rows.push(el("div", { class: "quiet hint" }, "A folder another computer or a cloud keeps a copy of is a good one: the backups are locked with your password."));
     }
-    return el("div", { class: "card ed-dialog inline-editor" }, rows,
+    return el("div", { class: "card inline-editor" }, rows,
       form.error ? Kit.bar("err", form.error) : null,
       el("div", { class: "buttons" },
         el("button", { onclick: close, disabled: busy }, "Cancel"),
@@ -260,7 +260,7 @@ const Backup = (() => {
     const head = el("div", { class: "editor-title" }, el("strong", null, "Restore a backup"),
       el("div", { class: "quiet" }, from(r.header)));
     if (r.stage === "password") {
-      return el("div", { class: "card ed-dialog inline-editor" }, head,
+      return el("div", { class: "card inline-editor" }, head,
         el("div", { class: "field" }, el("span", null, "File"),
           el("span", { class: "mono ellipsis", title: r.path }, r.path)),
         el("label", { class: "field" }, el("span", null, "Password"), fields.unlock),
@@ -276,7 +276,7 @@ const Backup = (() => {
         el("div", { class: "lines" },
           el("div", { class: "ed-title" }, el("strong", null, o.name || "(no name)")),
           el("div", { class: o.ok ? "quiet" : "danger" }, o.message)));
-      return el("div", { class: "card ed-dialog import-card" }, head,
+      return el("div", { class: "card import-card" }, head,
         r.results.length
           ? GROUPS.map(([kind, title]) => {
             const done = r.results.filter((o) => o.kind === kind);
@@ -288,7 +288,7 @@ const Backup = (() => {
         el("div", { class: "buttons" }, el("button", { class: "accent", onclick: cancel }, "Done")));
     }
     const go = el("button", { class: "accent", disabled: !r.chosen.size || r.busy, onclick: apply }, r.busy ? "Restoring…" : restoreLabel());
-    return el("div", { class: "card ed-dialog import-card" }, head,
+    return el("div", { class: "card import-card" }, head,
       r.plan.foreign
         ? Kit.bar("warn", "This backup comes from another system: each path of that computer was checked here.")
         : null,
@@ -307,13 +307,6 @@ const Backup = (() => {
   };
 
   // --- the rows ---------------------------------------------------------------------
-
-  const setting = (glyph, tint, title, detail, control, options = {}) =>
-    el("div", { class: "setting", title: options.help },
-      Clak.mac ? Kit.tile(glyph, 28, tint) : Kit.icon(glyph, "lead"),
-      el("div", { class: "lines" }, el("div", null, title),
-        detail ? el("div", { class: (options.tone || "quiet") + " selectable" + (options.mono ? " mono" : "") }, detail) : null),
-      control ? el("div", { class: "actions" }, control) : null);
 
   const toggle = (on) => {
     if (on && !(data.password && data.folder)) return edit("on");
@@ -349,27 +342,27 @@ const Backup = (() => {
     const ready = data.password && data.folder;
     const last = lastLine();
     const list = [
-      setting("sync", "#34c759", "Back up automatically",
+      Kit.setting("sync", "Back up automatically",
         data.enabled ? "After every change: servers, APIs and permissions, with their tokens"
           : "Servers, APIs and permissions, with their tokens, locked with a password of yours",
         Kit.toggle(data.enabled, "Back up automatically", toggle, busy)),
     ];
     if (ready) {
-      list.push(setting("folder", "#007aff", "Folder", data.folder,
+      list.push(Kit.setting("folder", "Folder", data.folder,
         el("button", { onclick: () => edit("folder"), disabled: busy }, "Change…"), { mono: true }));
       const keep = el("select", { "aria-label": "Backups kept", disabled: busy },
         [3, 5, 10, 20, 50].concat([3, 5, 10, 20, 50].includes(data.keep) ? [] : [data.keep]).sort((a, b) => a - b)
           .map((n) => el("option", { value: String(n) }, `The last ${n}`)));
       keep.value = String(data.keep);
       keep.addEventListener("change", () => configure({ keep: Number(keep.value) }));
-      list.push(setting("history", "#8e8e93", "Backups kept", "The older ones are removed from the folder", keep));
-      list.push(setting("lock", "#5856d6", "Password", "Asked when you restore. Clak doesn't keep it",
+      list.push(Kit.setting("history", "Backups kept", "The older ones are removed from the folder", keep));
+      list.push(Kit.setting("lock", "Password", "Asked when you restore. Clak doesn't keep it",
         el("button", { onclick: () => edit("password"), disabled: busy }, "Change…")));
-      list.push(setting("upload", "#34aadc", "Last backup", last.text,
+      list.push(Kit.setting("upload", "Last backup", last.text,
         el("button", { onclick: backUpNow, disabled: busy || backing }, backing ? "Backing up…" : "Back up now"),
         { tone: last.tone }));
     }
-    list.push(setting("restore", "#ff9500", "Restore", "From a backup file, even from another computer: each item is checked here first",
+    list.push(Kit.setting("restore", "Restore", "From a backup file, even from another computer: each item is checked here first",
       el("button", { onclick: pick, disabled: !!restore || Panel.state().offline }, "Restore…")));
     return list;
   };

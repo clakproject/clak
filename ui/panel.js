@@ -2,11 +2,13 @@
 //
 // Each tab lives in its own file and registers itself like this:
 //
-//   Panel.tab({ id: "mcp", title: "MCP", icon: "mcp", order: 40,
+//   Panel.tab({ id: "programs", title: "Programs", icon: "apps", order: 20,
 //               count: (state) => number or 0,        // the small count next to the item
 //               accent: true,                          // the small count in the accent color
 //               mount(page) { … },                     // once, with its <section>
 //               render(state, ctx) { … },              // on every new hub state
+//               route(where) { … },                    // a place inside it (see show)
+//               home() { … },                          // its item clicked while it shows
 //               message(m) { … },                      // the hub's replies (tools, history)
 //               log(items) { … } })                    // the new log rows
 //
@@ -64,7 +66,10 @@ const Panel = (() => {
     nav.append(Clak.el("div", { class: "brand" }, Kit.logo(), Clak.el("span", null, "Clak")));
     for (const t of tabs) {
       t.badge = Clak.el("span", { class: "badge hidden" + (t.accent ? " accent" : "") });
-      t.item = Clak.el("button", { class: "item", "aria-label": t.title, title: t.title, onclick: () => show(t.id) },
+      t.item = Clak.el("button", { class: "item", "aria-label": t.title, title: t.title, onclick: () => {
+        if (current === t.id) t.home?.();
+        show(t.id);
+      } },
         Kit.icon(t.icon, "icon"), Clak.el("span", { class: "label" }, t.title), t.badge);
       nav.append(t.item);
       t.page = Clak.el("section", { class: "page hidden", id: "page-" + t.id, "aria-label": t.title });
@@ -90,7 +95,7 @@ const Panel = (() => {
         render();
       } else if (m.type === "log") {
         log.push(...m.items);
-        if (log.length > 500) log.splice(0, log.length - 500);
+        while (log.length > 500) log.splice(Describe.logToDrop(log), 1);
         for (const t of tabs) t.log?.(m.items, false);
       } else {
         for (const t of tabs) t.message?.(m);

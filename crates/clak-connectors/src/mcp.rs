@@ -3,6 +3,7 @@
 
 use crate::mcp_http::{Elicit, McpError, McpHttp};
 use crate::mcp_stdio::McpStdio;
+use clak_hub::Effect;
 use serde_json::{Map, Value};
 use std::time::Duration;
 use tokio::sync::broadcast;
@@ -95,6 +96,20 @@ impl McpClient {
     }
 }
 
+/// What a server says a command does (`annotations`, hints it may leave out). An absent hint
+/// is unknown: the specification's defaults would call destructive every command of a server
+/// that says nothing. Of two hints that contradict each other, the worse one.
+pub(crate) fn declared_effect(tool: &Map<String, Value>) -> Option<Effect> {
+    let hint = |name: &str| tool.get("annotations")?.get(name)?.as_bool();
+    if hint("destructiveHint") == Some(true) {
+        Some(Effect::Destructive)
+    } else if hint("readOnlyHint") == Some(true) {
+        Some(Effect::ReadOnly)
+    } else {
+        None
+    }
+}
+
 /// The icon to show among those a server declares in `serverInfo.icons`: one the app can
 /// draw (PNG, ICO or SVG, over https or inline), the largest up to 256 pixels; an SVG without
 /// sizes counts as a large one.
@@ -142,6 +157,36 @@ fn rank(icon: &Value, vector: bool) -> u32 {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_effect_is_only_what_the_server_says() {
+        let effect = |annotations: Value| {
+            declared_effect(json!({ "annotations": annotations }).as_object().unwrap())
+        };
+        assert_eq!(
+            effect(json!({"readOnlyHint": true})),
+            Some(Effect::ReadOnly)
+        );
+        assert_eq!(
+            effect(json!({"readOnlyHint": false, "destructiveHint": true})),
+            Some(Effect::Destructive)
+        );
+        assert_eq!(
+            effect(json!({"readOnlyHint": true, "destructiveHint": true})),
+            Some(Effect::Destructive)
+        );
+        // The specification would take these as destructive.
+        for silent in [
+            json!({}),
+            json!(null),
+            json!({"readOnlyHint": false}),
+            json!({"destructiveHint": false}),
+            json!({"readOnlyHint": "true"}),
+        ] {
+            assert_eq!(effect(silent.clone()), None, "{silent}");
+        }
+        assert_eq!(declared_effect(&Map::new()), None);
+    }
 
     #[test]
     fn the_largest_drawable_icon_is_chosen() {

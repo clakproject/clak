@@ -133,7 +133,7 @@ pub(super) fn jetbrains(roots: &[PathBuf], found: &mut Vec<Found>) {
                 installed_http(
                     found,
                     super::JETBRAINS,
-                    "Enable the MCP server in the IDE. If the port differs, use Add server.",
+                    "Enable the MCP server in the IDE. If the port differs, use Add → MCP server….",
                 );
                 return;
             }

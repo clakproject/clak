@@ -168,6 +168,7 @@ fn main() {
             commands::consent_open,
             commands::consent_command,
             commands::consent_resize,
+            prompt::consent_front,
             commands::flyout_resize,
             commands::open_panel,
             commands::app_launch,
@@ -175,6 +176,7 @@ fn main() {
             commands::app_choose,
             commands::bring_to_front,
             commands::quit,
+            commands::bypass_set,
             commands::prefs_get,
             commands::prefs_set,
             app_icon::app_icon,
@@ -192,7 +194,7 @@ fn main() {
             agents::agents_repair,
             agents::settings_status,
             agents::settings_open,
-            // The MCP and APIs tabs (editors.rs).
+            // The Programs tab (editors.rs).
             editors::editor_fit,
             editors::editor_stop,
             editors::editor_close,

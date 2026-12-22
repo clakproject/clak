@@ -4,8 +4,8 @@
 mod support;
 
 use clak_hub::app_channel::MAX_INSTRUCTIONS;
-use clak_hub::{ConsentKind, Reply, Scope};
-use serde_json::{Value, json};
+use clak_hub::{ConsentKind, Effect, Reply, Scope};
+use serde_json::{Map, Value, json};
 use std::time::Duration;
 use support::*;
 use tokio::io::AsyncBufReadExt;
@@ -223,6 +223,310 @@ async fn the_panel_decides_about_commands_and_the_channel_only_takes_away() {
     assert_eq!(status("get_text"), "new");
     assert_eq!(status("append_text"), "off");
     hub.prompt.quiet(100).await;
+    hub.stop().await;
+}
+
+/// What the app hosting the hub (`inside`), or whoever is on the channel, asks as the panel.
+fn as_panel(hub: &TestHub, message: Value, inside: bool) {
+    let (outbox, _replies) = clak_hub::core::Outbox::channel();
+    clak_hub::control_channel::panel_message(
+        hub.hub().broker(),
+        message.as_object().unwrap(),
+        &outbox,
+        inside,
+    );
+}
+
+#[tokio::test]
+async fn a_declared_effect_is_shown_and_approves_nothing_by_itself() {
+    let hub = TestHub::start().await;
+    let app = hub.new_app("Test Notepad", "shopping.txt");
+    app.resource.set_effect("get_text", Some(Effect::ReadOnly));
+    app.resource
+        .tool("wipe", "Deletes the note.", None, |_| async {
+            clak_kit::text("wiped")
+        });
+    app.resource.set_effect("wipe", Some(Effect::Destructive));
+    app.resource.connect().await.unwrap();
+    let question = hub.prompt.next(ConsentKind::App).await;
+    let effects = |tools: &Value| -> Vec<Value> {
+        let tools = tools.as_array().unwrap();
+        tools.iter().map(|t| t["effect"].clone()).collect()
+    };
+    let declared = vec![json!("read-only"), Value::Null, json!("destructive")];
+    assert_eq!(effects(&question.request.to_json()["tools"]), declared);
+    question.allow();
+    app.event("registered").await;
+
+    // Read-only or not, it asks.
+    let (call, _) = tokio::join!(
+        hub.call("claude", "test-notepad", "get_text", None, None),
+        async {
+            let question = hub.prompt.next(ConsentKind::Use).await;
+            assert_eq!(effects(&question.request.to_json()["tools"]), declared);
+            question.allow();
+            let question = hub.prompt.next(ConsentKind::Call).await;
+            let tools = &question.request.to_json()["tools"];
+            assert_eq!(effects(tools), [json!("read-only")]);
+            question.allow();
+        }
+    );
+    assert_eq!(content(&call), Some("milk"));
+
+    let state = hub.snapshot().await;
+    let resource = &state["resources"][0];
+    assert_eq!(
+        resource["effects"],
+        json!({ "get_text": "read-only", "wipe": "destructive" })
+    );
+    let described = hub
+        .panel(
+            &[json!({ "type": "describe", "resource_id": resource["id"] })],
+            "tools",
+        )
+        .await;
+    assert_eq!(effects(&described["tools"]), declared);
+    let listed = hub
+        .ask("claude", "tools", Some(json!({"resource": "test-notepad"})))
+        .await;
+    assert_eq!(effects(&listed["tools"]), declared);
+    assert_eq!(listed["tools"][0]["approved"], false);
+
+    // The user approves the read-only ones together: from the app, not from the channel.
+    let key = state["commands"][0]["key"].clone();
+    let commands = hub
+        .panel(&[json!({ "type": "commands", "key": key })], "commands")
+        .await;
+    assert_eq!(effects(&commands["commands"]), declared);
+    let read_only: Vec<&Value> = commands["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["effect"] == "read-only")
+        .collect();
+    let approve = json!({ "type": "approve_all", "key": key, "commands": read_only });
+    let approved = || async {
+        hub.snapshot().await["commands"][0]["approved"]
+            .as_u64()
+            .unwrap()
+    };
+    as_panel(&hub, approve.clone(), false);
+    assert_eq!(approved().await, 0);
+    as_panel(&hub, approve, true);
+    assert_eq!(approved().await, 1);
+    let call = hub
+        .call("claude", "test-notepad", "get_text", None, None)
+        .await;
+    assert_eq!(content(&call), Some("milk"));
+    hub.prompt.quiet(100).await;
+
+    // It no longer says it only reads, with the same text: it asks again, and says why.
+    app.resource.set_effect("get_text", None);
+    app.resource.publish();
+    wait_until(|| async { approved().await == 0 }).await;
+    let (call, _) = tokio::join!(
+        hub.call("claude", "test-notepad", "get_text", None, None),
+        async {
+            let question = hub.prompt.next(ConsentKind::Call).await;
+            let tool = &question.request.tools[0];
+            assert_eq!((tool.effect, tool.note.as_deref()), (None, Some("changed")));
+            assert_eq!(tool.changes[0].value, "read-only → not declared");
+            question.deny();
+        }
+    );
+    assert_eq!(code(&call), Some("denied"));
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn many_calls_do_not_push_the_permissions_out_of_the_log() {
+    let hub = TestHub::start().await;
+    let _app = hub.register().await;
+    hub.hub()
+        .broker()
+        .run(|c| c.start_bypass(None, None))
+        .unwrap();
+    for _ in 0..250 {
+        hub.call("claude", "test-notepad", "get_text", None, None)
+            .await;
+    }
+    let log = hub.panel(&[], "log").await;
+    let items = log["items"].as_array().unwrap();
+    assert_eq!(items.len(), 200);
+    let line = |i: &Value| i["text"].as_str().unwrap().to_owned();
+    assert!(
+        items
+            .iter()
+            .any(|i| line(i).contains("permission bypass enabled"))
+    );
+    assert!(items.last().unwrap()["call_id"].is_string());
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn the_log_says_who_and_what_each_line_is_about() {
+    let hub = TestHub::start_with(Setup {
+        call_timeout: Some(Duration::from_millis(500)),
+        ..Default::default()
+    })
+    .await;
+    let app = hub.new_app("Test Notepad", "shopping.txt");
+    app.resource.tool("broken", "Breaks.", None, |_| async {
+        Err("classified result".to_owned())
+    });
+    app.resource
+        .tool("slow", "Never answers.", None, |_| async {
+            std::future::pending::<()>().await;
+            clak_kit::text("")
+        });
+    app.resource.connect().await.unwrap();
+    hub.prompt.next(ConsentKind::App).await.allow();
+    app.event("registered").await;
+    hub.prompt.set_allow_all(true);
+    let text = Some(json!({"text": "classified argument"}));
+    hub.call("claude", "test-notepad", "append_text", text, None)
+        .await;
+    hub.call("claude", "test-notepad", "broken", None, None)
+        .await;
+    hub.call("claude", "test-notepad", "slow", None, None).await;
+    hub.prompt.set_allow_all(false);
+
+    let items = || async {
+        hub.panel(&[], "log").await["items"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    let find = |items: &[Value], text: &str| -> Value {
+        items
+            .iter()
+            .find(|i| i["text"].as_str().unwrap().starts_with(text))
+            .unwrap_or_else(|| panic!("no line {text}"))
+            .clone()
+    };
+    let state = hub.snapshot().await;
+    let (session, resource, grant) = (
+        &state["sessions"][0]["id"],
+        &state["resources"][0]["id"],
+        &state["grants"][0]["id"],
+    );
+    let log = items().await;
+    assert!(
+        log.iter()
+            .all(|i| i["ts"].is_number() && i["kind"].is_string())
+    );
+
+    // A line about nobody carries nothing more.
+    let listening = find(&log, "listening");
+    assert_eq!(listening["kind"], "info");
+    assert_eq!(listening.as_object().unwrap().len(), 3);
+    // A question about a program not connected yet: only its name.
+    let asked = find(&log, "asking the user: Test Notepad");
+    assert_eq!(asked["program"], "Test Notepad");
+    assert!(asked.get("resource_id").is_none());
+    let uses = find(&log, "claude · demo uses test-notepad");
+    assert_eq!(
+        (&uses["session_id"], &uses["agent"], &uses["resource_id"]),
+        (session, &json!("claude"), resource)
+    );
+    assert!(uses.get("grant_id").is_none());
+
+    // The finished calls: each opens in the panel, while the permission lasts.
+    for (line, kind, tool) in [
+        (
+            "claude ran “append_text” in Test Notepad",
+            "info",
+            "append_text",
+        ),
+        (
+            "claude ran “broken” in Test Notepad: failed",
+            "err",
+            "broken",
+        ),
+        (
+            "claude ran “slow” in Test Notepad: timed out",
+            "err",
+            "slow",
+        ),
+    ] {
+        let item = find(&log, line);
+        assert_eq!((&item["text"], &item["kind"]), (&json!(line), &json!(kind)));
+        assert_eq!(
+            (&item["session_id"], &item["resource_id"], &item["grant_id"]),
+            (session, resource, grant)
+        );
+        let call = hub
+            .hub()
+            .broker()
+            .run(|c| c.panel_call(grant.as_str(), item["call_id"].as_str()));
+        assert_eq!(
+            (&call["found"], &call["tool"]),
+            (&json!(true), &json!(tool))
+        );
+    }
+
+    // A call whose permission ends before it does can't be opened: no target for it.
+    let (_, ()) = tokio::join!(
+        hub.call("claude", "test-notepad", "slow", None, None),
+        async {
+            wait_until(|| async { hub.snapshot().await["grants"][0]["calls"] == 4 }).await;
+            as_panel(&hub, json!({ "type": "revoke", "grant_id": grant }), false);
+        }
+    );
+    let log = items().await;
+    let revoked = find(&log, "revoked:");
+    assert_eq!(
+        (
+            &revoked["kind"],
+            &revoked["session_id"],
+            &revoked["resource_id"]
+        ),
+        (&json!("warn"), session, resource)
+    );
+    let last = log.last().unwrap();
+    assert!(last["text"].as_str().unwrap().contains("“slow”"), "{last}");
+    assert_eq!(&last["session_id"], session);
+    assert!(last.get("grant_id").is_none() && last.get("call_id").is_none());
+    // And one that finished before can't any more, nor its history be read.
+    let found = |reply: Value| reply["found"].clone();
+    let old = find(&log, "claude ran “append_text”");
+    hub.hub().broker().run(|c| {
+        assert_eq!(found(c.panel_history(grant.as_str())), false);
+        assert_eq!(
+            found(c.panel_call(grant.as_str(), old["call_id"].as_str())),
+            false
+        );
+    });
+
+    // A no stands out; a disconnected agent's line still names its session.
+    let (_, ()) = tokio::join!(
+        hub.call("claude", "test-notepad", "slow", None, None),
+        async { hub.prompt.next(ConsentKind::Use).await.deny() }
+    );
+    as_panel(
+        &hub,
+        json!({ "type": "forget_session", "session_id": session }),
+        false,
+    );
+    let log = items().await;
+    let denied = find(&log, "denied:");
+    assert_eq!(
+        (
+            &denied["kind"],
+            &denied["session_id"],
+            &denied["resource_id"]
+        ),
+        (&json!("err"), session, resource)
+    );
+    let gone = find(&log, "agent disconnected:");
+    assert_eq!(
+        (&gone["kind"], &gone["session_id"]),
+        (&json!("warn"), session)
+    );
+
+    let all = clak_wire::json::text(&json!(log));
+    assert!(!all.contains("classified"), "{all}");
+    assert!(!hub.log.lock().unwrap().join("\n").contains("classified"));
     hub.stop().await;
 }
 
@@ -496,7 +800,7 @@ async fn headless_bypass_admits_programs_and_agents_only_until_disabled() {
     assert_eq!(state["commands"], json!([]));
     assert_eq!(state["grants"][0]["tools"], json!([]));
     assert!(hub.progress.lock().unwrap().is_empty());
-    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    hub.hub().broker().run(|c| c.end_bypass());
     app.event("disconnected").await;
     let state = hub.snapshot().await;
     assert_eq!(state["sessions"], json!([]));
@@ -532,7 +836,7 @@ async fn bypass_preserves_explicit_permissions_and_disabled_commands() {
     let asked = hub.prompt.count();
     hub.hub().broker().run(|c| {
         c.set_command_state(Some(key), Some("append_text"), Some("off"), None);
-        c.set_bypass_permissions(true);
+        c.start_bypass(None, None).unwrap();
     });
     assert_eq!(
         code(&hub.call("blocked", "other", "get_text", None, None).await),
@@ -548,7 +852,7 @@ async fn bypass_preserves_explicit_permissions_and_disabled_commands() {
     assert!(ok(&hub
         .call("claude", "other", "get_text", None, None)
         .await));
-    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    hub.hub().broker().run(|c| c.end_bypass());
     assert!(ok(&hub
         .call("claude", "test-notepad", "get_text", None, None)
         .await));
@@ -568,12 +872,15 @@ async fn explicit_consent_during_bypass_is_still_the_users_choice() {
     let hub = TestHub::start().await;
     let (result, ()) = tokio::join!(hub.ask("claude", "list", None), async {
         let question = hub.prompt.next(ConsentKind::Session).await;
-        hub.hub().broker().run(|c| c.set_bypass_permissions(true));
+        hub.hub()
+            .broker()
+            .run(|c| c.start_bypass(None, None))
+            .unwrap();
         assert!(ok(&hub.ask("claude", "list", None).await));
         question.allow();
     });
     assert!(ok(&result));
-    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    hub.hub().broker().run(|c| c.end_bypass());
     assert_eq!(hub.ask("claude", "status", None).await["authorized"], true);
     assert_eq!(hub.prompt.count(), 1);
     hub.stop().await;
@@ -590,7 +897,7 @@ async fn bypass_does_not_answer_an_open_question_or_reuse_a_single_use_permissio
         let state = hub.snapshot().await;
         let key = state["commands"][0]["key"].as_str().unwrap();
         hub.hub().broker().run(|c| {
-            c.set_bypass_permissions(true);
+            c.start_bypass(None, None).unwrap();
             c.set_command_state(Some(key), Some("append_text"), Some("off"), None);
         });
         assert!(!question.cancel.is_cancelled());
@@ -604,11 +911,246 @@ async fn bypass_does_not_answer_an_open_question_or_reuse_a_single_use_permissio
         question.allow();
     });
     assert!(ok(&result));
-    hub.hub().broker().run(|c| c.set_bypass_permissions(false));
+    hub.hub().broker().run(|c| c.end_bypass());
     let asked = hub.prompt.count();
     hub.prompt.set_allow_all(true);
     assert!(ok(&read().await));
     assert_eq!(hub.prompt.count(), asked + 1);
+    hub.stop().await;
+}
+
+/// The session of a connected agent, as the panel knows it.
+fn session_id(state: &Map<String, Value>, agent: &str) -> String {
+    state["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == agent)
+        .and_then(|s| s["id"].as_str())
+        .unwrap()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn the_bypass_ends_by_itself_and_the_panel_knows() {
+    let hub = TestHub::start_with(Setup {
+        no_prompt: true,
+        ..Default::default()
+    })
+    .await;
+    let broker = hub.hub().broker();
+    let before = clak_wire::json::now();
+    broker
+        .run(|c| c.start_bypass(None, Some(Duration::from_secs(3600))))
+        .unwrap();
+    let app = hub.register().await;
+    assert!(ok(&hub
+        .call("claude", "test-notepad", "get_text", None, None)
+        .await));
+    let bypass = hub.snapshot().await["broker"]["bypass"].clone();
+    assert_eq!(bypass["scope"], "all");
+    assert_eq!(bypass["session_id"], Value::Null);
+    let left = bypass["until"].as_f64().unwrap() - before;
+    assert!((3600.0..3660.0).contains(&left), "{left}");
+    assert_eq!(
+        hub.ask("claude", "status", None).await["bypass_until"],
+        bypass["until"]
+    );
+
+    // A new end keeps what is connected; then nobody asks the hub for anything.
+    let (outbox, mut messages) = clak_hub::Outbox::channel();
+    broker.run(|c| c.watch("test", outbox));
+    broker
+        .run(|c| c.start_bypass(None, Some(Duration::from_millis(300))))
+        .unwrap();
+    assert_eq!(
+        hub.snapshot().await["resources"].as_array().unwrap().len(),
+        1
+    );
+    app.event("disconnected").await;
+    let state = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let message = messages.recv().await.unwrap();
+            if message["type"] == "state"
+                && message["broker"]["bypass"].is_null()
+                && message["resources"] == json!([])
+            {
+                return message;
+            }
+        }
+    })
+    .await
+    .expect("the panel was not told");
+    assert_eq!(state["broker"]["bypass_permissions"], false);
+    assert_eq!(state["sessions"], json!([]));
+    assert_eq!(state["grants"], json!([]));
+    assert_eq!(
+        code(&hub.ask("claude", "list", None).await),
+        Some("no_prompt")
+    );
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn an_expired_bypass_decides_nothing_even_before_the_sweep() {
+    let hub = TestHub::start().await;
+    let broker = hub.hub().broker();
+    broker
+        .run(|c| c.start_bypass(None, Some(Duration::ZERO)))
+        .unwrap();
+    assert!(!broker.run(|c| c.bypasses("anyone")));
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn a_restarted_hub_has_no_bypass() {
+    let mut hub = TestHub::start().await;
+    hub.hub()
+        .broker()
+        .run(|c| c.start_bypass(None, None))
+        .unwrap();
+    hub.hub.take().unwrap().stop().await;
+    let options = clak_hub::HubOptions::new(hub.platform.clone());
+    hub.hub = clak_hub::Hub::try_start(&hub.home, options, None)
+        .await
+        .unwrap();
+    assert_eq!(hub.snapshot().await["broker"]["bypass"], Value::Null);
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn a_bypass_for_one_agent_leaves_the_others_and_the_programs_asking() {
+    let hub = TestHub::start().await;
+    let _app = hub.register().await;
+    let _other = hub.register_as("Other", "other.txt").await;
+    for agent in ["claude", "codex"] {
+        let (_, ()) = tokio::join!(hub.ask(agent, "list", None), async {
+            hub.prompt.next(ConsentKind::Session).await.allow();
+        });
+    }
+    let (_, ()) = tokio::join!(hub.call("claude", "other", "get_text", None, None), async {
+        hub.prompt.next(ConsentKind::Use).await.block();
+    });
+    let state = hub.snapshot().await;
+    let key = state["commands"][0]["key"].as_str().unwrap().to_owned();
+    let claude = session_id(&state, "claude");
+    let broker = hub.hub().broker();
+    broker
+        .run(|c| c.start_bypass(Some("ses-gone"), None))
+        .unwrap_err();
+    broker.run(|c| {
+        c.set_command_state(Some(&key), Some("append_text"), Some("off"), None);
+        c.start_bypass(Some(&claude), None).unwrap();
+    });
+    let state = hub.snapshot().await;
+    assert_eq!(state["broker"]["bypass_permissions"], false);
+    assert_eq!(
+        state["broker"]["bypass"],
+        json!({"scope": "session", "session_id": claude, "until": null})
+    );
+
+    let asked = hub.prompt.count();
+    let call = |agent, program, tool| hub.call(agent, program, tool, None, None);
+    assert!(ok(&call("claude", "test-notepad", "get_text").await));
+    assert_eq!(
+        code(&call("claude", "other", "get_text").await),
+        Some("blocked")
+    );
+    assert_eq!(
+        code(&call("claude", "test-notepad", "append_text").await),
+        Some("off")
+    );
+    assert_eq!(hub.prompt.count(), asked);
+    assert_eq!(
+        hub.ask("claude", "status", None).await["bypass_permissions"],
+        true
+    );
+
+    let status = hub.ask("codex", "status", None).await;
+    assert_eq!(status["bypass_permissions"], false);
+    assert_eq!(status["bypass_until"], Value::Null);
+    let (denied, ()) = tokio::join!(call("codex", "test-notepad", "get_text"), async {
+        hub.prompt.next(ConsentKind::Use).await.deny();
+    });
+    assert_eq!(code(&denied), Some("denied"));
+
+    // The end: the session the user allowed stays, what only the bypass allowed goes.
+    broker.run(|c| c.end_bypass());
+    let state = hub.snapshot().await;
+    assert_eq!(session_id(&state, "claude"), claude);
+    assert_eq!(state["grants"], json!([]));
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn a_program_still_asks_during_a_bypass_for_one_agent() {
+    let hub = TestHub::start().await;
+    let (_, ()) = tokio::join!(hub.ask("claude", "list", None), async {
+        hub.prompt.next(ConsentKind::Session).await.allow();
+    });
+    let claude = session_id(&hub.snapshot().await, "claude");
+    hub.hub()
+        .broker()
+        .run(|c| c.start_bypass(Some(&claude), None))
+        .unwrap();
+    let app = hub.new_app("Test Notepad", "shopping.txt");
+    app.resource.connect().await.unwrap();
+    hub.prompt.next(ConsentKind::App).await.deny();
+    app.event("denied").await;
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn a_bypass_for_one_agent_ends_with_its_session() {
+    let hub = TestHub::start().await;
+    let connect = || async {
+        let (_, ()) = tokio::join!(hub.ask("claude", "list", None), async {
+            hub.prompt.next(ConsentKind::Session).await.allow();
+        });
+        let id = session_id(&hub.snapshot().await, "claude");
+        hub.hub()
+            .broker()
+            .run(|c| c.start_bypass(Some(&id), None))
+            .unwrap();
+        id
+    };
+    // The user disconnects it: the same process has to ask again.
+    let id = connect().await;
+    hub.hub()
+        .broker()
+        .run(|c| c.forget_session(Some(&id), "user"));
+    assert_eq!(hub.snapshot().await["broker"]["bypass"], Value::Null);
+    // Its process ends: the sweep finds out.
+    connect().await;
+    hub.platform.kill("claude");
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !hub.snapshot().await["broker"]["bypass"].is_null() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the bypass outlived its agent");
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn narrowing_the_bypass_to_one_agent_ends_the_rest() {
+    let hub = TestHub::start().await;
+    let broker = hub.hub().broker();
+    broker.run(|c| c.start_bypass(None, None)).unwrap();
+    let app = hub.register().await;
+    for agent in ["claude", "codex"] {
+        assert!(ok(&hub.ask(agent, "list", None).await));
+    }
+    let claude = session_id(&hub.snapshot().await, "claude");
+    broker.run(|c| c.start_bypass(Some(&claude), None)).unwrap();
+    app.event("disconnected").await;
+    let state = hub.snapshot().await;
+    assert_eq!(state["sessions"].as_array().unwrap().len(), 1);
+    assert_eq!(session_id(&state, "claude"), claude);
+    // Nobody allowed this session: it ends with the bypass.
+    broker.run(|c| c.end_bypass());
+    assert_eq!(hub.snapshot().await["sessions"], json!([]));
     hub.stop().await;
 }
 
@@ -742,7 +1284,7 @@ async fn with_the_questions_on_a_web_page_the_agent_gets_the_link_and_asks_again
     question.allow();
     wait_until(no_pending).await;
     assert_eq!(code(&get().await), Some("consent_pending"));
-    // "Only this call": the next identical call runs, once.
+    // "This call only": the next identical call runs, once.
     hub.prompt.next(ConsentKind::Call).await.allow();
     wait_until(no_pending).await;
     assert!(ok(&get().await));
@@ -798,7 +1340,12 @@ async fn a_question_on_the_web_page_expires_with_its_time() {
 async fn an_unidentified_caller_cannot_ask_anything() {
     let hub = TestHub::start().await;
     for bypass in [false, true] {
-        hub.hub().broker().run(|c| c.set_bypass_permissions(bypass));
+        if bypass {
+            hub.hub()
+                .broker()
+                .run(|c| c.start_bypass(None, None))
+                .unwrap();
+        }
         let mut reader = hub.open(None, "list", None).await;
         let mut line = String::new();
         reader.read_line(&mut line).await.unwrap();
@@ -866,7 +1413,7 @@ async fn the_first_use_asks_and_each_command_not_approved_asks_too() {
     assert_eq!(users.len(), 1);
     assert_eq!(users[0].1, "claude · demo");
 
-    // "Only this call": the next one asks again, the program doesn't. For the session: no more.
+    // "This call only": the next one asks again, the program doesn't. For the session: no more.
     let (again, _) = tokio::join!(
         hub.call("claude", "test-notepad", "get_text", None, None),
         async {

@@ -32,7 +32,7 @@ const icons = () => {
   if (process.platform !== "darwin") return {};
   const apps = {
     "/Applications/Blender.app/Contents/MacOS/Blender": "/Applications/Blender.app",
-    "/Applications/Rhino 8.app/Contents/MacOS/Rhinoceros": "/Applications/Rhino 8.app",
+    "/Applications/Adobe Photoshop 2027/Adobe Photoshop 2027.app/Contents/MacOS/Adobe Photoshop 2027": "/Applications/Adobe Photoshop 2027/Adobe Photoshop 2027.app",
     "/Applications/QGIS.app/Contents/MacOS/QGIS": "/Applications/QGIS.app",
   };
   const scratch = mkdtempSync(join(tmpdir(), "clak-icons-"));

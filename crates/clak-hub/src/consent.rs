@@ -2,6 +2,8 @@
 //! what the hub asks the operating system (who is behind a process).
 
 use crate::elicitation::{Form, Page};
+use crate::log::About;
+use clak_wire::Effect;
 use serde_json::{Map, Value, json};
 use std::collections::HashSet;
 use std::future::Future;
@@ -67,6 +69,8 @@ impl ConsentLine {
 pub struct ConsentTool {
     pub name: String,
     pub description: String,
+    /// What its program says it does; none: it doesn't say.
+    pub effect: Option<Effect>,
     pub note: Option<String>,
     pub changes: Vec<ConsentLine>,
     pub parameters: Vec<ConsentLine>,
@@ -96,6 +100,8 @@ pub struct ConsentRequest {
     /// A server's question halfway through a command (elicitation): a form to fill in, or a
     /// page to open. Its answer is an [`Elicited`], asked with [`ConsentPrompt::elicit`].
     pub asks: Option<Asks>,
+    /// Who and what it is about, for the log.
+    pub about: About,
 }
 
 /// What an MCP server asks the user halfway through a command, besides the yes or no.
@@ -124,7 +130,7 @@ pub enum Elicited {
 /// block as a button of its own.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Choices {
-    /// How far a yes goes: «Only this call», «For this agent's session», «Approve…».
+    /// How far a yes goes: «This call only», «This agent’s session», «Every agent…».
     pub scopes: Vec<(Scope, String)>,
     /// The offer to approve, with the yes, a program's commands as they are: only when it
     /// first connects. Never an agent's permission to use a program: that one ends with the
@@ -175,7 +181,7 @@ impl ConsentRequest {
             "question": self.question,
             "who": lines(&self.who),
             "what": lines(&self.what),
-            "tools": self.tools.iter().map(|t| json!({ "name": t.name, "description": t.description, "note": t.note, "changes": lines(&t.changes), "parameters": lines(&t.parameters) })).collect::<Vec<_>>(),
+            "tools": self.tools.iter().map(|t| json!({ "name": t.name, "description": t.description, "effect": t.effect.map(Effect::as_str), "note": t.note, "changes": lines(&t.changes), "parameters": lines(&t.parameters) })).collect::<Vec<_>>(),
             "warning": self.warning,
             "note": self.note,
             "arguments": lines(&self.arguments),
@@ -384,7 +390,7 @@ impl Default for ConnectorTiming {
 pub struct HubOptions {
     /// The interface for questions that need a user.
     pub consent: Option<Arc<dyn ConsentPrompt>>,
-    /// Allow requests automatically until the operator turns this mode off.
+    /// Allow everyone's requests automatically from the start, for the hub's whole run.
     pub bypass_permissions: bool,
     /// What the hub asks the operating system.
     pub platform: Arc<dyn Platform>,

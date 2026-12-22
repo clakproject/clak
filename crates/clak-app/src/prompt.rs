@@ -351,6 +351,24 @@ impl WindowPrompt {
         }
     }
 
+    /// Brings the question on screen to the front, for whoever left it behind other windows.
+    /// Only that: what it had armed, chosen or focused stays as it was. The questions after
+    /// it wait their turn, and one still loading comes to the front by itself.
+    fn front(&self) {
+        let shown = {
+            let questions = self.questions();
+            questions
+                .order
+                .first()
+                .filter(|id| questions.open.get(*id).is_some_and(|open| open.shown))
+                .cloned()
+        };
+        if let Some(window) = shown.and_then(|id| self.app.get_webview_window(&label(&id))) {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    }
+
     fn close(&self, id: &str) {
         {
             let mut questions = self.questions();
@@ -438,6 +456,13 @@ impl WindowPrompt {
         });
         Ok(())
     }
+}
+
+/// "Answer", next to a question in the panel or in the tray: see [`WindowPrompt::front`].
+#[tauri::command]
+pub fn consent_front(app: AppHandle) {
+    crate::windows::hide_flyout(&app);
+    crate::bridge::of(&app).prompt().front();
 }
 
 /// Center the outer frame inside the work area. The webview size excludes native borders.

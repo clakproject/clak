@@ -39,6 +39,32 @@ const Clak = (() => {
     return RUNTIMES.find(([pattern]) => pattern.test(name))?.[1] || null;
   };
 
+  /// The tile of an agent, or of a program without an icon: up to two letters of its name
+  /// ("Claude Code" is CC, "Codex" is Co), in a color that is always the same for that name,
+  /// so that two agents side by side don't look alike. White reads on all of them.
+  const HUES = ["#b4501a", "#5a56cf", "#0f766e", "#a83279", "#2b66c4", "#7a4bbf", "#4d7016"];
+  const initials = (name, size) => {
+    const text = String(name || "").trim();
+    let sum = 0;
+    for (const c of text.toLowerCase()) sum = (sum * 41 + c.codePointAt(0)) % 9973;
+    const words = (text.match(/[\p{L}\p{N}]+/gu) || ["?"]).map((word) => [...word]);
+    const [first, second] = words.length > 1 ? [words[0][0], words[1][0].toUpperCase()] : [words[0][0], words[0][1] || ""];
+    return el("span", { class: "tile initials", style: `--size:${size}px;--hue:${HUES[sum % HUES.length]}`, "aria-hidden": "true" },
+      first.toUpperCase() + second);
+  };
+
+  /// What a command does, as its program declares it or, for a REST API, as its HTTP method
+  /// suggests: the mark next to its name, and the sentence. Clak checks neither.
+  const EFFECTS = {
+    "read-only": { label: "Read-only", tone: "", says: "Marked as read-only: it should change nothing." },
+    destructive: { label: "Destructive", tone: " err", says: "Marked as destructive: it can delete or overwrite data." },
+  };
+  const effectSays = (effect) => EFFECTS[effect]?.says || null;
+  const effectMark = (effect) => {
+    const e = EFFECTS[effect];
+    return e ? el("span", { class: `badge effect${e.tone}`, title: e.says }, e.label) : null;
+  };
+
   /// The real icon of a program or an agent, read from its executable by the app, or of an
   /// MCP server or a REST API (`mcp:<id>`, `api:<id>`, server_icon.rs), or Clak's own (`clak`): a `data:` URL, or null for
   /// one without an icon of its own. Asked once per path and size.
@@ -328,5 +354,5 @@ const Clak = (() => {
     }, { passive: true });
   }
 
-  return { mac, invoke, listen, el, plural, runtime, appIcon, withIcon, animate, enter, arriving };
+  return { mac, invoke, listen, el, plural, runtime, effectMark, effectSays, initials, appIcon, withIcon, animate, enter, arriving };
 })();

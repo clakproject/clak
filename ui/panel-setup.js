@@ -46,32 +46,29 @@ const Setup = (() => {
     draw();
   };
 
-  const message = (id) => (messages[id] ? el("div", { class: "message" }, Clak.mac ? Kit.bar("info", messages[id]) : messages[id]) : null);
+  const message = (id) => (messages[id] ? el("div", { class: "message" }, messages[id]) : null);
 
-  const buttons = (row, accent) => {
+  /// The buttons of a row. What is out of date stands out; a first install doesn't shout,
+  /// or every agent the user doesn't have would.
+  const buttons = (row) => {
     const working = busy.has(row.id);
     return [
       working ? el("span", { class: "spinner", "aria-label": "Working" }) : null,
-      row.primary ? el("button", { class: accent || Clak.mac ? "accent" + (Clak.mac && row.tone !== "off" ? " caution" : "") : "", disabled: working,
+      row.primary ? el("button", { class: row.tone === "off" ? "" : "accent", disabled: working,
         title: row.id === "path" ? row.help : undefined, onclick: () => run("agents_add", row.id) }, row.primary) : null,
-      row.remove ? el("button", { disabled: working, onclick: () => run("agents_remove", row.id) }, row.remove) : null,
+      row.remove ? el("button", { class: "bare ends", disabled: working, onclick: () => run("agents_remove", row.id) }, row.remove) : null,
     ];
   };
 
-  /// A row's state: a pill on Windows, colored text on the Mac.
-  const stateOf = (row) =>
-    Clak.mac ? el("div", { class: "state " + row.tone, title: row.help }, row.state) : Kit.badge(row.state, row.tone);
+  const stateOf = (row) => el("span", { title: row.help }, Kit.badge(row.state, row.tone));
 
-  const row = (r, glyph, accent, copyable) =>
-    el("div", { class: Clak.mac ? "row setup" : "card setup", "data-id": r.id },
-      Clak.mac ? el("span", { class: "tone " + r.tone }, Kit.icon(r.tone === "warn" ? "warn" : r.tone === "err" ? "err" : r.tone === "ok" ? "ok" : "off"))
-        : Kit.tile(glyph, 32),
+  const row = (r, glyph, copyable) =>
+    el("div", { class: "setup", "data-id": r.id }, Kit.tile(glyph, 36),
       el("div", { class: "lines" },
-        el("div", { class: "name" }, el("strong", null, r.name), Clak.mac ? null : stateOf(r)),
-        Clak.mac ? stateOf(r) : null,
+        el("div", { class: "name" }, el("strong", null, r.name), stateOf(r)),
         el("div", { class: "mono quiet ellipsis selectable", title: r.path }, r.path),
         message(r.id)),
-      el("div", { class: "actions" }, buttons(r, accent),
+      el("div", { class: "actions" }, buttons(r),
         copyable && r.copy ? Kit.iconButton("copy", "Copy the entry, to add it by hand", () => copy(r.id)) : null));
 
   /// The command line: `clak`, where it is, and whether it is on the PATH.
@@ -79,18 +76,16 @@ const Setup = (() => {
     const p = data.path;
     const cli = data.cli;
     const missing = Clak.mac ? "clak not found next to this app" : "Can't find clak.exe next to this app.";
-    return el("div", { class: "card setup cli", "data-id": "path" },
-      Kit.tile("terminal", 32, "#1c1c1e"),
+    return el("div", { class: "setup cli", "data-id": "path" }, Kit.tile("terminal", 36),
       el("div", { class: "lines" },
-        el("div", { class: "name" }, el("strong", { class: "mono" }, "clak"), p && !Clak.mac ? Kit.tag(p.state, { tone: p.tone === "ok" ? "ok" : "" }) : null),
+        el("div", { class: "name" }, el("strong", { class: "mono" }, "clak"), p ? stateOf(p) : null),
         el("div", { class: "mono quiet ellipsis selectable", title: cli || "" }, cli || missing),
-        p && Clak.mac ? stateOf(p) : null,
         message("path")),
-      el("div", { class: "actions" }, p ? buttons(p, false) : null,
-        cli ? Kit.iconButton("copy", "Copy the path", () => copy("path", Clak.mac ? "Copied" : "Path copied to the clipboard.")) : null));
+      el("div", { class: "actions" }, p ? buttons(p) : null,
+        cli ? Kit.iconButton("copy", "Copy the path", () => copy("path", "Path copied")) : null));
   };
 
-  const group = (rows) => (Clak.mac ? el("div", { class: "card group rows" }, rows) : rows);
+  const group = (rows) => el("div", { class: "card group rows" }, rows);
 
   const chooseShim = async () => {
     try {
@@ -106,32 +101,29 @@ const Setup = (() => {
     const skills = data.skills || [];
     const shimLine = el("div", { class: "mono quiet ellipsis selectable shim", title: data.shim || "" },
       data.shim ? `Shim: ${data.shim}` : `Shim not found (${data.shim_name})`);
+    const headButton = (glyph, text, onclick, help) => el("button", { class: "small", title: help, onclick }, Kit.icon(glyph), text);
     const copySkill = skills.length || (!Clak.mac && data.cli)
-      ? Clak.mac
-        // As the other headers' buttons on the Mac ("Check again").
-        ? el("button", { class: "small", title: "For agents without skills: paste it into their instructions file", onclick: () => copy(skills[0]?.id || "skill:", "Copied") },
-          Kit.icon("copy"), el("span", null, "Copy the instructions"))
-        : Kit.link("Copy the instructions", "copy", () => copy(skills[0]?.id || "skill:", "Copied"),
-          "For agents without skills: paste it into their instructions file")
+      ? headButton("copy", "Copy the instructions", () => copy(skills[0]?.id || "skill:", "Copied"),
+        "For agents without skills: paste it into their instructions file")
       : null;
-    const clientsRight = Clak.mac
-      ? [el("button", { class: "small", onclick: refresh }, Kit.icon("refresh"), el("span", null, "Check again"))]
-      : [Kit.link("Choose the shim…", "file", chooseShim), Kit.iconButton("refresh", "Check again", refresh)];
+    const clientsRight = [
+      Clak.mac ? null : headButton("file", "Choose the shim…", chooseShim),
+      headButton("refresh", "Check again", refresh),
+    ];
     Kit.replace(body,
       Kit.section("Command line", { help: "For agents with a shell: Claude Code, Codex, Gemini CLI…" }),
-      commandLine(),
+      group([commandLine()]),
       Kit.section("Skills", { help: "Teach each coding agent on this computer to use clak", right: copySkill }),
       skills.length
-        ? group(skills.map((s) => row(s, "skill", true, false)))
+        ? group(skills.map((s) => row(s, "skill", false)))
         : Clak.mac ? Kit.empty("skill", "No skills available", "Check that the clak executable is next to this app.") : null,
       Kit.section("MCP clients", {
         help: "For agents without a shell: an MCP server with three fixed tools (programs, commands, run). A changed file is backed up as .clak-bak.",
         right: clientsRight,
       }),
-      Clak.mac ? null : shimLine,
       messages.shim ? el("div", { class: "message" }, messages.shim) : null,
-      group((data.clients || []).map((c) => row(c, "client", false, true))),
-      Clak.mac ? shimLine : null);
+      group((data.clients || []).map((c) => row(c, "client", true))),
+      shimLine);
   };
 
   return {

@@ -1,8 +1,8 @@
 //! The programs' commands as Clak knows them, and what the user decided about each: kept in
 //! `commands.json` in the hub's folder, across connections and restarts.
 //!
-//! A command is approved as it was: its name, description and schema (the digest covers all
-//! three, see `wire::ToolDef`). One that changes afterwards, even by a comma, is no longer
+//! A command is approved as it was: its name, description and schema, and that it was declared
+//! read-only, if it was (see `wire::still_approved`). One that changes afterwards, even by a comma, is no longer
 //! the approved one: it asks the user again, who sees what changed. The approval is the
 //! command's, for every agent: which agent may use which program is another question, asked
 //! on its own (`requests`).
@@ -14,7 +14,8 @@
 
 use crate::consent::ConsentLine;
 use crate::texts::clean;
-use crate::wire::ToolDef;
+use crate::wire::{ToolDef, still_approved};
+use clak_wire::Effect;
 use clak_wire::json::{self as wire, float, now};
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
@@ -81,7 +82,7 @@ impl Status {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Version {
     pub digest: String,
-    /// `{name, description, input_schema}`: what changed is shown from it.
+    /// `{name, description, input_schema, effect?}`: what changed is shown from it.
     pub definition: Value,
     pub at: f64,
     /// Approved how: `question`, `panel`, `connect`, `restored`; for a version seen: `seen`.
@@ -96,6 +97,10 @@ impl Version {
             at: now(),
             how: how.to_owned(),
         }
+    }
+
+    fn effect(&self) -> Option<Effect> {
+        Effect::parse(self.definition.get("effect")?.as_str()?)
     }
 
     fn to_json(&self) -> Value {
@@ -142,7 +147,7 @@ impl Command {
     fn status_of(&self, digest: &str) -> Status {
         match (self.state, &self.approved) {
             (State::Off, _) => Status::Off,
-            (State::Approved, Some(v)) if v.digest == digest => Status::Approved,
+            (State::Approved, Some(v)) if still_approved(&v.digest, digest) => Status::Approved,
             (State::Approved, Some(_)) => Status::Changed,
             (_, None) => Status::New,
             (State::Ask, Some(_)) => Status::Ask,
@@ -363,12 +368,13 @@ impl CommandCache {
                             changed_file = true;
                         }
                     } else if seen != Some(tool.digest.as_str()) {
-                        command.seen = Some(Version::of(tool, "seen"));
-                        if command.approved.is_some() {
-                            observed.changed.push(tool.name.clone());
-                        } else {
-                            observed.new.push(tool.name.clone());
+                        match approved {
+                            None => observed.new.push(tool.name.clone()),
+                            // Only the effect it declares is another: seen, not to review.
+                            Some(approved) if still_approved(approved, &tool.digest) => {}
+                            Some(_) => observed.changed.push(tool.name.clone()),
                         }
+                        command.seen = Some(Version::of(tool, "seen"));
                         changed_file = true;
                     }
                     if at - command.last_seen > SEEN_EVERY {
@@ -440,45 +446,28 @@ impl CommandCache {
         true
     }
 
-    /// The commands the user saw (name and digest; all those offered now, if `shown` is
-    /// `None`), approved as they were: what the panel's "Approve all" does. One that changed
-    /// since stays as it is; the turned off ones stay off.
-    pub fn approve_all(
-        &mut self,
-        key: &str,
-        how: &str,
-        shown: Option<&[(String, String)]>,
-    ) -> usize {
+    /// The commands the user chose together (name and digest), approved as they were shown:
+    /// also those set to ask every time. One that changed since stays as it is; the turned
+    /// off ones stay off.
+    pub fn approve_all(&mut self, key: &str, how: &str, shown: &[(String, String)]) -> usize {
         let Some(program) = self.programs.get_mut(key) else {
             return 0;
         };
         let mut count = 0;
         for (name, command) in program.commands.iter_mut() {
-            if command.missing_since.is_some() || command.state == State::Off {
+            if command.missing_since.is_some()
+                || matches!(command.shown_status(), Status::Off | Status::Approved)
+                || !is_shown(shown, name, command)
+            {
                 continue;
-            }
-            // Only what needs the user: one set to ask every time stays so.
-            if !matches!(command.shown_status(), Status::New | Status::Changed) {
-                continue;
-            }
-            if let Some(shown) = shown {
-                let latest = command.latest().map(|v| v.digest.as_str());
-                if !shown
-                    .iter()
-                    .any(|(n, d)| n == name && Some(d.as_str()) == latest)
-                {
-                    continue;
-                }
             }
             if let Some(mut latest) = command.seen.take() {
                 latest.how = how.to_owned();
                 latest.at = now();
                 command.approved = Some(latest);
             }
-            if command.approved.is_some() && command.state != State::Approved {
+            if command.approved.is_some() {
                 command.state = State::Approved;
-                count += 1;
-            } else if command.approved.is_some() {
                 count += 1;
             }
         }
@@ -616,15 +605,19 @@ impl CommandCache {
             "first_seen": float(program.first_seen),
             "commands": program.commands.iter().map(|(name, c)| {
                 let latest = c.latest();
+                let status = c.shown_status();
                 json!({
                     "name": name,
                     "digest": latest.map(|v| v.digest.clone()),
                     "state": c.state.as_str(),
-                    "status": c.shown_status().as_str(),
+                    "status": status.as_str(),
                     "description": latest.and_then(|v| v.definition.get("description")).cloned(),
                     "input_schema": latest.and_then(|v| v.definition.get("input_schema")).cloned(),
+                    "effect": latest.and_then(Version::effect).map(Effect::as_str),
                     "approved": c.approved.as_ref().map(|v| json!({ "at": float(v.at), "how": v.how })),
                     "changes": match (&c.approved, &c.seen) {
+                        // At most another declared effect, which the approval covers.
+                        _ if status == Status::Approved => vec![],
                         (Some(before), Some(after)) => diff(&before.definition, &after.definition)
                             .iter()
                             .map(|l| json!({ "label": l.label, "value": l.value }))
@@ -693,6 +686,13 @@ impl CommandCache {
     }
 }
 
+/// Whether the command is, as it is now, one of those the user saw (name and digest).
+fn is_shown(shown: &[(String, String)], name: &str, command: &Command) -> bool {
+    command
+        .latest()
+        .is_some_and(|v| shown.iter().any(|(n, d)| n == name && *d == v.digest))
+}
+
 pub fn program_to_json(p: &Program) -> Value {
     json!({
         "key": p.key,
@@ -756,13 +756,23 @@ pub fn program_from_json(value: &Value) -> Option<Program> {
     })
 }
 
-/// What changed between two versions of a command, in words: the description, each
-/// parameter added, removed or changed (type, required, values, default, description), and
+/// What changed between two versions of a command, in words: the declared effect, the
+/// description, each parameter added, removed or changed (type, required, values, default, description), and
 /// the rest of the schema as a whole. Values are cleaned and cut, but a change anywhere in
 /// a long text is shown: the line says where it starts.
 pub fn diff(before: &Value, after: &Value) -> Vec<ConsentLine> {
     let mut lines = Vec::new();
     let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).unwrap_or("").to_owned();
+    let effect = |v: &Value| match text(v, "effect") {
+        none if none.is_empty() => "not declared".to_owned(),
+        effect => effect,
+    };
+    if effect(before) != effect(after) {
+        lines.push(ConsentLine::new(
+            "Declared effect",
+            format!("{} → {}", effect(before), effect(after)),
+        ));
+    }
     let (old, new) = (text(before, "description"), text(after, "description"));
     if old != new {
         lines.push(ConsentLine::new(
@@ -974,6 +984,140 @@ mod tests {
         assert_eq!(cache.status("app:k", &read), Status::Approved);
     }
 
+    fn observe(cache: &mut CommandCache, tools: &[ToolDef]) -> Observed {
+        cache.observe("app:k", "app", "Notes", None, tools, &[])
+    }
+
+    #[test]
+    fn an_approval_from_before_effects_were_kept_stays_valid() {
+        let dir =
+            std::env::temp_dir().join(format!("clak-effects-{}", clak_wire::json::random_hex(6)));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("commands.json");
+        // As the previous version wrote it: no effect anywhere.
+        let old = json!({ "programs": [{
+            "key": "app:k", "kind": "app", "label": "Notes", "origin": null,
+            "first_seen": 1.0, "last_seen": 1.0,
+            "commands": [{
+                "name": "read", "state": "approved", "seen": null,
+                "approved": {
+                    "digest": "ignored", "at": 1.0, "how": "question",
+                    "definition": {
+                        "name": "read", "description": "Reads.",
+                        "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}},
+                    },
+                },
+                "first_seen": 1.0, "last_seen": 1.0, "missing_since": null,
+            }],
+        }]});
+        std::fs::write(&path, wire::encode_pretty(&old)).unwrap();
+        let mut cache = CommandCache::load(path.clone());
+        let silent = tool("read", "Reads.");
+        assert_eq!(
+            observe(&mut cache, std::slice::from_ref(&silent)),
+            Observed::default()
+        );
+        assert_eq!(cache.status("app:k", &silent), Status::Approved);
+
+        // The program starts to declare an effect: known to the panel, nothing to review.
+        let reads = silent.clone().with_effect(Some(Effect::ReadOnly));
+        assert_eq!(
+            observe(&mut cache, std::slice::from_ref(&reads)),
+            Observed::default()
+        );
+        assert_eq!(cache.status("app:k", &reads), Status::Approved);
+        let shown = cache.panel("app:k")["commands"][0].clone();
+        assert_eq!(
+            (&shown["status"], &shown["effect"], &shown["changes"]),
+            (&json!("approved"), &json!("read-only"), &json!([]))
+        );
+        assert_eq!(cache.get("app:k").unwrap().to_review(), 0);
+
+        // And stops: the user never relied on it. Also after a restart.
+        let mut cache = CommandCache::load(path);
+        assert_eq!(
+            observe(&mut cache, std::slice::from_ref(&silent)),
+            Observed::default()
+        );
+        assert_eq!(cache.status("app:k", &silent), Status::Approved);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn approved_as_read_only_it_asks_again_when_it_no_longer_says_so() {
+        let silent = tool("read", "Reads.");
+        let reads = silent.clone().with_effect(Some(Effect::ReadOnly));
+        let deletes = silent.clone().with_effect(Some(Effect::Destructive));
+        for (now, line) in [
+            (&silent, "read-only → not declared"),
+            (&deletes, "read-only → destructive"),
+        ] {
+            let mut cache = CommandCache::default();
+            observe(&mut cache, std::slice::from_ref(&reads));
+            cache.approve("app:k", &reads, "question");
+            assert_eq!(
+                observe(&mut cache, std::slice::from_ref(now)).changed,
+                ["read"]
+            );
+            assert_eq!(cache.status("app:k", now), Status::Changed);
+            assert_eq!(
+                cache.panel("app:k")["commands"][0]["changes"],
+                json!([{ "label": "Declared effect", "value": line }])
+            );
+            // Declared again: as it was approved.
+            observe(&mut cache, std::slice::from_ref(&reads));
+            assert_eq!(cache.status("app:k", &reads), Status::Approved);
+        }
+    }
+
+    #[test]
+    fn the_ones_shown_are_approved_together_only_as_shown() {
+        let reads = |name: &str| tool(name, "Reads.").with_effect(Some(Effect::ReadOnly));
+        let (get, list, find, off, every) = (
+            reads("get"),
+            reads("list"),
+            reads("find"),
+            reads("off"),
+            reads("every"),
+        );
+        let write = tool("write", "Writes.");
+        let delete = tool("delete", "Deletes.").with_effect(Some(Effect::Destructive));
+        let mut cache = CommandCache::default();
+        let all = [&get, &list, &find, &off, &every, &write, &delete].map(Clone::clone);
+        observe(&mut cache, &all);
+        cache.set_state("app:k", "off", State::Off, None);
+        cache.approve("app:k", &every, "question");
+        cache.set_state("app:k", "every", State::Ask, None);
+        // The read-only ones but `find`: also `every`, which asks every time.
+        let shown: Vec<(String, String)> = all
+            .iter()
+            .filter(|t| ["get", "list", "off", "every"].contains(&t.name.as_str()))
+            .map(|t| (t.name.clone(), t.digest.clone()))
+            .collect();
+
+        // Meanwhile `list` changes, with the same text: it now says it deletes.
+        let list_now = list.clone().with_effect(Some(Effect::Destructive));
+        let mut offered = all.to_vec();
+        offered[1] = list_now.clone();
+        observe(&mut cache, &offered);
+
+        assert_eq!(cache.approve_all("app:k", "panel", &shown), 2);
+        for (tool, status) in [
+            (&get, Status::Approved),
+            (&every, Status::Approved),
+            (&list_now, Status::New),
+            (&find, Status::New),
+            (&off, Status::Off),
+            (&write, Status::New),
+            (&delete, Status::New),
+        ] {
+            assert_eq!(cache.status("app:k", tool), status, "{}", tool.name);
+        }
+        // Nor does approving one command take a version not shown.
+        assert!(!cache.set_state("app:k", "list", State::Approved, Some(&list.digest)));
+        assert_eq!(cache.approve_all("app:other", "panel", &shown), 0);
+    }
+
     #[test]
     fn a_command_never_approved_and_long_gone_is_forgotten() {
         let mut cache = CommandCache::default();
@@ -1142,11 +1286,12 @@ mod tests {
         cache.reset("app:k");
         assert_eq!(cache.status("app:k", &read), Status::Off);
         assert!(cache.set_state("app:k", "read", State::Ask, None));
-        // Approved once, asking every time now: the user's choice, which "approve all"
-        // leaves as it is; and a reset makes it ask, not look new.
+        // Approved once, asking every time now: "approve all" takes it, if it was shown; and
+        // a reset makes it ask, not look new.
         assert_eq!(cache.status("app:k", &read), Status::Ask);
-        assert_eq!(cache.approve_all("app:k", "panel", None), 0);
-        assert!(cache.set_state("app:k", "read", State::Approved, Some(&read.digest)));
+        assert_eq!(cache.approve_all("app:k", "panel", &[]), 0);
+        let shown = [("read".to_owned(), read.digest.clone())];
+        assert_eq!(cache.approve_all("app:k", "panel", &shown), 1);
         cache.reset("app:k");
         assert_eq!(cache.status("app:k", &read), Status::Ask);
         // A new version needs the user: "approve all" takes it, if it is the one shown.
@@ -1161,8 +1306,9 @@ mod tests {
             &[],
         );
         let stale = [("read".to_owned(), "another".to_owned())];
-        assert_eq!(cache.approve_all("app:k", "panel", Some(&stale)), 0);
-        assert_eq!(cache.approve_all("app:k", "panel", None), 1);
+        assert_eq!(cache.approve_all("app:k", "panel", &stale), 0);
+        let shown = [("read".to_owned(), newer.digest.clone())];
+        assert_eq!(cache.approve_all("app:k", "panel", &shown), 1);
         assert_eq!(cache.status("app:k", &newer), Status::Approved);
         assert!(!cache.set_state("app:k", "nothing", State::Off, None));
     }

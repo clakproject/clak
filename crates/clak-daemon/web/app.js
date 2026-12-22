@@ -371,7 +371,7 @@ const reviewCard = (program) => {
       ? [
         list.map((c) => commandRow(program.key, c)),
         el("div", { class: "actions" },
-          program.to_review ? el("button", { class: "primary", onclick: () => decide(program.key, { action: "approve_all", commands: offered.map((c) => ({ name: c.name, digest: c.digest })) }) }, "Approve all") : null,
+          program.to_review ? el("button", { class: "primary", onclick: () => decide(program.key, { action: "approve_all", commands: offered.filter((c) => c.status === "new" || c.status === "changed").map((c) => ({ name: c.name, digest: c.digest })) }) }, "Approve the new and changed") : null,
           program.approved ? el("button", { onclick: () => decide(program.key, { action: "reset" }) }, "Reset approvals") : null,
           missing ? el("button", { onclick: () => decide(program.key, { action: "forget_missing" }) }, "Forget the ones no longer offered") : null,
           el("button", { onclick: () => { reviewing.delete(program.key); refresh(); } }, "Close")),

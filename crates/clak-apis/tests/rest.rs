@@ -640,7 +640,7 @@ async fn an_oauth_api_renews_after_a_401_then_asks_the_user() {
     assert!(is_error(&answer));
     assert_eq!(
         content(&answer),
-        "Hub needs the user to sign in: ask them to open Clak, APIs tab, and choose Sign in on Hub."
+        "Hub needs the user to sign in: ask them to open Clak, Programs tab, and choose Sign in on Hub."
     );
     assert_eq!(lost.load(Ordering::SeqCst), 1);
     // From here on nothing is sent, until the user signs in again.
@@ -670,7 +670,7 @@ async fn an_oauth_api_renews_after_a_401_then_asks_the_user() {
     app.auth.kind = AuthKind::OAuthApp;
     assert_eq!(
         rest::sign_in_text(&app),
-        "Hub refused the app's access: ask the user to check its OAuth client in Clak, APIs tab, Edit on Hub."
+        "Hub refused the app's access: ask the user to check its OAuth client in Clak, Programs tab, Edit on Hub."
     );
 }
 

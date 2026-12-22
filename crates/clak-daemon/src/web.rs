@@ -828,13 +828,17 @@ mod tests {
             arguments: vec![ConsentLine::new("line", "2")],
             choices: Some(Choices {
                 scopes: vec![
-                    (Scope::Once, "Only this call".into()),
-                    (Scope::Session, "“read” for this agent's session".into()),
-                    (Scope::Approve, "Approve “read”, as it is, for notes".into()),
+                    (Scope::Once, "This call only".into()),
+                    (Scope::Session, "This agent’s session".into()),
+                    (
+                        Scope::Approve,
+                        "Every agent, until the command changes".into(),
+                    ),
                 ],
                 always: always.then(|| "Also approve its commands, as they are".into()),
                 block: Some("Block notes for Claude Code".into()),
             }),
+            about: clak_hub::About::default(),
         }
     }
 

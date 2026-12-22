@@ -360,6 +360,13 @@ Each command is an object:
 | `name` | yes | 1 to 64 characters among `A-Z a-z 0-9 _ . -`, unique within the resource. |
 | `description` | yes | What it does, for the agent. One or two sentences. |
 | `input_schema` | no | A [JSON Schema](https://json-schema.org/) object for the arguments, with `"type": "object"`. Absent means no arguments. |
+| `effect` | no | What the command does to the user's things: `read-only` (it changes nothing) or `destructive` (it can delete or overwrite). Leave it out when neither is certain. Any other value counts as absent. |
+
+**The effect is a claim.** Clak shows it to the user next to the command, as something the
+program says. It never approves a command or skips a question. The user can choose to approve
+together the commands declared `read-only`; one approved while it was declared `read-only`
+asks again if it stops saying so. One approved without a declared effect stays approved if it
+later declares one, `destructive` included. Hubs from before this field ignore it.
 
 Agents pass arguments on the command line, and `clak` converts them using the schema:
 `--line milk` becomes `{"line": "milk"}`, `--count 3` becomes `3` if `count` is an
@@ -370,7 +377,7 @@ use `enum` and `default` where they apply: the agent sees all of it in `clak <na
 **Approval covers the exact text.** Clak keeps each program's commands (in `commands.json`,
 across connections and restarts: an application by its executable, for all its instances).
 When the user approves a command, the approval covers its name, description and schema
-exactly as they were shown. A command that is added or changed afterwards (even by a comma)
+exactly as they were shown, and that it was declared `read-only`, if it was. A command that is added or changed afterwards (even by a comma)
 asks the user again, showing what changed. When a program first connects, the user may
 approve the active commands it declares in the same question. Keep descriptions stable;
 don't put changing data in them. Send your whole manifest in `tools` and use `active` for what is on now: Clak keeps

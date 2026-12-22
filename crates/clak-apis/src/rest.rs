@@ -111,11 +111,11 @@ pub fn sign_in_text(api: &ApiEntry) -> String {
     let name = clean(&api.name, 40);
     if api.auth.kind == AuthKind::OAuthApp {
         format!(
-            "{name} refused the app's access: ask the user to check its OAuth client in Clak, APIs tab, Edit on {name}."
+            "{name} refused the app's access: ask the user to check its OAuth client in Clak, Programs tab, Edit on {name}."
         )
     } else {
         format!(
-            "{name} needs the user to sign in: ask them to open Clak, APIs tab, and choose Sign in on {name}."
+            "{name} needs the user to sign in: ask them to open Clak, Programs tab, and choose Sign in on {name}."
         )
     }
 }

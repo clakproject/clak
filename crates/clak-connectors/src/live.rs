@@ -26,14 +26,16 @@
 //! changes (the panel) is told after releasing it.
 
 use crate::launch::Launch;
-use crate::mcp::McpClient;
+use crate::mcp::{McpClient, declared_effect};
 use crate::mcp_http::{AccessToken, Elicit, McpError, McpHttp};
 use crate::mcp_stdio::McpStdio;
 use crate::store::ConnectorEntry;
 use crate::uri;
 use clak_hub::consent::Elicitation;
 use clak_hub::texts::{self, clean};
-use clak_hub::{AppConn, Asks, Broker, ConnectorTiming, Form, Outbox, Page, ResourceDef, ToolDef};
+use clak_hub::{
+    AppConn, Asks, Broker, ConnectorTiming, Form, LogLine, Outbox, Page, ResourceDef, ToolDef,
+};
 use clak_wire::json::{self as wire, now, quoted};
 use reqwest::Client;
 use serde_json::{Map, Value, json};
@@ -470,7 +472,7 @@ impl Connector {
                 "input_schema": item.get("inputSchema").cloned().unwrap_or(Value::Null),
             });
             match ToolDef::from_json(&definition) {
-                Ok(tool) => tools.push(tool),
+                Ok(tool) => tools.push(tool.with_effect(declared_effect(&item))),
                 Err(_) => skipped.push(name.to_owned()),
             }
         }
@@ -488,10 +490,11 @@ impl Connector {
             let instructions = client.instructions();
             self.broker.run(|c| {
                 if !skipped.is_empty() {
-                    c.log(format!(
+                    let line = LogLine::warn(format!(
                         "{name}: commands skipped (invalid or duplicate name): {}",
                         quoted(&skipped)
                     ));
+                    c.log(line.app(st.conn_id.as_deref().and_then(|id| c.app_by_id(id))));
                 }
                 let id = match st.conn_id.clone().filter(|id| c.registered(id)) {
                     Some(id) => {
@@ -511,7 +514,8 @@ impl Connector {
                 c.set_instructions(&id, instructions);
                 if st.phase != ACTIVE {
                     if st.phase == UNREACHABLE {
-                        c.log(format!("{name}: reachable again"));
+                        let line = LogLine::info(format!("{name}: reachable again"));
+                        c.log(line.app(c.app_by_id(&id)));
                     }
                     st.active_since = Some(now());
                 }
@@ -556,7 +560,12 @@ impl Connector {
                         .as_deref()
                         .map(|e| format!(" ({e})"))
                         .unwrap_or_default();
-                    c.log(format!("{name}: {phase}{why}"));
+                    let line = format!("{name}: {phase}{why}");
+                    let line = match phase {
+                        UNREACHABLE | REJECTED | SIGN_IN_REQUIRED => LogLine::err(line),
+                        _ => LogLine::info(line),
+                    };
+                    c.log(line.app(st.conn_id.as_deref().and_then(|id| c.app_by_id(id))));
                 }
                 st.phase = phase;
                 st.error = error;
@@ -736,10 +745,10 @@ impl Connector {
         let name = self.name();
         if self.lock().phase == SIGN_IN_REQUIRED {
             format!(
-                "{name} needs the user to sign in again: ask them to open Clak, MCP tab, and choose Sign in on {name}."
+                "{name} needs the user to sign in again: ask them to open Clak, Programs tab, and choose Sign in on {name}."
             )
         } else {
-            format!("{name} rejected the token: ask the user to change it in Clak, MCP tab.")
+            format!("{name} rejected the token: ask the user to change it in Clak, Programs tab.")
         }
     }
 
@@ -788,11 +797,12 @@ impl Connector {
         let asks = match asks {
             Ok(asks) => asks,
             Err(problem) => {
-                let name = self.name();
+                let (name, id) = (self.name(), self.lock().conn_id.clone());
                 self.broker.run(|c| {
-                    c.log(format!(
+                    let line = LogLine::err(format!(
                         "{name}: a question from the server couldn't be shown ({problem})"
-                    ))
+                    ));
+                    c.log(line.app(id.as_deref().and_then(|id| c.app_by_id(id))))
                 });
                 return Err(McpError::rpc(-32602, problem));
             }

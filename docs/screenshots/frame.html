@@ -71,12 +71,12 @@
 <script type="text/plain" id="transcript">$ clak list
 Programs you can use (3):
 
-  blender  Blender — pavilion.blend
-           Blender, signed by Stichting Blender Foundation · 5 commands · you may use it
-  rhino    Rhino 8 — pavilion-structure.3dm
-           Rhinoceros, signed by Robert McNeel & Associates · 6 commands · you may use it
-  github   GitHub — api.githubcopilot.com
-           MCP server, https://api.githubcopilot.com · 5 commands · you may use it
+  blender    Blender — pavilion.blend
+             Blender, signed by Stichting Blender Foundation · 5 commands · you may use it
+  photoshop  Photoshop — pavilion-render.psd
+             Adobe Photoshop 2027, signed by Adobe Inc. · 6 commands · you may use it
+  github     GitHub — api.githubcopilot.com
+             MCP server, https://api.githubcopilot.com · 5 commands · you may use it
 
 Other connected programs: 3. The first use of each asks the user for permission. List them: clak list --others
 
@@ -153,8 +153,8 @@ Exported 214 objects (3 collections) to out/pavilion.glb, 18.4 MB.</script>
       layout.push(["panel", page("../../ui/panel.html#status", PANEL, MARGIN + TERMINAL.width - 260, MARGIN, true)]);
       layout.push(["terminal", terminal(MARGIN, MARGIN + 70)]);
     }
-    // The panel further down: the programs connected, with who is using each one.
-    if (shot === "programs") layout.push(["panel", page("../../ui/panel.html?scroll=Connected%20programs#status", { ...PANEL, height: 624 }, MARGIN, MARGIN, true)]);
+    // Everything agents can use, with who is using each program.
+    if (shot === "programs") layout.push(["panel", page("../../ui/panel.html#programs", { ...PANEL, height: 760 }, MARGIN, MARGIN, true)]);
     if (shot === "consent") layout.push(["consent", page("../../ui/consent.html?id=q1", CONSENT, MARGIN, MARGIN, false)]);
 
     // The question's window is as tall as what it says: the page asks, as in the app.

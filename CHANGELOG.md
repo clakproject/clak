@@ -16,18 +16,41 @@ So the entries are grouped by `X.Y`:
 
 ### Added
 
-- **MCP → Discover** finds servers in eight client profiles, installed apps and
+- **Programs → Add → Discover MCP servers…** finds servers in eight client profiles, installed apps and
   Claude Desktop extensions. Review the source and select the servers to import.
   For a possible server on `PATH`, select **Set up command** to check its arguments.
 - **Check local HTTP** checks the default addresses for Figma and JetBrains.
   Clak sends no credentials and calls no tools.
-- For unattended sessions, turn on **Bypass permissions** in **Settings → General**
-  or run `clak-daemon --bypass-permissions` for one session. The desktop option stays
-  on across restarts. Agents can run enabled commands and change the configuration
-  without a prompt. Blocks still apply. Use `clak status` to check the mode.
+- For unattended sessions, turn on **Bypass permissions** in **Settings → General**,
+  for all agents or one connected agent, for one hour or until Clak quits. It is off each
+  time Clak starts. Agents can run enabled commands and change the configuration
+  without a prompt; with a bypass for one agent, Clak's settings still ask. Blocks still
+  apply. The panel and the tray show who it covers and
+  the time left. `clak status` tells an agent whether it is covered, and for how long.
+  `clak-daemon --bypass-permissions` does the same for all agents, for one run.
+- Commands can carry a **Read-only** or **Destructive** mark. For MCP servers it comes from
+  the annotations, and for REST APIs from the HTTP method.
+  Extensions set the optional `effect` field (`LiveResource::set_effect` in `clak-kit`).
+  Clak shows the mark without a check, and the consent window warns about destructive
+  commands.
+- A program's approvals always have **Approve all** and **Approve read-only**. Each lists
+  its commands before you confirm, also those set to ask every time. Disabled ones stay off.
+  A command approved as read-only asks again if it stops saying so. One approved without a
+  mark stays approved if it later gets one.
+- The log has a line for each finished call. Filter it by agent and by program, and open
+  a call from its line while the agent's permission lasts. Many calls don't push the
+  permission events out of the log.
+- **Status** shows three first steps to a new user: connect an agent, connect a program,
+  try a command. You can hide them.
+- **Answer**, in **Status** and in the tray, brings the permission window to the front.
 
 ### Changed
 
+- **Programs** replaces the Applications, MCP and APIs tabs. It has one list with a filter:
+  first what is on this computer, then the servers and APIs of each domain. A connected
+  program opens its page, with its commands and approvals, from there and not from **Status**.
+- The consent window names how far a yes goes: this call only, this agent's session, or
+  every agent until the command changes.
 - If a local stdio server needs an open app, Clak retries automatically and keeps
   your permissions. Select **Retry now** after you open the app. If the server has
   no commands yet, select **Refresh now**.
@@ -35,6 +58,19 @@ So the entries are grouped by `X.Y`:
   keyboard focus. Requests appear one at a time.
 - The desktop panel and web page show the scope of each permission. The editors
   show errors next to the relevant controls and keep the main actions in view.
+- The panel, the tray, the consent window and the editors have a new look, the same on
+  macOS and Windows. **Status** draws a line from each agent to the programs it can use:
+  colored while a call is recent, dashed red for a block. Agents show the icon of
+  their desktop app when it is installed, or else their initials, in a color that stays
+  the same.
+- **Status** puts what waits for you in one card at the top, each item with its button.
+  The totals are gone: the headings and an agent's statistics page show them.
+- A program's page shows next to each command whether it runs without asking.
+- **Settings → Backup** is a new section: the backup and the transfer of servers and APIs
+  moved there from **General**.
+- The consent window shows the agent and the program side by side, and the whole name of
+  who signed them.
+- The tray no longer cuts its text when it has many rows: the list scrolls.
 - Scroll bars float over the content instead of taking width from it. A bar appears
   while a list scrolls or the pointer moves over it (on the Mac, at its edge), widens
   under the pointer to be dragged, and fades a second later.

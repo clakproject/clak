@@ -1,5 +1,5 @@
 //! Clak's configuration in one file, to take to another computer or keep aside: the MCP
-//! servers and the REST APIs, from Settings › General. The presets a file of an older
+//! servers and the REST APIs, from Settings › Backup. The presets a file of an older
 //! version holds are left where they are.
 //!
 //! No secret goes in it: no token, no key, no sign-in, and of a program's environment

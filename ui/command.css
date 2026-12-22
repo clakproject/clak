@@ -10,12 +10,10 @@ html.mac main { padding: 34px 22px 22px; }
 
 h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .name { font-family: var(--mono); }
-.tag {
-  font-size: 12px; font-weight: 500; color: var(--caution);
-  padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--caution) 14%, transparent);
-}
 #context { margin: 4px 0 0; }
-.count { font-weight: 500; letter-spacing: 0; color: var(--faint); }
+#effect { margin: 4px 0 0; }
+#effect.warning { margin-top: 12px; }
+.count { font-weight: 400; color: var(--faint); }
 section h2 { margin: 20px 0 8px; }
 #changes { border-color: color-mix(in srgb, var(--caution) 30%, transparent); background: var(--caution-bg); }
 

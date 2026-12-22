@@ -1,97 +1,52 @@
 /* The icon's box: like the Windows 11 tray flyouts, like a popover on the Mac. Each agent is
-   a card; the programs it may use sit indented under it, on a line that ties them to it. */
-
+   a card, wired to the programs it may use. */
 
 /* As tall as the content, up to the window: the window takes the height the page says
-   (flyout.js), and past its limit the sections scroll. */
+   (flyout.js), and past its limit what is between the header and the buttons scrolls, as one. */
 html, body { overflow: hidden; }
-body { display: flex; flex-direction: column; max-height: 100vh; }
-header, footer { flex: none; }
+body { display: flex; flex-direction: column; max-height: 100vh; background: color-mix(in srgb, var(--solid) 90%, transparent); }
 html.win body { border: 1px solid var(--stroke); border-radius: 10px; }
-body { background: color-mix(in srgb, var(--solid) 90%, transparent); }
-html.solid body { background: var(--solid); }
+header, footer { flex: none; }
+#content { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 0 10px 10px; }
 
-.lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
-.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.title { font-weight: 500; }
-.quiet { color: var(--quiet); font-size: 12px; }
-
-header { display: flex; gap: 10px; align-items: center; padding: 14px 16px 12px; }
-header .logo svg { display: block; width: 29px; height: 29px; }
+header { display: flex; gap: 10px; align-items: center; padding: 12px 14px 10px; }
+header .logo svg { display: block; width: 28px; height: 28px; }
+.name { font-weight: 600; font-size: 14px; }
 header .dot { order: 2; }
-html.mac header { padding: 12px 14px 8px; }
-.name { font-weight: 600; font-size: 15px; }
-.dot { width: 10px; height: 10px; border-radius: 5px; background: var(--faint); flex: none; }
 .dot.idle { background: var(--accent); }
-.dot.linked { background: #35C76B; }
-.dot.pending { background: #F2A900; }
-#bypass { flex: none; margin: 4px 12px 8px; padding: 8px; background: var(--caution-bg); color: var(--caution); }
-
-section { padding: 0 10px; overflow-y: auto; flex: 0 1 auto; min-height: 0; }
-#agents { padding-bottom: 8px; }
-
-.glyph { display: inline-grid; place-items: center; line-height: 1; flex: none; }
-.glyph svg { width: 16px; height: 16px; display: block; }
-
-/* The tiles, as in the panel: the program's own icon when it has one. */
-.tile { --size: 32px; width: var(--size); height: var(--size); border-radius: 6px; display: inline-grid; place-items: center; flex: none; background: var(--subtle); color: var(--accent); }
-.tile .glyph { font-size: calc(var(--size) * 0.5); }
-.tile .glyph svg { width: calc(var(--size) * 0.55); height: calc(var(--size) * 0.55); }
-html.mac .tile { --tint: var(--accent); background: var(--tint); color: #fff; border-radius: calc(var(--size) * 0.24); }
-.tile.image, html.mac .tile.image { background: none; border-radius: 0; }
-.tile img { display: block; width: 100%; height: 100%; }
-.tile.site img { border-radius: calc(var(--size) * 0.22); }
+.dot.linked { background: var(--ok); }
+.dot.pending { background: var(--caution); }
 
 /* A row that is a button: no button look, a soft highlight under the pointer. */
 html button.hit {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0;
-  text-align: left; font: inherit; color: inherit;
-  background: none; border: none; box-shadow: none; border-radius: 6px;
-  padding: 6px 8px; min-height: 0; cursor: default;
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 0; padding: 5px 7px;
+  text-align: left; background: none; border: none; box-shadow: none; border-radius: 7px;
 }
 html button.hit:hover:not(:disabled) { background: var(--subtle-hover); }
-html.mac button.hit:hover { background: var(--subtle); }
-.program, .agent-row { transition: background-color var(--fast) var(--ease); }
-html button.hit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+html button.hit:focus-visible { outline-offset: -2px; }
 
-.agent {
-  background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius-card);
-  padding: 4px; margin-bottom: 8px;
-}
-html.mac .agent { border: none; box-shadow: 0 0 0 0.5px var(--stroke), 0 1px 2px rgba(0, 0, 0, 0.06); }
-.agent-open .title { font-weight: 600; }
-.chevron { color: var(--faint); font-size: 18px; line-height: 1; padding: 0 2px 2px; }
+/* What waits for the user, before the agents. */
+.notice { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px 12px; border-radius: 8px; background: var(--caution-bg); font-weight: 550; }
+.notice .title { overflow-wrap: anywhere; }
+.notice .quiet { color: var(--caution); font-weight: 400; }
+.notice button { flex: none; }
+#bypass { width: 100%; padding: 8px 12px; text-align: left; }
 
-/* The programs: indented under the agent's icon, with the line that joins them. */
-.programs { position: relative; margin: 0 0 2px 18px; padding-left: 8px; }
-.programs::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 10px; width: 1.5px; border-radius: 1px; background: var(--stroke); }
-.program { display: flex; align-items: center; gap: 4px; }
-.program .hit { flex: 1; gap: 9px; padding: 5px 6px; }
-/* The whole row lights up, Revoke and the eye included, not only the part that opens. */
-.program, .agent-row { border-radius: 6px; }
-html .program:hover, html .agent-row:hover { background: var(--subtle-hover); }
-html.mac .program:hover, html.mac .agent-row:hover { background: var(--subtle); }
-html .program > button.hit:hover:not(:disabled), html .agent-row > button.hit:hover:not(:disabled) { background: none; }
+/* The tile is 28 px, 7 px inside its row. */
+.agent { --axis: 21px; --drop: 37px; padding: 5px; margin-bottom: 8px; }
+#agents .agent:last-child { margin-bottom: 0; }
+.agent strong { font-weight: 600; }
+.wire { padding-left: 14px; display: flex; align-items: center; gap: 2px; }
+.wire .hit { flex: 1; }
+.wire .errors { color: var(--danger); }
+.program-name { font-size: 13px; }
+.program-name strong { font-weight: 500; }
+.program-name .what { color: var(--quiet); margin-left: 6px; }
+html button.revoke { flex: none; font-size: 12px; min-height: 26px; padding: 1px 8px 2px; }
 
-.agent-row { display: flex; align-items: center; gap: 4px; }
-.agent-row > .hit { flex: 1; min-width: 0; }
-.program .lines .title { font-weight: 500; font-size: 13px; }
-button.revoke { flex: none; font-size: 12px; min-height: 26px; padding: 1px 8px 2px; margin-right: 4px; }
-html.mac button.revoke { min-height: 26px; padding: 2px 8px; }
-button.revoke:hover:not(:disabled) { color: var(--danger); }
+#update { margin-top: 8px; }
 
-#pending { padding-bottom: 6px; }
-#update { padding-bottom: 8px; }
-html button.question { background: var(--caution-bg); margin-bottom: 6px; }
-html button.question .quiet { color: var(--caution); }
+.empty { color: var(--quiet); text-align: center; padding: 28px 0 24px; }
 
-.empty { color: var(--quiet); text-align: center; padding: 36px 0; }
-
-footer {
-  display: flex; gap: 8px; justify-content: flex-end;
-  padding: 10px 14px; border-top: 1px solid var(--stroke);
-  background: var(--layer);
-}
+footer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--stroke); }
 footer #panel { flex: 1; }
-/* One surface, as in the system's popovers: the line alone marks the buttons. */
-html.mac footer { background: none; }

@@ -5,7 +5,7 @@
 
 use crate::text::{self, clean, is_loopback, utf16_len, utf16_prefix};
 use clak_connectors::OAuthGrant;
-use clak_hub::cli_names;
+use clak_hub::{Effect, cli_names};
 use clak_wire::json;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
@@ -685,6 +685,15 @@ impl ApiEndpoint {
         None
     }
 
+    /// What the method says the endpoint does; the others can do anything.
+    pub fn effect(&self) -> Option<Effect> {
+        match self.method.as_str() {
+            "GET" | "HEAD" => Some(Effect::ReadOnly),
+            "DELETE" => Some(Effect::Destructive),
+            _ => None,
+        }
+    }
+
     /// The command for agents: the summary, then method and path, then the parameters.
     /// The shape is `{"name", "description", "input_schema"}`, like `ToolDef` on the hub.
     pub fn to_tool(&self) -> Value {
@@ -901,11 +910,6 @@ impl ApiEntry {
                 .map(str::to_owned),
             source: str_of(o, "source").map(str::to_owned),
         })
-    }
-
-    /// The commands for agents, one per endpoint.
-    pub fn tools(&self) -> Vec<Value> {
-        self.endpoints.iter().map(ApiEndpoint::to_tool).collect()
     }
 
     /// The service for consent prompts: where it is, whether it's encrypted, whether it's

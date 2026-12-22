@@ -366,7 +366,10 @@ async fn headless_bypass_confirms_but_does_not_invent_form_data_or_browser_visit
         ..Default::default()
     })
     .await;
-    hub.hub().broker().run(|c| c.set_bypass_permissions(true));
+    hub.hub()
+        .broker()
+        .run(|c| c.start_bypass(None, None))
+        .unwrap();
     let entry = hub
         .connectors
         .add_stdio("Local", &fake_server(&[]), &BTreeMap::new(), None)
@@ -481,6 +484,48 @@ async fn with_two_commands_running_the_question_names_both_agents() {
         question.allow();
     };
     let (held, asked, ()) = tokio::join!(hold, ask, answer);
+    assert_eq!(content(&asked), "action: accept {}");
+    assert_eq!(content(&held), "held");
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn a_bypass_for_one_agent_confirms_only_what_surely_comes_from_it() {
+    let hub = TestHub::start().await;
+    let entry = hub
+        .connectors
+        .add_stdio("Browser", &fake_server(&[]), &BTreeMap::new(), None)
+        .unwrap();
+    hub.connector(&entry.id, phase::ACTIVE).await;
+    hub.prompt.set_allow_all(true);
+    // Every command approved, and both agents may use the program.
+    let _ = hub
+        .call("claude", "browser", "hold", Some(json!({"now": true})))
+        .await;
+    let _ = hub.call("codex", "browser", "ask", None).await;
+    hub.prompt.set_allow_all(false);
+    let broker = hub.hub().broker();
+    let state = broker.run(|c| c.snapshot());
+    let codex = state["sessions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "codex")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap();
+    broker.run(|c| c.start_bypass(Some(codex), None)).unwrap();
+    let asked = hub.prompt.count();
+    let alone = hub.call("codex", "browser", "ask", None).await;
+    assert_eq!(content(&alone), "action: accept {}");
+    assert_eq!(hub.prompt.count(), asked);
+
+    // Claude's command runs too, and the program can't say which one asks.
+    let hold = hub.call("claude", "browser", "hold", None);
+    let ask = hub.call("codex", "browser", "ask", Some(json!({"after_hold": true})));
+    let (held, asked, ()) = tokio::join!(hold, ask, async {
+        hub.prompt.next(ConsentKind::Confirm).await.allow();
+    });
     assert_eq!(content(&asked), "action: accept {}");
     assert_eq!(content(&held), "held");
     hub.stop().await;

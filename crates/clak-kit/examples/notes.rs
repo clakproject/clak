@@ -4,7 +4,7 @@
 //!     cargo run -p clak-kit --example notes [title]
 //! ```
 
-use clak_kit::{LiveResource, text};
+use clak_kit::{Effect, LiveResource, text};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
@@ -20,6 +20,7 @@ async fn main() {
         let text_now = read.lock().unwrap().clone();
         async move { text(text_now) }
     });
+    resource.set_effect("read", Some(Effect::ReadOnly));
     let append = notes.clone();
     resource.tool(
         "append",
