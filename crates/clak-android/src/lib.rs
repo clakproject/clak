@@ -185,19 +185,27 @@ impl Running {
             .spawn(async move { done(servers::act(&servers, &message).await) });
     }
 
-    /// The answer to the news `open`: the socket on which the app speaks, or why there isn't one.
+    /// The answer to the news `open`: the stream on which the app speaks, or why there isn't one.
+    pub fn opened<S>(&self, id: &str, stream: Result<S, String>)
+    where
+        S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
+    {
+        self.doors
+            .opened(id, stream.map(|stream| Box::new(stream) as _));
+    }
+
+    /// The same, from the app's end of a socket pair.
     #[cfg(unix)]
-    pub fn opened(&self, id: &str, socket: Result<std::os::fd::OwnedFd, String>) {
+    pub fn opened_socket(&self, id: &str, socket: Result<std::os::fd::OwnedFd, String>) {
         let _inside = self.runtime.enter();
         let stream = socket.and_then(|socket| {
             let socket = std::os::unix::net::UnixStream::from(socket);
             let ready = socket.set_nonblocking(true);
             ready
                 .and_then(|()| tokio::net::UnixStream::from_std(socket))
-                .map(|stream| Box::new(stream) as Box<dyn clak_connectors::apps::Stream>)
                 .map_err(|e| e.to_string())
         });
-        self.doors.opened(id, stream);
+        self.opened(id, stream);
     }
 
     /// What the user does about remote access: `{"do": "on", "tunnel", …}` with the

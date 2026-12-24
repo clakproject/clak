@@ -247,7 +247,7 @@ pub extern "system" fn Java_dev_clak_android_NativeHub_opened(
     if let Some(id) = text(&mut env, &id)
         && let Some((hub, _)) = running().as_ref()
     {
-        hub.opened(&id, Ok(socket));
+        hub.opened_socket(&id, Ok(socket));
     }
 }
 
@@ -261,7 +261,7 @@ pub extern "system" fn Java_dev_clak_android_NativeHub_refused(
     if let (Some(id), Some(why)) = (text(&mut env, &id), text(&mut env, &why))
         && let Some((hub, _)) = running().as_ref()
     {
-        hub.opened(&id, Err(why));
+        hub.opened_socket(&id, Err(why));
     }
 }
 

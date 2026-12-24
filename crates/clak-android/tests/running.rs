@@ -200,9 +200,9 @@ fn remote_access_is_the_users_to_open_and_close() {
 }
 
 /// A server in another app, as `android/mcp` is: a line, a message.
-async fn mcp(stream: tokio::net::UnixStream) {
+async fn mcp(stream: tokio::io::DuplexStream) {
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-    let (reader, mut writer) = stream.into_split();
+    let (reader, mut writer) = tokio::io::split(stream);
     let mut lines = BufReader::new(reader).lines();
     while let Ok(Some(line)) = lines.next_line().await {
         let message: Value = serde_json::from_str(&line).unwrap();
@@ -241,7 +241,8 @@ fn an_app_that_only_speaks_mcp_is_added_from_clak() {
     // The app isn't ready, then it is: Kotlin is asked again.
     let door = next(&screen, "open")["open"].clone();
     assert_eq!(door["address"], address);
-    hub.opened(door["id"].as_str().unwrap(), Err("not now".into()));
+    let not_now = Err::<tokio::io::DuplexStream, _>("not now".into());
+    hub.opened(door["id"].as_str().unwrap(), not_now);
     assert_eq!(next(&screen, "close")["close"], door["id"]);
     let server = |wanted: &str| loop {
         let state = next(&screen, "panel")["panel"].clone();
@@ -255,11 +256,10 @@ fn an_app_that_only_speaks_mcp_is_added_from_clak() {
     let id = waiting["id"].as_str().unwrap().to_owned();
     say(json!({ "do": "retry", "id": id }));
     let door = next(&screen, "open")["open"].clone();
-    let (ours, theirs) = std::os::unix::net::UnixStream::pair().unwrap();
-    theirs.set_nonblocking(true).unwrap();
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
     let apps = tokio::runtime::Runtime::new().unwrap();
-    apps.spawn(async move { mcp(tokio::net::UnixStream::from_std(theirs).unwrap()).await });
-    hub.opened(door["id"].as_str().unwrap(), Ok(ours.into()));
+    apps.spawn(mcp(theirs));
+    hub.opened(door["id"].as_str().unwrap(), Ok(ours));
     let active = server("active");
     assert_eq!(
         (active["transport"].as_str(), active["tools"].as_i64()),
