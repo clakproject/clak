@@ -181,8 +181,9 @@ impl Running {
     /// What the user does about the MCP servers (`servers::act`); `done` gets how it went.
     pub fn servers(&self, message: Map<String, Value>, done: impl FnOnce(Value) + Send + 'static) {
         let servers = self.servers.clone();
+        let done = Told::new(done);
         self.runtime
-            .spawn(async move { done(servers::act(&servers, &message).await) });
+            .spawn(async move { done.tell(servers::act(&servers, &message).await) });
     }
 
     /// The answer to the news `open`: the stream on which the app speaks, or why there isn't one.
@@ -231,15 +232,16 @@ impl Running {
         done: impl FnOnce(Value) + Send + 'static,
     ) {
         let broker = self.hub.broker().clone();
+        let done = Told::new(done);
         let begun = broker.run(|c| c.begin_user_call(resource_id, tool, arguments));
         self.runtime.spawn(async move {
             let Some((_, answer)) = begun else {
-                return done(Value::Object(requests::error(
+                return done.tell(Value::Object(requests::error(
                     "gone",
                     "The app has disconnected.",
                 )));
             };
-            done(match answer.await {
+            done.tell(match answer.await {
                 Ok(mut result) => {
                     result["ok"] = Value::Bool(true);
                     result
@@ -254,9 +256,10 @@ impl Running {
     pub fn request(&self, request: Map<String, Value>, done: impl FnOnce(Value) + Send + 'static) {
         let broker = self.hub.broker().clone();
         let gone = self.hub.broker().stopping().child_token();
+        let done = Told::new(done);
         self.runtime.spawn(async move {
             let answer = answer(&broker, &request, &gone).await;
-            done(Value::Object(answer));
+            done.tell(Value::Object(answer));
         });
     }
 
@@ -265,6 +268,29 @@ impl Running {
             self.servers.stop("hub closed").await;
             self.hub.stop().await;
         });
+    }
+}
+
+/// Who waits for an answer gets one: if the hub stops first, that it is stopping.
+struct Told<F: FnOnce(Value)>(Option<F>);
+
+impl<F: FnOnce(Value)> Told<F> {
+    fn new(done: F) -> Told<F> {
+        Told(Some(done))
+    }
+
+    fn tell(mut self, answer: Value) {
+        if let Some(done) = self.0.take() {
+            done(answer);
+        }
+    }
+}
+
+impl<F: FnOnce(Value)> Drop for Told<F> {
+    fn drop(&mut self) {
+        if let Some(done) = self.0.take() {
+            done(Value::Object(requests::error("gone", "Clak is stopping.")));
+        }
     }
 }
 

@@ -28,6 +28,8 @@ struct Shared {
     agents: Agents,
     home: PathBuf,
     now: Mutex<Now>,
+    /// Held from reading the state to sending it: the last one sent is the newest.
+    telling: Mutex<()>,
 }
 
 #[derive(Clone)]
@@ -47,6 +49,7 @@ impl Access {
             agents,
             home,
             now: Mutex::new(Now::Off(None)),
+            telling: Mutex::default(),
         }));
         access.tell();
         access
@@ -66,6 +69,11 @@ impl Access {
     /// Its state, for the screen: `on`, `starting`, `error`, `until`, and what
     /// [`Remote::state`] says. Who signed in is there also when it is off.
     fn tell(&self) {
+        let _telling = self
+            .0
+            .telling
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let mut state = match self.remote() {
             Some(remote) => remote.state(),
             None => json!({ "agents": Grants::load(&self.0.home).list() }),

@@ -106,6 +106,23 @@ impl Screen {
     }
 }
 
+/// A question that somebody waits for. However the wait ends (the hub can also just drop it), if
+/// the user hasn't answered the question is withdrawn.
+struct Waiting {
+    screen: Screen,
+    id: String,
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        let mut state = self.screen.state();
+        if state.open.remove(&self.id).is_some() {
+            self.screen
+                .tell(&mut state, json!({ "withdrawn": self.id }));
+        }
+    }
+}
+
 impl ConsentPrompt for Screen {
     fn ask(
         &self,
@@ -124,17 +141,64 @@ impl ConsentPrompt for Screen {
                 .insert(id.clone(), (request.choices.clone(), sender));
             self.tell(&mut state, json!({ "ask": request.to_json() }));
         }
-        let screen = self.clone();
+        let waiting = Waiting {
+            screen: self.clone(),
+            id,
+        };
         Box::pin(async move {
+            let _waiting = waiting;
             tokio::select! {
                 reply = receiver => reply.map_err(|_| "Clak is stopping".into()),
-                _ = cancel.cancelled() => {
-                    let mut state = screen.state();
-                    state.open.remove(&id);
-                    screen.tell(&mut state, json!({ "withdrawn": id }));
-                    Ok(Reply::Deny)
-                }
+                _ = cancel.cancelled() => Ok(Reply::Deny),
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clak_hub::ConsentKind;
+
+    fn question(id: &str) -> ConsentRequest {
+        ConsentRequest {
+            id: id.into(),
+            kind: ConsentKind::Session,
+            title: String::new(),
+            question: String::new(),
+            who: vec![],
+            what: vec![],
+            tools: vec![],
+            warning: None,
+            note: String::new(),
+            arguments: vec![],
+            choices: None,
+            asks: None,
+            about: Default::default(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_question_nobody_waits_for_is_withdrawn() {
+        let screen = Screen::default();
+        // Dropped before it was ever waited for, or cancelled: the same.
+        drop(screen.ask(question("dropped"), CancellationToken::new()));
+        let cancel = CancellationToken::new();
+        let cancelled = screen.ask(question("cancelled"), cancel.clone());
+        cancel.cancel();
+        assert!(matches!(cancelled.await, Ok(Reply::Deny)));
+        for id in ["dropped", "cancelled"] {
+            assert!(screen.next().unwrap()["ask"].is_object());
+            assert_eq!(screen.next().unwrap()["withdrawn"], id);
+            assert!(!screen.answer(id, "once", false));
+        }
+
+        // Answered, there is nothing to withdraw.
+        let answered = screen.ask(question("answered"), CancellationToken::new());
+        assert!(screen.answer("answered", "once", false));
+        assert!(answered.await.unwrap().allows());
+        assert!(screen.next().unwrap()["ask"].is_object());
+        screen.close();
+        assert!(screen.next().is_none());
     }
 }

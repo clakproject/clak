@@ -211,6 +211,7 @@ async fn mcp(stream: tokio::io::DuplexStream) {
                 "serverInfo": { "name": "Notes", "version": "1" } }),
             "tools/list" => json!({ "tools": [{ "name": "read", "description": "Reads.",
                 "inputSchema": { "type": "object" } }] }),
+            "tools/call" if message["params"]["arguments"]["crash"] == true => return,
             "tools/call" => json!({ "content": [{ "type": "text", "text": "milk" }] }),
             _ => continue,
         };
@@ -293,6 +294,34 @@ fn an_app_that_only_speaks_mcp_is_added_from_clak() {
     );
     assert_eq!(receiver.recv().unwrap()["content"][0]["text"], "milk");
 
+    // It dies halfway: the command may have done something.
+    let run = |arguments: Value| {
+        let (sender, receiver) = mpsc::channel();
+        let arguments = arguments.as_object().unwrap().clone();
+        hub.run(
+            program.as_str().unwrap(),
+            "read",
+            arguments,
+            move |answer| sender.send(answer).unwrap(),
+        );
+        receiver.recv().unwrap()["content"].to_string()
+    };
+    let died = run(json!({ "crash": true }));
+    assert!(
+        died.contains("Check the result before you repeat"),
+        "{died}"
+    );
+    assert_eq!(next(&screen, "close")["close"], door["id"]);
+    server("unreachable");
+    let away = run(json!({}));
+    assert!(away.contains("This command did not run"), "{away}");
+    say(json!({ "do": "retry", "id": id }));
+    let door = next(&screen, "open")["open"].clone();
+    let (ours, theirs) = tokio::io::duplex(64 * 1024);
+    apps.spawn(mcp(theirs));
+    hub.opened(door["id"].as_str().unwrap(), Ok(ours));
+    server("active");
+
     // Turned off, the app is let go.
     assert_eq!(
         say(json!({ "do": "enable", "id": id, "on": false }))["ok"],
@@ -301,5 +330,26 @@ fn an_app_that_only_speaks_mcp_is_added_from_clak() {
     assert_eq!(next(&screen, "close")["close"], door["id"]);
     assert_eq!(say(json!({ "do": "remove", "id": id }))["ok"], true);
     hub.stop();
+    std::fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn who_waits_when_the_hub_stops_is_told() {
+    let home = folder("told");
+    let hub = Running::start(&home, Screen::default(), &KEY).unwrap();
+    // A server that never answers.
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/mcp", silent.local_addr().unwrap());
+    let (sender, receiver) = mpsc::channel();
+    let add = json!({ "do": "add", "name": "Silent", "url": url });
+    hub.servers(add.as_object().unwrap().clone(), move |answer| {
+        sender.send(answer).unwrap()
+    });
+    silent.accept().unwrap();
+    hub.stop();
+    let answer = receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(answer["ok"], false, "{answer}");
     std::fs::remove_dir_all(&home).unwrap();
 }
