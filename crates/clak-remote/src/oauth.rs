@@ -9,7 +9,7 @@
 //! An agent chooses its own name. What it can't choose is where its access goes: the code is sent
 //! to the address it signs in from, so the question shows that ([`Client::from`]).
 
-use crate::grants::ACCESS_SECONDS;
+use crate::grants::{self, ACCESS_SECONDS};
 use crate::{Inner, now, secret};
 use axum::extract::{Form, Json, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -93,10 +93,14 @@ impl Client {
 }
 
 fn is_loopback(uri: &str) -> bool {
-    url::Url::parse(uri).is_ok_and(|uri| {
-        uri.scheme() == "http"
-            && matches!(uri.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
-    })
+    url::Url::parse(uri).is_ok_and(|uri| uri.scheme() == "http" && grants::is_loopback(&uri))
+}
+
+/// The site an address is of, as a page of its would say in `Origin`. None if it is of a program
+/// or an app.
+fn site(uri: &str) -> Option<String> {
+    let uri = url::Url::parse(uri).ok()?;
+    (uri.scheme() == "https").then(|| uri.origin().ascii_serialization())
 }
 
 /// Where an address goes, for the user to judge: the site, or an app on the computer or phone
@@ -110,14 +114,15 @@ fn from(uri: &str) -> Option<String> {
         return Some("a program on the device where its page is open".into());
     }
     let uri = url::Url::parse(uri).ok()?;
-    let host = uri.host_str().filter(|host| !host.is_empty())?;
     if !uri.username().is_empty() || uri.password().is_some() || uri.fragment().is_some() {
         return None;
     }
     match uri.scheme() {
-        "https" => Some(host.to_owned()),
+        "https" => uri.host_str().map(str::to_owned),
         "http" | "ws" | "wss" | "ftp" | "file" | "javascript" | "data" | "blob" | "vbscript"
         | "about" | "intent" | "content" | "view-source" => None,
+        // `com.example.app:/callback` has no host; `mailto:someone` isn't a place to return to.
+        _ if uri.cannot_be_a_base() => None,
         app => Some(format!("the app that opens {app}: links")),
     }
 }
@@ -441,7 +446,9 @@ pub async fn token(State(inner): Shared, Form(asked): Form<Fields>) -> Response 
             let Some(code) = good else {
                 return refuse("invalid_grant", "The code isn't good, or not any more.");
             };
-            inner.grants().add(&code.name, &code.from)
+            inner
+                .grants()
+                .add(&code.name, &code.from, site(&code.returns))
         }
         "refresh_token" => {
             let refreshed = inner.grants().refresh(field("refresh_token"));
@@ -466,4 +473,29 @@ pub async fn token(State(inner): Shared, Form(asked): Form<Fields>) -> Response 
         "refresh_token": tokens.refresh,
     });
     (no_store(), Json(body)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn where_an_address_goes_is_said_in_words() {
+        for (uri, said) in [
+            ("https://claude.ai/callback", "claude.ai"),
+            ("http://[::1]:4567/callback", "a program"),
+            ("com.example.app:/callback", "com.example.app:"),
+            ("cursor://anysphere.cursor-mcp/callback", "cursor:"),
+        ] {
+            assert!(from(uri).is_some_and(|from| from.contains(said)), "{uri}");
+        }
+        for uri in ["mailto:someone@example.com", "com.example.app:callback"] {
+            assert_eq!(from(uri), None, "{uri}");
+        }
+        assert_eq!(
+            site("https://claude.ai:443/callback").unwrap(),
+            "https://claude.ai"
+        );
+        assert_eq!(site("com.example.app:/callback"), None);
+    }
 }

@@ -247,6 +247,7 @@ impl World {
         app.tool("draw", "Draws the note.", None, |_| async {
             Ok(json!([{ "type": "image", "mimeType": "image/png", "data": "AA==" }]))
         });
+        app.tool("wait", "Never ends.", None, |_| std::future::pending());
         let connecting = app.clone();
         let connected = tokio::spawn(async move { connecting.connect().await });
         self.user.next().await.1.send(Reply::YES).unwrap();
@@ -379,6 +380,67 @@ async fn an_agent_signs_in_and_uses_an_app() {
     w.end().await;
 }
 
+/// Waits for something of the hub's to become true.
+async fn until(what: impl Fn() -> bool) {
+    let wait = async {
+        while !what() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(5), wait)
+        .await
+        .expect("it never happened");
+}
+
+#[tokio::test]
+async fn a_call_nobody_waits_for_is_withdrawn() {
+    let w = world().await;
+    let app = w.app().await;
+    let (token, _) = w.sign_in().await;
+    let pending = || {
+        w.hub.broker().run(|c| c.snapshot())["pending"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    let ended = || {
+        w.hub.broker().run(|c| {
+            let grant = c.snapshot()["grants"][0]["id"].clone();
+            c.panel_history(grant.as_str())["calls"].clone()
+        })
+    };
+    let run = |wait: f64| json!({ "program": "notes", "command": "wait", "wait_seconds": wait });
+
+    // Late, the question goes, and a yes to it is worth nothing.
+    let (late, (_, answer)) = tokio::join!(w.call(&token, "run", run(1.0)), w.user.next());
+    assert_eq!(late["isError"], true, "{late}");
+    until(|| pending() == 0).await;
+    assert!(answer.is_closed());
+
+    // The command has started: the app is told, and the call is over.
+    let answers = async {
+        w.user.next().await.1.send(Reply::YES).unwrap();
+        w.user.next().await.1.send(Reply::YES).unwrap();
+    };
+    let (late, ()) = tokio::join!(w.call(&token, "run", run(2.0)), answers);
+    let said = late["content"][0]["text"].as_str().unwrap();
+    assert!(said.contains("check the result"), "{said}");
+    until(|| ended()[0]["outcome"] == "interrupted").await;
+
+    // The agent goes away while the user is asked.
+    let gone = async {
+        tokio::select! {
+            _ = w.call(&token, "run", run(60.0)) => panic!("nobody answered"),
+            question = w.user.next() => question,
+        }
+    };
+    let (_, answer) = gone.await;
+    until(|| pending() == 0).await;
+    assert!(answer.is_closed());
+    app.close("done").await;
+    w.end().await;
+}
+
 #[tokio::test]
 async fn only_who_the_user_expects_can_ask() {
     let w = world().await;
@@ -498,6 +560,7 @@ async fn any_agent_can_register_and_the_user_sees_where_it_goes() {
         "javascript://example.com/%0aalert(1)",
         "data:text/html,hello",
         "https://user@example.com/",
+        "mailto:someone@example.com",
         "nothing",
     ] {
         let (status, _) = register("Agent", returns).await;

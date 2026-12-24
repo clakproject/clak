@@ -56,7 +56,8 @@ Both transports use the same messages and the same three tools (`clak-agent`'s `
 
 Agents give a call a limit: Claude, 240 seconds
 ([limits](https://claude.com/docs/connectors/building)). Clak answers within 200, saying that
-it may have been waiting for the user; a question is withdrawn after 120.
+it may have been waiting for the user; a question is withdrawn after 120. When Clak answers for a
+call that isn't over, or the agent goes away, the question or the command is cancelled.
 
 **Signing in.** The authorization page is public, so opening it must not be enough:
 
@@ -68,7 +69,11 @@ it may have been waiting for the user; a question is withdrawn after 120.
   choose this and still receive the code.
 
 An access token lasts an hour, a refresh token thirty days from its last use, and changes at
-every use; using an old one ends the access. The file, `remote.json`, has only their hashes.
+every use. The one before still works for a minute, in case the answer was lost; using any old one
+after that ends the access. The file, `remote.json`, has only their hashes.
+
+A page in a browser can call only for the site that signed in, by its `Origin`. An agent that signed
+in as a program or an app has no site: from it, Clak refuses only the `Origin` of a website.
 
 #### Tunnels
 

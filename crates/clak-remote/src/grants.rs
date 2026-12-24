@@ -18,6 +18,10 @@ const REFRESH_SECONDS: f64 = 30.0 * 24.0 * 3600.0;
 /// lost on the way. After that, someone who uses it has a copy.
 const LOST_ANSWER: f64 = 60.0;
 
+/// The replaced refresh tokens a grant remembers. An agent refreshes about once an hour, and they
+/// are forgotten after a month: only a loop gets here, and it has to sign in again.
+const MOST_REPLACED: usize = 2000;
+
 /// A remote agent's session in the hub: without a call for this long, its permissions end.
 pub const SESSION: Duration = Duration::from_secs(3600);
 
@@ -30,12 +34,15 @@ struct Grant {
     name: String,
     /// Where it signed in from, in words.
     from: String,
+    /// The site it signed in from, as an `Origin` says it. None for a program or an app.
+    site: Option<String>,
     since: f64,
     last: f64,
     access: (String, f64),
     refresh: (String, f64),
-    /// The one before, and until when it still works.
-    previous: Option<(String, f64)>,
+    /// All those before, and until when each still works. After that they are kept to know a copy
+    /// when it is used.
+    replaced: Vec<(String, f64)>,
 }
 
 /// Who a good token belongs to.
@@ -44,6 +51,27 @@ pub struct Bearer {
     pub grant: String,
     pub name: String,
     pub from: String,
+    site: Option<String>,
+}
+
+impl Bearer {
+    /// Whether a request with this `Origin` can be the agent's. For one that signed in from a
+    /// site, it is that site. A program or an app has none that is known: whatever it says is
+    /// good, but another site isn't.
+    pub fn comes_from(&self, origin: &str) -> bool {
+        let Ok(url) = url::Url::parse(origin) else {
+            return self.site.is_none();
+        };
+        match &self.site {
+            Some(site) => url.origin().ascii_serialization() == *site,
+            None => !matches!(url.scheme(), "http" | "https") || is_loopback(&url),
+        }
+    }
+}
+
+/// Whether an address is on the device of whoever opens it.
+pub(crate) fn is_loopback(uri: &url::Url) -> bool {
+    matches!(uri.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
 }
 
 /// What the client gets, once.
@@ -79,7 +107,7 @@ impl Grants {
             .and_then(|()| std::fs::rename(&draft, &self.path));
     }
 
-    pub fn add(&mut self, name: &str, from: &str) -> Tokens {
+    pub fn add(&mut self, name: &str, from: &str, site: Option<String>) -> Tokens {
         let tokens = Tokens {
             access: secret(),
             refresh: secret(),
@@ -88,11 +116,12 @@ impl Grants {
             id: clak_wire::json::new_id("remote"),
             name: name.to_owned(),
             from: from.to_owned(),
+            site,
             since: now(),
             last: now(),
             access: (hash(&tokens.access), now() + ACCESS_SECONDS),
             refresh: (hash(&tokens.refresh), now() + REFRESH_SECONDS),
-            previous: None,
+            replaced: vec![],
         });
         self.save();
         tokens
@@ -110,25 +139,31 @@ impl Grants {
             grant: grant.id.clone(),
             name: grant.name.clone(),
             from: grant.from.clone(),
+            site: grant.site.clone(),
         })
     }
 
     /// New tokens for a refresh token. One already replaced, and not a moment ago, means that
     /// two have it: nobody can say which is the thief, so the grant ends. `Err` has its id.
+    ///
+    /// When the one before is used again, its first answer may have been lost, or not: the tokens
+    /// of that answer are replaced like any other, so whoever has them isn't locked out at once,
+    /// and is noticed later.
     pub fn refresh(&mut self, token: &str) -> Result<Tokens, Option<String>> {
         let hash = hash(token);
         let at = self
             .list
             .iter()
-            .position(|g| g.refresh.0 == hash || g.previous.as_ref().is_some_and(|p| p.0 == hash));
+            .position(|g| g.refresh.0 == hash || g.replaced.iter().any(|r| r.0 == hash));
         let grant = &mut self.list[at.ok_or(None)?];
         let current = grant.refresh.0 == hash;
         let good = if current {
             grant.refresh.1 > now()
         } else {
-            grant.previous.as_ref().is_some_and(|p| p.1 > now())
+            grant.replaced.iter().any(|r| r.0 == hash && r.1 > now())
         };
-        if !good {
+        grant.replaced.retain(|r| r.1 + REFRESH_SECONDS > now());
+        if !good || grant.replaced.len() >= MOST_REPLACED {
             let id = grant.id.clone();
             self.revoke(&id);
             return Err(Some(id));
@@ -137,9 +172,8 @@ impl Grants {
             access: secret(),
             refresh: secret(),
         };
-        if current {
-            grant.previous = Some((hash, now() + LOST_ANSWER));
-        }
+        let last = std::mem::take(&mut grant.refresh.0);
+        grant.replaced.push((last, now() + LOST_ANSWER));
         grant.last = now();
         grant.access = (self::hash(&tokens.access), now() + ACCESS_SECONDS);
         grant.refresh = (self::hash(&tokens.refresh), now() + REFRESH_SECONDS);
@@ -166,11 +200,12 @@ fn write(grant: &Grant) -> Value {
         "id": grant.id,
         "name": grant.name,
         "from": grant.from,
+        "site": grant.site,
         "since": grant.since,
         "last": grant.last,
         "access": grant.access,
         "refresh": grant.refresh,
-        "previous": grant.previous,
+        "replaced": grant.replaced,
     })
 }
 
@@ -180,11 +215,15 @@ fn read(item: &Value) -> Option<Grant> {
         id: item["id"].as_str()?.to_owned(),
         name: item["name"].as_str()?.to_owned(),
         from: item["from"].as_str()?.to_owned(),
+        site: item["site"].as_str().map(str::to_owned),
         since: item["since"].as_f64()?,
         last: item["last"].as_f64()?,
         access: token(&item["access"])?,
         refresh: token(&item["refresh"])?,
-        previous: token(&item["previous"]),
+        replaced: item["replaced"]
+            .as_array()
+            .map(|list| list.iter().filter_map(token).collect())
+            .unwrap_or_default(),
     })
 }
 
@@ -243,5 +282,86 @@ impl Agents {
 
     pub fn clear(&self) {
         self.sessions().clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grants(name: &str) -> Grants {
+        let home = std::env::temp_dir().join(format!("clak-grants-{name}-{}", secret()));
+        std::fs::create_dir_all(&home).unwrap();
+        Grants::load(&home)
+    }
+
+    fn end(grants: Grants) {
+        let _ = std::fs::remove_dir_all(grants.path.parent().unwrap());
+    }
+
+    /// The minute in which a replaced token still works is over.
+    fn later(grants: &mut Grants) {
+        for replaced in &mut grants.list[0].replaced {
+            replaced.1 -= LOST_ANSWER;
+        }
+        grants.save();
+    }
+
+    #[test]
+    fn both_answers_to_the_same_token_work_for_a_moment() {
+        let mut grants = grants("both");
+        let first = grants.add("Agent", "example.com", None).refresh;
+        let one = grants.refresh(&first).ok().unwrap().refresh;
+        let two = grants.refresh(&first).ok().unwrap().refresh;
+        assert!(grants.refresh(&one).is_ok());
+        assert!(grants.refresh(&two).is_ok());
+        end(grants);
+    }
+
+    #[test]
+    fn a_copy_is_noticed_whoever_uses_it() {
+        let mut grants = grants("copy");
+        let first = grants.add("Agent", "example.com", None).refresh;
+        let owner = grants.refresh(&first).ok().unwrap().refresh;
+        let thief = grants.refresh(&first).ok().unwrap();
+        later(&mut grants);
+        // Also after a restart.
+        let mut grants = Grants::load(grants.path.parent().unwrap());
+        assert!(grants.access(&thief.access).is_some());
+        let ended = grants.refresh(&owner).err().unwrap();
+        assert!(ended.is_some(), "the grant ends, for both");
+        assert!(grants.access(&thief.access).is_none());
+        assert!(grants.refresh(&thief.refresh).err().unwrap().is_none());
+        end(grants);
+    }
+
+    #[test]
+    fn a_page_calls_only_for_the_site_that_signed_in() {
+        let bearer = |site: Option<&str>| Bearer {
+            grant: String::new(),
+            name: String::new(),
+            from: String::new(),
+            site: site.map(str::to_owned),
+        };
+        let site = bearer(Some("https://claude.ai"));
+        assert!(site.comes_from("https://claude.ai"));
+        for other in [
+            "https://evil.example",
+            "https://claude.ai:8443",
+            "http://localhost",
+            "null",
+        ] {
+            assert!(!site.comes_from(other), "{other}");
+        }
+        let program = bearer(None);
+        for its in [
+            "http://localhost:6274",
+            "http://127.0.0.1",
+            "vscode-file://vscode-app",
+            "null",
+        ] {
+            assert!(program.comes_from(its), "{its}");
+        }
+        assert!(!program.comes_from("https://evil.example"));
     }
 }

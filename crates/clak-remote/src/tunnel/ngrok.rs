@@ -53,8 +53,8 @@ async fn connect(token: String, domain: String) -> Result<Opened, String> {
         .client_info("clak", env!("CARGO_PKG_VERSION"), None::<String>)
         .heartbeat_interval(HEARTBEAT)
         .map_err(|e| whole(&e))?;
-    let session = builder.connect().await.map_err(|e| whole(&e))?;
-    let mut endpoint = session.http_endpoint();
+    let session = Session(builder.connect().await.map_err(|e| whole(&e))?);
+    let mut endpoint = session.0.http_endpoint();
     endpoint.domain(domain);
     let tunnel = endpoint.listen().await.map_err(|e| whole(&e))?;
     Ok(Opened {
@@ -66,10 +66,26 @@ async fn connect(token: String, domain: String) -> Result<Opened, String> {
     })
 }
 
+/// The library keeps a copy of its session for itself, so dropping ours doesn't end it: it has to
+/// be closed, also when the tunnel doesn't open.
+struct Session(ngrok::Session);
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        // Without a runtime everything is ending, the session too.
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            let mut session = self.0.clone();
+            runtime.spawn(async move {
+                let _ = session.close().await;
+            });
+        }
+    }
+}
+
 struct Open {
     tunnel: HttpTunnel,
     // The tunnel lasts as long as its session.
-    _session: ngrok::Session,
+    _session: Session,
 }
 
 impl Connections for Open {

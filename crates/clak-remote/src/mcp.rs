@@ -52,8 +52,7 @@ pub async fn message(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: 
     };
     // Agents call from their servers, or from a program. If a web page does, it must be the one
     // that signed in.
-    let page = text(header::ORIGIN).map(|o| o.strip_prefix("https://").unwrap_or(o));
-    if page.is_some_and(|page| page != bearer.from) {
+    if text(header::ORIGIN).is_some_and(|origin| !bearer.comes_from(origin)) {
         return StatusCode::FORBIDDEN.into_response();
     }
     let Some(message) = clak_wire::json::object(&body) else {
@@ -100,21 +99,20 @@ async fn call(
         Ok(asked) => asked,
         Err(refused) => return refused,
     };
-    // If the agent goes away, the question to the user goes too.
+    // If the agent goes away, or its time is up, the question to the user goes too, and the app is
+    // told to stop. The hub does it when `gone` says so: in a task of its own, or it would be
+    // dropped together with this, before it can.
     let gone = CancellationToken::new();
     let _gone = gone.clone().drop_guard();
-    let answer = requests::handle(
-        &inner.broker,
-        Some(agent),
-        &request,
-        &gone,
-        Progress::default(),
-    );
+    let broker = inner.broker.clone();
+    let answer = tokio::spawn(async move {
+        requests::handle(&broker, Some(agent), &request, &gone, Progress::default()).await
+    });
     match tokio::time::timeout(Duration::from_secs_f64(wait.min(MOST_WAIT)), answer).await {
-        Ok(Ok(response)) => mcp::answer(parameters, &response),
-        Ok(Err(_)) => mcp::result("Clak is stopping.", true),
+        Ok(Ok(Ok(response))) => mcp::answer(parameters, &response),
+        Ok(_) => mcp::result("Clak is stopping.", true),
         Err(_) => mcp::result(
-            "No answer in time. If Clak was asking the user, on their phone, ask them to look at it, then try again.",
+            "No answer in time: Clak has withdrawn the call. If it was asking the user, on their phone, ask them to be ready and try again. If the command had already started, check the result before you repeat it.",
             true,
         ),
     }
