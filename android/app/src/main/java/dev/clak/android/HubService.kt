@@ -22,6 +22,7 @@ class HubService : Service() {
     private val notices by lazy { Notices(this) }
     private val apps by lazy { AppServers(this) }
     private var stopping = false
+    private var destroyed = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -58,6 +59,8 @@ class HubService : Service() {
         hubThread.execute {
             val started = runCatching { Clak.hub.start(home, Vault.hubKey(this)) }
             main.post {
+                // Stopped while it started: the hub is told to stop right after, and this news is old.
+                if (destroyed) return@post
                 started.onSuccess {
                     // Two taps are one hub, and one thread that listens to it.
                     if (HubState.port == null) {
@@ -97,6 +100,7 @@ class HubService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         main.removeCallbacks(tick)
         HubState.questions.keys.forEach { notices.withdraw(it) }
         val failed = HubState.error

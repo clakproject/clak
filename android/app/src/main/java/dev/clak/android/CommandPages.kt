@@ -28,8 +28,11 @@ class CommandPages(private val activity: MainActivity, private val ui: Ui) {
 
     private val drafts = HashMap<Place.Command, Draft>()
 
-    /** The counts of the commands last asked for: other counts, other commands. */
+    /** The counts and version of the commands last asked for: others, other commands. */
     private var asked: String? = null
+
+    /** The version of the command on the page, which is the one that Approve approves. */
+    private var shown: String? = null
 
     private fun string(id: Int, vararg with: Any) = activity.getString(id, *with)
 
@@ -84,11 +87,19 @@ class CommandPages(private val activity: MainActivity, private val ui: Ui) {
         ui.card(into) { ui.quiet(this, string(R.string.gone)) }
     }
 
+    /** Whether the command on the page is another now: what it does must be read again. */
+    fun changed(place: Place.Command): Boolean {
+        val command = find(place.program)?.let(::commands)?.find { it.getString("name") == place.name } ?: return false
+        return command.text("digest") != shown
+    }
+
     // --- one command ------------------------------------------------------------------------
 
     fun command(into: LinearLayout, place: Place.Command) {
+        shown = null
         val program = find(place.program) ?: return gone(into)
         val command = commands(program).find { it.getString("name") == place.name } ?: return gone(into)
+        shown = command.text("digest")
         ui.title(into, place.name, activity::back)
         ui.text(into, command.text("description").orEmpty())
 
@@ -161,14 +172,32 @@ class CommandPages(private val activity: MainActivity, private val ui: Ui) {
         )
     }
 
-    /** Text as it is; anything else as JSON, or as text if it isn't: the app will say what is wrong. */
+    /** Text as it is; anything else as JSON, or as text if not all of it is: the app will say what is wrong. */
     private fun arguments(schema: JSONObject, draft: Draft) = JSONObject().also { arguments ->
         for ((name, text) in draft.fields) {
             if (text.isEmpty()) continue
-            val isText = schema.optJSONObject(name)?.optString("type") == "string"
-            arguments.put(name, if (isText) text else runCatching { JSONTokener(text).nextValue() }.getOrDefault(text))
+            val isText = types(schema.optJSONObject(name)) - "null" == setOf("string")
+            arguments.put(name, if (isText) text else json(text) ?: text)
         }
     }
+
+    /** What a parameter can be, also when it is optional: `["string", "null"]`, or an `anyOf` of the two. */
+    private fun types(schema: JSONObject?): Set<String> {
+        val type = schema?.opt("type")
+        val either = schema?.optJSONArray("anyOf") ?: schema?.optJSONArray("oneOf")
+        return when {
+            type is String -> setOf(type)
+            type is JSONArray -> List(type.length(), type::optString).toSet()
+            either != null -> List(either.length(), either::optJSONObject).flatMap(::types).toSet()
+            else -> emptySet()
+        }
+    }
+
+    /** Null if [text] isn't JSON to its end: `10:30` begins with a number, and isn't one. */
+    private fun json(text: String): Any? = runCatching {
+        val tokens = JSONTokener(text)
+        tokens.nextValue().takeIf { tokens.nextClean() == '\u0000' }
+    }.getOrNull()
 
     private fun run(place: Place.Command, draft: Draft, call: (java.util.function.Consumer<String>) -> Unit) {
         draft.running = true

@@ -43,7 +43,8 @@ class Pages(private val activity: MainActivity) {
 
     /** Whether drawing [place] again would lose what the user is choosing or writing. */
     fun holds(place: Place) = when (place) {
-        is Place.Question, is Place.Command, Place.Add -> true
+        is Place.Question, Place.Add -> true
+        is Place.Command -> !commands.changed(place)
         Place.Remote -> remote.holds()
         else -> false
     }

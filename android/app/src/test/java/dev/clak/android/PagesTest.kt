@@ -15,6 +15,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.provider.Settings
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -46,8 +47,12 @@ import org.robolectric.shadow.api.Shadow
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import java.security.KeyStoreException
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.function.Consumer
+import javax.crypto.AEADBadTagException
 
 /** A hub that only remembers what it is told, and answers with [reply]. */
 private class FakeHub : Hub {
@@ -104,6 +109,8 @@ class PagesTest {
 
     @After
     fun close() {
+        // Or it goes on asking the hub of the next test.
+        window.pause().stop().destroy()
         Updates.reset()
         Updates.released = null
     }
@@ -158,10 +165,10 @@ class PagesTest {
         settle()
     }
 
-    private fun anAppIsConnected() {
+    private fun anAppIsConnected(version: String = "v1") {
         HubState.running(1)
         say(
-            """{"type":"state","broker":{"since":$now},"blocks":[],"pending":[],"commands":[{"key":"C","approved":1}],
+            """{"type":"state","broker":{"since":$now},"blocks":[],"pending":[],"commands":[{"key":"C","approved":1,"version":"$version"}],
             "sessions":[{"id":"s","label":"An agent","since":$now}],
             "resources":[{"id":"r","name":"notes","resource":{"app":"Notes","title":"com.example.notes"},
               "origin":{"kind":"connector","transport":"app","exe":"com.example.notes"},"cache":"C","since":$now,"tools":["read_note","add_line"]}],
@@ -210,6 +217,89 @@ class PagesTest {
         // Approved as it was read: with the digest of this version.
         views().filterIsInstance<RadioButton>().first().performClick()
         assertTrue("\"state\":\"approved\"" in hub.told.last() && "\"digest\":\"d2\"" in hub.told.last())
+    }
+
+    /** The commands of Notes: only add_line, with these parameters. */
+    private fun addLine(digest: String, description: String, properties: String) = say(
+        """{"type":"commands","key":"C","commands":[{"name":"add_line","digest":"$digest","status":"new",
+        "description":"$description","missing_since":null,"input_schema":{"type":"object","properties":$properties}}]}""",
+    )
+
+    @Test
+    fun whatTheUserWritesArrivesAsWritten() {
+        anAppIsConnected()
+        addLine(
+            "d2", "Adds a line.",
+            """{"line":{"type":["string","null"]},"title":{"anyOf":[{"type":"string"},{"type":"null"}]},
+            "at":{},"count":{"type":"integer"},"tags":{"type":"array"}}""",
+        )
+        activity.go(Place.Command("r", "add_line"))
+        val written = listOf("10", "true", "10:30", "3", "[1, 2]")
+        fields().zip(written).forEach { (field, text) -> field.setText(text) }
+        tap("Run")
+        val sent = JSONObject(hub.told.last { it.startsWith("add_line ") }.removePrefix("add_line "))
+        assertEquals("10", sent.get("line"))
+        assertEquals("true", sent.get("title"))
+        assertEquals("10:30", sent.get("at"))
+        assertEquals(3, sent.get("count"))
+        assertEquals(2, sent.getJSONArray("tags").length())
+    }
+
+    @Test
+    fun aCommandThatChangesIsShownAgain() {
+        anAppIsConnected()
+        activity.go(Place.Command("r", "add_line"))
+        fields().single().setText("milk")
+        fun asks() = hub.told.count { "\"commands\"" in it }
+        val before = asks()
+        anAppIsConnected()
+        assertEquals("nothing changed", before, asks())
+        anAppIsConnected("v2")
+        assertEquals(before + 1, asks())
+
+        // Another version is read again before it is approved, and what was written stays.
+        val line = """{"line":{"type":"string"}}"""
+        addLine("d3", "Adds a line, then sends it.", line)
+        assertTrue(sees("Adds a line, then sends it."))
+        assertEquals("milk", fields().single().text.toString())
+        views().filterIsInstance<RadioButton>().first().performClick()
+        assertTrue("\"digest\":\"d3\"" in hub.told.last())
+
+        // The same one isn't drawn again under the user's fingers.
+        val field = fields().single()
+        addLine("d3", "Adds a line, then sends it.", line)
+        assertTrue(field === fields().single())
+    }
+
+    @Test
+    fun aKeystoreThatFailsForAMomentLosesNothing() {
+        val key = ByteArray(32) { 7 }
+        var failures = 2
+        assertTrue(key === Vault.read { if (failures-- > 0) throw KeyStoreException("busy") else key })
+        assertNotNull(runCatching { Vault.read { throw KeyStoreException("busy") } }.exceptionOrNull())
+        // Only what can't come back is made again.
+        assertEquals(null, Vault.read { throw AEADBadTagException() })
+        assertEquals(null, Vault.read { throw IllegalStateException(KeyPermanentlyInvalidatedException()) })
+        assertEquals(null, Vault.read { throw IllegalArgumentException("bad base-64") })
+    }
+
+    @Test
+    fun aHubStoppedWhileItStartsStaysStopped() {
+        val starting = CountDownLatch(1)
+        val stopped = CountDownLatch(1)
+        Clak.use(object : Hub by hub {
+            override fun start(home: String, key: ByteArray): Int {
+                starting.await(5, TimeUnit.SECONDS)
+                return 1
+            }
+            override fun stop() = stopped.countDown()
+        })
+        val service = Robolectric.buildService(HubService::class.java).create().startCommand(0, 1)
+        service.destroy()
+        starting.countDown()
+        assertTrue(stopped.await(5, TimeUnit.SECONDS))
+        settle()
+        assertEquals(null, HubState.port)
     }
 
     @Test
