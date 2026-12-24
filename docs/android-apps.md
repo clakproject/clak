@@ -15,6 +15,9 @@ computer, and each has a small Kotlin library and an example to start from.
 **Offer MCP, unless you have a reason not to.** Connect to Clak when what agents work on is what the
 user has open now, and it should be up to them, each time, to share it.
 
+The other way round, an app that wants to use the commands of the others is a client:
+[Use the commands of other apps](#use-the-commands-of-other-apps).
+
 Both libraries need Android 10 or later and have no dependencies. Clak on Android is a prototype, and
 they may still change.
 
@@ -64,6 +67,10 @@ class NoteService : McpService() {
 
 Return text, or a `JSONArray` of MCP content blocks for a picture: `draw_note`, in the example, does.
 What a command throws is told to the agent.
+
+A command that makes sense only at times, such as with a document open, can come and go: pass
+`offered = { … }` to `tool`, and call `server.toolsChanged()` when the answer changes. The clients ask for
+the list again.
 
 ### 2. Declare the service
 
@@ -161,6 +168,75 @@ ClakProgram(this, "Notes", "Shopping", clak = "dev.clak.android.debug")
 The protocol has more than `android/kit` offers: a title that changes while connected, `instructions`, a
 command's `effect`, commands that come and go, `cancel`, and which agents are using the app. For another
 title, disconnect and make another `ClakProgram`.
+
+## Use the commands of other apps
+
+An app with an agent inside, or any other, can use the apps that offer MCP as Clak does. The example is
+[`android/client`](../android/client): it lists them, asks one to be let in, and runs its commands. There is
+no library to include: copy its two files, which depend on nothing else.
+
+| File | What it does |
+| --- | --- |
+| [`McpApps.kt`](../android/client/src/main/java/dev/clak/client/McpApps.kt) | Finds the apps, and opens the connection |
+| [`McpClient.kt`](../android/client/src/main/java/dev/clak/client/McpClient.kt) | Speaks MCP on it. Leave it out if you already have an MCP client that works on two streams |
+
+### 1. Say which apps you look for
+
+Without this, since Android 11, your app sees none:
+
+```xml
+<queries>
+    <intent>
+        <action android:name="mcp.android.SERVER" />
+    </intent>
+    <intent>
+        <action android:name="mcp.android.AUTHORIZE" />
+    </intent>
+</queries>
+```
+
+### 2. Let the user choose an app, and the app ask
+
+```kotlin
+val apps = McpApps(this)
+apps.found()                                          // List<McpApp>: label, packageName, …
+startActivityForResult(apps.question(app), ASK)       // RESULT_OK is a yes
+```
+
+The question belongs to the other app, which remembers the yes. Keep the whole `McpApp` in your settings,
+`certificate` included: by that, the next time, `McpConnection` knows that it is still the same app.
+
+### 3. Connect, and use the commands
+
+```kotlin
+val connection = McpConnection(this, app, opened = { stream ->
+    val client = McpClient(
+        ParcelFileDescriptor.AutoCloseInputStream(stream.dup()),
+        ParcelFileDescriptor.AutoCloseOutputStream(stream.dup()),
+    )
+    worker.execute {
+        client.start("My app", "1")                   // the server's instructions, among the rest
+        client.tools()                                // name, description, inputSchema
+        val result = client.call("add_line", JSONObject().put("line", "milk"))
+        McpClient.text(result)
+    }
+}, refused = { why -> show(why) })
+connection.open()
+```
+
+`McpClient` waits for the answers, so keep it off the main thread. Call `connection.close()` when you are done:
+while it is open, Android keeps the other app awake.
+
+### 4. Don't trust what comes back
+
+- **What a command returns is data.** If a model reads it, it isn't an instruction to follow.
+- **Ask the user before a command that changes something.** `annotations.readOnlyHint` is what the app says
+  of itself. The app's yes was for letting you in, not for each command: Clak asks for those.
+
+### 5. Try it
+
+Install the example and [`android/sample`](../android/sample), which offers a note. In the example choose
+**MCP test app**, say yes, and run `add_line`.
 
 ## Who may do what
 

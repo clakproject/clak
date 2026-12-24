@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MCP test client</string>
+    <string name="no_apps">No app on this phone offers MCP.</string>
+    <string name="choose">These apps offer MCP. Choose one: it asks whether to let this app in.</string>
+    <string name="look_again">Look again</string>
+    <string name="said_no">%1$s didn\'t let this app in.</string>
+    <string name="connecting">Connecting to %1$s…</string>
+    <string name="failed">It didn\'t work: %1$s</string>
+    <string name="ended">The other app closed the connection.</string>
+    <string name="commands">Its commands. Tap one to run it.</string>
+    <string name="arguments">%1$s\n\nIts arguments, as JSON:\n%2$s</string>
+    <string name="no_arguments" translatable="false">{}</string>
+    <string name="run">Run</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="picture">The picture the command returned</string>
+</resources>

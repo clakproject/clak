@@ -29,3 +29,5 @@ doesn't need to know which they are. The whole guide:
 3. Let the user take a yes back, with `Clients`.
 
 The question to the user is in the library. A complete example is in [android/sample](../sample).
+
+The other side, an app that uses the commands, is in [android/client](../client).

@@ -20,7 +20,7 @@ class McpServerTest {
     }
 
     /** One client, from its side. */
-    private inner class Client {
+    private inner class Client(server: McpServer = this@McpServerTest.server) {
         private val toServer = PipedOutputStream()
         private val fromServer = PipedInputStream()
         private val input = PipedInputStream(toServer)
@@ -84,6 +84,23 @@ class McpServerTest {
         assertEquals(2, client.reply().getInt("id"))
         slow.countDown()
         assertEquals(1, client.reply().getInt("id"))
+        client.close()
+    }
+
+    @Test
+    fun aToolIsThereOnlyWhileItIsOffered() {
+        var open = false
+        val server = McpServer("Notes", "1").apply { tool("save", "Saves.", offered = { open }) { "saved" } }
+        val client = Client(server)
+        fun tools() = client.ask("tools/list").getJSONObject("result").getJSONArray("tools").length()
+        fun failed() = client.ask("tools/call", """{"name":"save"}""").getJSONObject("result").getBoolean("isError")
+        assertEquals(0, tools())
+        assertTrue(failed())
+        open = true
+        server.toolsChanged()
+        assertEquals("notifications/tools/list_changed", client.reply().getString("method"))
+        assertEquals(1, tools())
+        assertFalse(failed())
         client.close()
     }
 }

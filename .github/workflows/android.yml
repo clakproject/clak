@@ -122,6 +122,8 @@ jobs:
             "$RUNNER_TEMP/clak-android-${{ github.run_number }}-test-app.apk"
           mv android/notes/build/outputs/apk/debug/notes-debug.apk \
             "$RUNNER_TEMP/clak-android-${{ github.run_number }}-notes.apk"
+          mv android/client/build/outputs/apk/debug/client-debug.apk \
+            "$RUNNER_TEMP/clak-android-${{ github.run_number }}-client.apk"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
