@@ -213,10 +213,18 @@ impl McpStdio {
                 line = queue.recv() => line,
                 _ = closing.cancelled() => None,
             } {
-                if writer.write_all(line.as_bytes()).await.is_err()
-                    || writer.write_all(b"\n").await.is_err()
-                    || writer.flush().await.is_err()
-                {
+                let write = async {
+                    writer.write_all(line.as_bytes()).await?;
+                    writer.write_all(b"\n").await?;
+                    writer.flush().await
+                };
+                // Whoever doesn't read keeps a write waiting: it mustn't keep the stream too.
+                let written = tokio::select! {
+                    biased;
+                    written = write => written,
+                    _ = closing.cancelled() => break,
+                };
+                if written.is_err() {
                     ending.end(closed.into());
                     break;
                 }
@@ -713,6 +721,24 @@ mod tests {
         assert_eq!(line, b"last");
         line.clear();
         assert!(!read_line(&mut reader, &mut line).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_server_that_stopped_reading_is_let_go() {
+        use tokio::io::AsyncReadExt;
+        let (ours, mut theirs) = tokio::io::duplex(16);
+        let client = McpStdio::over(ours, "the app", false);
+        client.send(&json!({ "text": "x".repeat(1000) })).unwrap();
+        tokio::task::yield_now().await;
+        drop(client);
+        let mut rest = Vec::new();
+        let read = tokio::time::timeout(Duration::from_secs(5), async {
+            // Not one byte until the client has gone.
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            theirs.read_to_end(&mut rest).await
+        });
+        read.await.expect("the stream closes").unwrap();
+        assert!(rest.len() < 1000, "the write didn't go on");
     }
 
     #[test]

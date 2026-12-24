@@ -687,6 +687,15 @@ impl Connector {
                     ),
                     true,
                 )
+            } else if matches!(self.target, Target::App(_)) {
+                // Why is for the user: the app may want to be added again.
+                let why = error.map(|e| format!(" ({e})")).unwrap_or_default();
+                text(
+                    &format!(
+                        "{name} isn't connected{why}. Clak retries automatically. This command did not run."
+                    ),
+                    true,
+                )
             } else {
                 let why = error.map(|e| format!(" ({e})")).unwrap_or_default();
                 text(
@@ -744,7 +753,7 @@ impl Connector {
                 )
             }
             // The session loop observes the same exit. It alone schedules the restart.
-            Err(e) if matches!(self.target, Target::Stdio(_)) => text(
+            Err(e) if !matches!(self.target, Target::Http(_)) => text(
                 &format!(
                     "{name} stopped responding ({e}). Check the result before you repeat the command. Clak will reconnect automatically."
                 ),
