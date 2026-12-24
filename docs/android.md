@@ -288,7 +288,7 @@ base64 < clak.p12 | tr -d '\n'
 
 The second command's text goes in the secret `ANDROID_KEYSTORE` of the `release` environment, the
 password in `ANDROID_KEYSTORE_PASSWORD`. Keep the file and the password somewhere safe too.
-Without the secrets the release goes out without the Android app.
+Without the secrets, or if its build fails, the release goes out without the Android app.
 
 ## Steps
 
