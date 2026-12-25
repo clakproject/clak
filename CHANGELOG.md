@@ -88,6 +88,7 @@ So the entries are grouped by `X.Y`:
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some
   text is slightly larger.
 - Icons and notices look the same in every window.
+- On the Mac the tray's box has round corners: a dark square no longer shows behind them.
 - With a Windows contrast theme, the app and the web page of `clak-daemon` keep warnings, states and
   what is selected visible, in the theme's colors.
 - **Programs** replaces the Applications, MCP and APIs tabs. It has one list with a filter:

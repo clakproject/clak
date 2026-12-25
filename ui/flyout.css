@@ -6,6 +6,13 @@
 html, body { overflow: hidden; }
 body { display: flex; flex-direction: column; max-height: 100vh; background: color-mix(in srgb, var(--solid) 90%, transparent); }
 html.win body { border: 1px solid var(--stroke); border-radius: var(--radius-card); }
+/* On the Mac the box has the corners of the glass under it (look.rs). A background of the body would
+   fill the whole window, corners included, so it is a layer of its own. */
+html.mac:not(.solid) body { background: none; isolation: isolate; }
+html.mac:not(.solid) body::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 12px;
+  background: color-mix(in srgb, var(--solid) 90%, transparent);
+}
 header, footer { flex: none; }
 #content { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--space-2-half) var(--space-2-half); }
 
