@@ -25,8 +25,8 @@ interface Hub {
     /** What the user does on the panel, as the desktop's says it: `revoke`, `command_state`… */
     fun panel(message: String)
 
-    /** Runs a command for the user, without questions. The answer comes on another thread. */
-    fun run(resource: String, tool: String, arguments: String, done: Consumer<String>)
+    /** Runs the command the user read, identified by [digest]. The answer comes on another thread. */
+    fun run(resource: String, tool: String, digest: String, arguments: String, done: Consumer<String>)
 
     /** What this app asks as an agent, with an agent's questions. The answer comes on another thread. */
     fun request(request: String, done: Consumer<String>)
@@ -61,7 +61,7 @@ object NativeHub : Hub {
     external override fun next(): String?
     external override fun answer(id: String, answer: String, always: Boolean): Boolean
     external override fun panel(message: String)
-    external override fun run(resource: String, tool: String, arguments: String, done: Consumer<String>)
+    external override fun run(resource: String, tool: String, digest: String, arguments: String, done: Consumer<String>)
     external override fun request(request: String, done: Consumer<String>)
     external override fun servers(message: String, done: Consumer<String>)
     external override fun opened(id: String, socket: Int)

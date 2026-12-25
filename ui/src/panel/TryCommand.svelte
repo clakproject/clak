@@ -4,14 +4,19 @@
 
   // Values and results, including an outstanding request, outlive a visit to the command.
   class Trial {
+    digest = $state<string>();
     values = new SvelteMap<string, string>();
     busy = $state(false);
     result = $state.raw<TryResult>();
   }
   const trials = new Map<string, Trial>();
 
-  function trialFor(key: string) {
-    if (!trials.has(key)) trials.set(key, new Trial());
+  function trialFor(key: string, digest: string) {
+    if (!trials.has(key)) {
+      const trial = new Trial();
+      trial.digest = digest;
+      trials.set(key, trial);
+    }
     return trials.get(key)!;
   }
 </script>
@@ -28,16 +33,17 @@
 
   let { resource, tool, onrun }: { resource: Resource; tool: Tool; onrun: () => void } = $props();
 
-  const trial = untrack(() => trialFor(`${resource.id}/${tool.name}`));
+  const trial = untrack(() => trialFor(`${resource.id}/${tool.name}`, tool.digest));
   const result = $derived(trial.result);
 
   async function run() {
     onrun();
+    trial.digest = tool.digest;
     try {
       const args = tryArguments(tool.parameters, trial.values);
       trial.busy = true;
       trial.result = undefined;
-      trial.result = await invoke("program_try", { resourceId: resource.id, tool: tool.name, arguments: args });
+      trial.result = await invoke("program_try", { resourceId: resource.id, tool: tool.name, digest: tool.digest, arguments: args });
     } catch (e) {
       trial.result = { ok: false, message: errorText(e) };
     } finally {
@@ -75,9 +81,11 @@
   <div class="try-run">
     <span class="quiet">It really runs: what it changes stays changed.</span>
     {#if trial.busy}<span class="spinner" aria-label="Running"></span>{/if}
-    <ChoiceButton version={JSON.stringify(tool)} disabled={trial.busy} text={trial.busy ? "Running…" : "Run"} onclick={run} />
+    <ChoiceButton version={tool.digest} disabled={trial.busy} text={trial.busy ? "Running…" : "Run"} onclick={run} />
   </div>
-  {#if result}
+  {#if trial.digest !== tool.digest}
+    <Notice tone="warn"><span role="status">The command changed. Check the description and parameters before running it.</span></Notice>
+  {:else if result}
     <div class="try-result">
       {#if result.ok}
         <Notice tone={result.is_error ? "err" : "ok"}>{result.is_error ? `It answered with an error, in ${duration(result.seconds)}` : `Done in ${duration(result.seconds)}`}</Notice>

@@ -50,6 +50,7 @@ pub async fn program_try(
     window: WebviewWindow,
     resource_id: String,
     tool: String,
+    digest: String,
     arguments: Map<String, Value>,
 ) -> Result<Value, String> {
     if window.label() != "panel" {
@@ -58,7 +59,9 @@ pub async fn program_try(
     let broker = bridge::of(&app)
         .broker()
         .ok_or("The hub runs in another process: commands can be tried only where it runs.")?;
-    Ok(broker.try_command(&resource_id, &tool, arguments).await)
+    Ok(broker
+        .try_command(&resource_id, &tool, &digest, arguments)
+        .await)
 }
 
 /// The question a consent window shows.

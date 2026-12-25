@@ -99,7 +99,9 @@ class CommandPages(private val activity: MainActivity, private val ui: Ui) {
         shown = null
         val program = find(place.program) ?: return gone(into)
         val command = commands(program).find { it.getString("name") == place.name } ?: return gone(into)
-        shown = command.text("digest")
+        // A tap on this button can arrive after another version has been drawn.
+        val digest = command.text("digest")
+        shown = digest
         ui.title(into, place.name, activity::back)
         ui.text(into, command.text("description").orEmpty())
 
@@ -112,8 +114,11 @@ class CommandPages(private val activity: MainActivity, private val ui: Ui) {
         ui.card(into) {
             for (name in schema.keys()) field(this, name, schema.optJSONObject(name), draft)
             ui.button(this, string(R.string.run), Kind.MAIN) {
-                run(place, draft) { done -> Clak.hub.run(place.program, place.name, arguments(schema, draft).toString(), done) }
-            }.isEnabled = !draft.running
+                if (digest == null) return@button
+                run(place, draft) { done ->
+                    Clak.hub.run(place.program, place.name, digest, arguments(schema, draft).toString(), done)
+                }
+            }.isEnabled = !draft.running && digest != null
             ui.button(this, string(R.string.run_as_agent)) {
                 val request = JSONObject().put("op", "call").put("resource", program.getString("name"))
                     .put("tool", place.name).put("arguments", arguments(schema, draft))

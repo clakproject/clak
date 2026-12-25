@@ -91,6 +91,8 @@ pub struct AppConn {
     pub origin: Value,
     /// The commands enabled right now.
     pub tools: Vec<ToolDef>,
+    /// Changes to this connection's commands, even when there is no approval cache.
+    tools_version: u64,
     pub since: f64,
     /// For a connector that does not answer: «not responding». Nothing when all is well.
     pub status: Option<String>,
@@ -477,6 +479,7 @@ impl Core {
                 "status": a.status,
                 "since": float(a.since),
                 "tools": a.tools.iter().map(|t| t.name.clone()).collect::<Vec<_>>(),
+                "tools_version": a.tools_version,
                 // Only of the commands that declare one.
                 "effects": a.tools.iter()
                     .filter_map(|t| Some((t.name.clone(), json!(t.effect?.as_str()))))
@@ -803,6 +806,7 @@ impl Core {
             resource,
             origin,
             tools,
+            tools_version: 0,
             since: now(),
             status: None,
             instructions: None,
@@ -986,6 +990,10 @@ impl Core {
         };
         let before: Vec<String> = app.tools.iter().map(|t| t.name.clone()).collect();
         let after: Vec<String> = tools.iter().map(|t| t.name.clone()).collect();
+        let previous = app.tools.iter().map(|t| &t.digest);
+        if previous.ne(tools.iter().map(|t| &t.digest)) {
+            app.tools_version += 1;
+        }
         let connector = app.is_connector();
         if connector {
             let manifest = tools.clone();
@@ -1955,8 +1963,8 @@ impl Core {
         value.as_object().cloned()
     }
 
-    /// A program's commands for the panel, with description and parameters: the snapshot
-    /// has only the names, because it is sent on every change.
+    /// A program's commands for the panel. Run must name the exact definition shown,
+    /// even for commands the hub never keeps for approval.
     pub fn panel_tools(&self, resource_id: Option<&str>) -> Value {
         match resource_id.and_then(|id| self.apps.get(id)) {
             Some(app) => json!({
@@ -1964,7 +1972,12 @@ impl Core {
                 "resource_id": app.conn_id,
                 "found": true,
                 "instructions": app.instructions,
-                "tools": app.tools.iter().map(ToolDef::to_json).collect::<Vec<_>>(),
+                "tools_version": app.tools_version,
+                "tools": app.tools.iter().map(|t| {
+                    let mut shown = t.to_json();
+                    shown["digest"] = json!(t.digest);
+                    shown
+                }).collect::<Vec<_>>(),
             }),
             None => {
                 json!({ "type": "tools", "resource_id": resource_id, "found": false, "tools": [] })
@@ -2009,10 +2022,15 @@ impl Core {
         &mut self,
         conn_id: &str,
         tool: &str,
+        digest: &str,
         arguments: Map<String, Value>,
-    ) -> Option<(String, oneshot::Receiver<Value>)> {
-        let app = self.apps.get(conn_id)?;
-        let tool = app.tools.iter().find(|t| t.name == tool)?.clone();
+    ) -> Result<(String, oneshot::Receiver<Value>), &'static str> {
+        let gone = "The program or the command is no longer there.";
+        let app = self.apps.get(conn_id).ok_or(gone)?;
+        let current = app.tools.iter().find(|t| t.name == tool).ok_or(gone)?;
+        if current.digest != digest {
+            return Err("The command changed. Review it before running it again.");
+        }
         let routed = new_id("call");
         let (answer, receiver) = oneshot::channel();
         let arguments = Value::Object(arguments);
@@ -2020,12 +2038,12 @@ impl Core {
         app.send(json!({
             "type": "call",
             "call_id": routed,
-            "tool": tool.name,
+            "tool": tool,
             "arguments": arguments,
             "harness": "You, from Clak's panel",
         }));
         let about = About::default().app(app);
-        let line = LogLine::info(format!("{} {}: tried from the panel", app.name, tool.name));
+        let line = LogLine::info(format!("{} {tool}: tried from the panel", app.name));
         self.log(line.about(about.clone()));
         self.calls.insert(
             routed.clone(),
@@ -2034,7 +2052,7 @@ impl Core {
                 conn_id: conn_id.to_owned(),
                 session_key: String::new(),
                 grant_id: None,
-                tool: tool.name.clone(),
+                tool: tool.to_owned(),
                 about,
                 arguments: kept,
                 started: now(),
@@ -2042,7 +2060,7 @@ impl Core {
             },
         );
         self.touch();
-        Some((routed, receiver))
+        Ok((routed, receiver))
     }
 
     /// A permission's history for the panel: the calls, most recent first, and the counts per
@@ -2543,13 +2561,15 @@ impl Broker {
         &self,
         conn_id: &str,
         tool: &str,
+        digest: &str,
         arguments: Map<String, Value>,
     ) -> Value {
         let started = Instant::now();
-        let Some((routed, answer)) = self.run(|c| c.begin_user_call(conn_id, tool, arguments))
-        else {
-            return json!({ "ok": false, "message": "The program or the command is no longer there." });
-        };
+        let (routed, answer) =
+            match self.run(|c| c.begin_user_call(conn_id, tool, digest, arguments)) {
+                Ok(call) => call,
+                Err(message) => return json!({ "ok": false, "message": message }),
+            };
         let limit = self.options().call_timeout;
         let result = match tokio::time::timeout(limit, answer).await {
             Ok(Ok(result)) => result,

@@ -14,7 +14,7 @@ import type { ConsentQueue, ConsentRequest, ConsentScope, HubMessage, HubRequest
 export interface Commands {
   hub_hello: () => Hello;
   hub_send: (args: { message: HubRequest }) => null;
-  program_try: (args: { resourceId: string; tool: string; arguments: Record<string, unknown> }) => TryResult;
+  program_try: (args: { resourceId: string; tool: string; digest: string; arguments: Record<string, unknown> }) => TryResult;
   program_suffix: (args: { resourceId: string; suffix: string }) => string;
   bring_to_front: (args: { id: string }) => null;
   app_launch: (args: { key: string }) => null;

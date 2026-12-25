@@ -74,18 +74,19 @@ test("the most used commands and the ones that fail the most", () => {
 
 test("a command is read from whatever schema its program wrote", () => {
   const t = D.tool({
-    name: "append", description: "\n Adds a line.\nMore.",
+    name: "append", digest: "definition:destructive", description: "\n Adds a line.\nMore.",
     input_schema: {
       required: ["line", 3],
       properties: { limit: { type: "integer", default: 5 }, line: { type: ["string", "null"], description: " what " }, mode: { enum: ["a", 1] }, odd: null },
     },
   });
   assert.equal(t.summary, "Adds a line.");
+  assert.equal(t.digest, "definition:destructive");
   assert.deepEqual(t.parameters.map((p) => [p.name, p.type, p.required, p.default]),
     [["line", "string | null", true, ""], ["limit", "integer", false, "5"], ["mode", "choice", false, ""], ["odd", null, false, ""]]);
   assert.deepEqual(t.parameters[2]!.choices, ["a", "1"]);
   assert.equal(D.usage("notes", t), "clak notes append --line VALUE [--limit N] [--mode VALUE] [--odd VALUE]");
-  assert.deepEqual(D.tool({ name: "bare", description: "", input_schema: {} }).parameters, []);
+  assert.deepEqual(D.tool({ name: "bare", digest: "version", description: "", input_schema: {} }).parameters, []);
 });
 
 test("a connector in one line", () => {

@@ -1,12 +1,12 @@
 <!-- A program and one of its commands share the same replies. Ask for the descriptions and
-     schemas here only: the hub's snapshot has just the names. -->
+     schemas here only. The snapshot has the names and a version for the whole list. -->
 <script module lang="ts">
   // A suffix being edited lasts while looking at the commands of the same program.
   let naming = $state<{ id: string; value: string; error: string }>();
 </script>
 
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { invoke } from "../lib/backend.ts";
   import BringToFront from "../lib/components/BringToFront.svelte";
   import ClickRow from "../lib/components/ClickRow.svelte";
@@ -19,7 +19,7 @@
   import Section from "../lib/components/Section.svelte";
   import Tag from "../lib/components/Tag.svelte";
   import * as D from "../lib/describe.ts";
-  import type { Resource } from "../lib/hub-data.ts";
+  import type { Resource, ToolsReply } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
   import { clock } from "./clock.svelte.ts";
   import { plural } from "../lib/names.ts";
@@ -27,7 +27,6 @@
   import EffectNote from "./EffectNote.svelte";
   import { commandList } from "./command-list.svelte.ts";
   import { effective, states } from "./commands.ts";
-  import { replyFor } from "./reply.svelte.ts";
   import type { ProgramView } from "./routes.ts";
 
   interface Props {
@@ -37,25 +36,27 @@
   }
   let { view, go, leave }: Props = $props();
 
-  const resource = $derived(D.resourceOf(hub.state, view.id));
-  const names = $derived(resource?.tools.join(","));
-  const latestCommands = $derived(hub.replies.commands);
-  const description = replyFor(() => hub.replies.tools, (reply) => reply.resource_id === view.id, () => {
-    void clock.programs;
-    if (view.page === "program") void latestCommands;
+  const id = $derived(view.id);
+  const resource = $derived(D.resourceOf(hub.state, id));
+  const kept = $derived(hub.state.commands.find((p) => p.key === resource?.cache));
+  // With an older hub use its command summary as well as the names.
+  const version = $derived(resource && JSON.stringify([resource.tools, resource.tools_version ?? kept?.version]));
+  $effect(() => {
+    if (version) hub.send({ type: "describe", resource_id: id });
   });
-  const reply = $derived(description());
+
+  // Keep the current fields while a new description is on its way. A late reply for an
+  // older list must not put its description and Run button back.
+  const before = untrack(() => hub.replies.tools);
+  let reply = $state.raw<ToolsReply>();
+  $effect.pre(() => {
+    const next = hub.replies.tools;
+    if (!next || next === before || next.resource_id !== id) return;
+    if (resource?.tools_version !== undefined && next.tools_version !== resource.tools_version) return;
+    reply = next;
+  });
   const list = $derived(reply ? D.tools(reply) : null);
 
-  let asked: string | undefined;
-  $effect(() => {
-    if (resource && names !== asked) {
-      asked = names;
-      hub.send({ type: "describe", resource_id: resource.id });
-    }
-  });
-
-  const kept = $derived(hub.state.commands.find((p) => p.key === resource?.cache));
   const answer = commandList(() => view.page === "program" ? kept?.key : undefined);
   const decided = $derived(new Map(answer()?.commands.map((c) => [c.name, c])));
   let title = $state("Program");

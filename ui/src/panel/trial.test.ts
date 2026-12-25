@@ -4,7 +4,7 @@ import { tool } from "../lib/describe.ts";
 import { trialOutput, tryArguments } from "./trial.ts";
 
 const { parameters } = tool({
-  name: "test", description: "",
+  name: "test", digest: "version", description: "",
   input_schema: { required: ["text"], properties: {
     text: { type: "string" }, n: { type: "number" }, yes: { type: "boolean" }, items: { type: "array" }, options: { type: "object" },
     mode: { enum: ["hello", 3, null] }, str: { enum: ["true"], type: "string" }, optional: { type: "string" },

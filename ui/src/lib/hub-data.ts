@@ -74,6 +74,8 @@ export interface Resource {
   status: string | null;
   since: number;
   tools: string[];
+  /// This connection's definitions. Older hubs send only the names.
+  tools_version?: number;
   effects: Record<string, Effect>;
   /// Its commands as Clak keeps them: `app:<key>`, `mcp:<id>`, `api:<id>`.
   cache: string | null;
@@ -297,12 +299,15 @@ export interface ToolsReply {
   resource_id: string | null;
   found: boolean;
   instructions?: string | null;
+  tools_version?: number;
   tools: ToolDefinition[];
 }
 
 /// A command as its program declares it (clak-hub, wire.rs, `ToolDef`).
 export interface ToolDefinition {
   name: string;
+  /// Supplied by the hub with the live definition, independent of stored approvals.
+  digest: string;
   description: string;
   /// A JSON schema: whatever the program wrote.
   input_schema: Record<string, unknown>;

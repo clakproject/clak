@@ -220,6 +220,7 @@ export interface Parameter {
 /// A command, read from the schema its program wrote.
 export interface Tool {
   name: string;
+  digest: string;
   description: string;
   effect: Effect | null;
   /// The first line of the description: for the list.
@@ -253,6 +254,7 @@ export const tool = (t: ToolDefinition): Tool => {
   const first = description.split("\n").map((l) => l.trim()).find((l) => l) ?? "";
   return {
     name: t.name,
+    digest: t.digest,
     description,
     effect: t.effect ?? null,
     summary: first.length <= 200 ? first : first.slice(0, 199) + "…",

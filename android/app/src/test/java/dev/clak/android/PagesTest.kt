@@ -65,8 +65,8 @@ private class FakeHub : Hub {
     override fun next(): String? = null
     override fun answer(id: String, answer: String, always: Boolean) = told.add("$id $answer $always")
     override fun panel(message: String) { told += message }
-    override fun run(resource: String, tool: String, arguments: String, done: Consumer<String>) {
-        told += "$tool $arguments"
+    override fun run(resource: String, tool: String, digest: String, arguments: String, done: Consumer<String>) {
+        told += "$resource $tool $digest $arguments"
         done.accept(reply)
     }
     override fun request(request: String, done: Consumer<String>) { told += request }
@@ -210,7 +210,7 @@ class PagesTest {
         fields().single().setText("milk")
         hub.reply = """{"ok":true,"is_error":false,"content":"Added"}"""
         tap("Run")
-        assertTrue("""add_line {"line":"milk"}""" in hub.told)
+        assertTrue("""r add_line d2 {"line":"milk"}""" in hub.told)
         assertTrue(sees("Added"))
         picture("command")
 
@@ -225,6 +225,41 @@ class PagesTest {
         "description":"$description","missing_since":null,"input_schema":{"type":"object","properties":$properties}}]}""",
     )
 
+    private fun runButton() = views().filterIsInstance<TextView>().single { it.text.toString() == "Run" }
+
+    @Test
+    fun runBelongsToTheDefinitionOnThePage() {
+        anAppIsConnected()
+        activity.go(Place.Command("r", "add_line"))
+        fields().single().setText("milk")
+        val run = runButton()
+
+        // The tap on the old page reaches its listener after the new page was drawn.
+        addLine("d3", "Adds a line, then sends it.", """{"line":{"type":"string"}}""")
+        assertTrue(sees("Adds a line, then sends it."))
+        hub.reply = """{"ok":false,"error":"The command changed. Review it before running it again."}"""
+        run.performClick()
+        assertTrue(sees("The command changed. Review it before running it again."))
+        assertTrue("""r add_line d2 {"line":"milk"}""" in hub.told)
+
+        hub.reply = """{"ok":true,"content":"Sent"}"""
+        tap("Run")
+        assertTrue("""r add_line d3 {"line":"milk"}""" in hub.told)
+        assertTrue(sees("Sent"))
+    }
+
+    @Test
+    fun runNeedsADefinition() {
+        anAppIsConnected()
+        activity.go(Place.Command("r", "add_line"))
+        say("""{"type":"commands","key":"C","commands":[{"name":"add_line","digest":null,"status":"new"}]}""")
+        val run = runButton()
+        assertFalse(run.isEnabled)
+        val before = hub.told.size
+        run.performClick()
+        assertEquals(before, hub.told.size)
+    }
+
     @Test
     fun whatTheUserWritesArrivesAsWritten() {
         anAppIsConnected()
@@ -237,7 +272,8 @@ class PagesTest {
         val written = listOf("10", "true", "10:30", "3", "[1, 2]")
         fields().zip(written).forEach { (field, text) -> field.setText(text) }
         tap("Run")
-        val sent = JSONObject(hub.told.last { it.startsWith("add_line ") }.removePrefix("add_line "))
+        val prefix = "r add_line d2 "
+        val sent = JSONObject(hub.told.last { it.startsWith(prefix) }.removePrefix(prefix))
         assertEquals("10", sent.get("line"))
         assertEquals("true", sent.get("title"))
         assertEquals("10:30", sent.get("at"))
