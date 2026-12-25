@@ -13,7 +13,7 @@
 
 use crate::texts::{clean, secret};
 use regex::Regex;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Number, Value, json};
 use std::net::IpAddr;
 use url::{Position, Url};
 
@@ -55,8 +55,8 @@ pub enum Kind {
     },
     Number {
         integer: bool,
-        min: Option<f64>,
-        max: Option<f64>,
+        min: Option<Number>,
+        max: Option<Number>,
     },
     Boolean,
     /// One of the options.
@@ -323,16 +323,16 @@ impl Field {
                     return Err(format!("“{title}” must be a whole number."));
                 }
                 if let Some(min) = min
-                    && number < *min
+                    && less(&exact, min)
                 {
-                    return Err(format!("“{title}” must be at least {}.", shown(*min)));
+                    return Err(format!("“{title}” must be at least {}.", written(min)));
                 }
                 if let Some(max) = max
-                    && number > *max
+                    && less(max, &exact)
                 {
-                    return Err(format!("“{title}” must be at most {}.", shown(*max)));
+                    return Err(format!("“{title}” must be at most {}.", written(max)));
                 }
-                Ok(exact)
+                Ok(Value::Number(exact))
             }
             Kind::Boolean => value
                 .as_bool()
@@ -529,7 +529,7 @@ fn kind_of(name: &str, node: &Map<String, Value>) -> Result<Kind, String> {
             .and_then(Value::as_u64)
             .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
     };
-    let number = |key: &str| node.get(key).and_then(Value::as_f64);
+    let number = |key: &str| node.get(key).and_then(Value::as_number).cloned();
     match node.get("type").and_then(Value::as_str) {
         Some("string") => {
             if let Some(options) = titled(node.get("oneOf"))? {
@@ -737,7 +737,7 @@ fn ecmascript(pattern: &str) -> Option<Regex> {
 fn decimal(text: &str) -> Option<(bool, String, i64)> {
     let (negative, text) = match text.strip_prefix('-') {
         Some(text) => (true, text),
-        None => (false, text),
+        None => (false, text.strip_prefix('+').unwrap_or(text)),
     };
     let (digits, power) = match text.split_once(['e', 'E']) {
         Some((digits, power)) => (digits, power.parse::<i64>().ok()?),
@@ -761,27 +761,37 @@ fn decimal(text: &str) -> Option<(bool, String, i64)> {
 }
 
 /// The number that goes to the server: whole when it is and fits, otherwise `number`, the nearest
-/// there is to `text`. `None` if that one isn't written with the same digits: it would be another
+/// there is to `text`. `None` if that one doesn't leave with the same digits: it would be another
 /// number, and nobody would know.
-fn exact(text: &str, number: f64) -> Option<Value> {
+fn exact(text: &str, number: f64) -> Option<Number> {
     if let Ok(whole) = text.parse::<i64>() {
-        return Some(json!(whole));
+        return Some(whole.into());
     }
     if let Ok(whole) = text.parse::<u64>() {
-        return Some(json!(whole));
+        return Some(whole.into());
     }
-    if !number.is_finite() || decimal(text) != decimal(&format!("{number:e}")) {
-        return None;
-    }
-    Some(if number.fract() == 0.0 && number.abs() < 9.0e15 {
-        json!(number as i64)
+    let sent = if number.fract() == 0.0 && number.abs() < 9.0e15 {
+        Number::from(number as i64)
     } else {
-        json!(number)
-    })
+        Number::from_f64(number)?
+    };
+    (decimal(text) == decimal(&sent.to_string())).then_some(sent)
+}
+
+/// Whether `a < b`: two whole numbers digit by digit, where a float would round them.
+fn less(a: &Number, b: &Number) -> bool {
+    let whole = |n: &Number| {
+        let float = n.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e38);
+        n.as_i128().or(float.map(|f| f as i128))
+    };
+    match (whole(a), whole(b)) {
+        (Some(a), Some(b)) => a < b,
+        _ => a.as_f64() < b.as_f64(),
+    }
 }
 
 /// A default as the user would write it, with all its digits.
-fn written(number: &serde_json::Number) -> String {
+fn written(number: &Number) -> String {
     match number.as_f64() {
         Some(float) if number.is_f64() => shown(float),
         _ => number.to_string(),
@@ -1046,10 +1056,26 @@ mod tests {
             ("1e21", json!(1e21)),
             ("0.000", json!(0)),
             ("-0", json!(0)),
+            ("+2", json!(2)),
+            ("+0.5", json!(0.5)),
             ("9007199254740993", json!(9007199254740993_i64)),
             ("18446744073709551615", json!(u64::MAX)),
         ] {
             assert_eq!(check(0, json!(typed)), Ok(goes), "{typed}");
+        }
+        // What passes is what leaves: the hub reads it again when it gets there.
+        for typed in [
+            "123456789012345.62",
+            "123456789012345.63",
+            "0.3",
+            "1e21",
+            "5e-324",
+            "1.7976931348623157e308",
+        ] {
+            if let Ok(goes) = check(0, json!(typed)) {
+                assert_eq!(decimal(typed), decimal(&goes.to_string()), "{typed}");
+                assert_eq!(check(0, goes.clone()), Ok(goes), "{typed}");
+            }
         }
         assert_eq!(check(1, json!("3e1")), Ok(json!(30)));
         assert_eq!(check(1, json!(30.0)), Ok(json!(30)));
@@ -1069,6 +1095,8 @@ mod tests {
             json!("1x"),
             json!("."),
             json!("1e"),
+            json!("+-2"),
+            json!("++2"),
             json!(true),
         ] {
             assert_eq!(check(0, wrong), Err("“N” must be a number.".into()));
@@ -1077,6 +1105,31 @@ mod tests {
             check(1, json!("1.5")),
             Err("“Id” must be a whole number.".into())
         );
+    }
+
+    #[test]
+    fn a_whole_number_meets_a_whole_limit_without_rounding() {
+        let form = form(json!({ "properties": {
+            "n": { "type": "integer", "title": "N", "minimum": -9007199254740992_i64, "maximum": 9007199254740992_i64 },
+            "big": { "type": "number", "title": "Big", "maximum": 1e19 },
+            "half": { "type": "number", "title": "Half", "minimum": 0.5, "maximum": u64::MAX },
+        }}));
+        let check = |field: usize, typed: &str| form.fields[field].check(&json!(typed)).err();
+        for fits in ["9007199254740992", "-9007199254740992", "0"] {
+            assert_eq!(check(0, fits), None, "{fits}");
+        }
+        assert_eq!(
+            check(0, "9007199254740993"),
+            Some("“N” must be at most 9007199254740992.".into())
+        );
+        assert_eq!(
+            check(0, "-9007199254740993"),
+            Some("“N” must be at least -9007199254740992.".into())
+        );
+        assert_eq!(check(1, "9999999999999999999"), None);
+        assert!(check(1, "10000000000000000001").is_some());
+        assert_eq!(check(2, "18446744073709551615"), None);
+        assert!(check(2, "0.4").unwrap().contains("at least 0.5"));
     }
 
     #[test]
