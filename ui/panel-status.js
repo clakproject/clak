@@ -149,7 +149,7 @@
     return list.map((u) =>
       el("div", { class: "usage" + (failing ? " failing" : "") },
         el("div", { class: "line" }, el("span", { class: "mono strong ellipsis" }, u.tool), el("span", { class: "quiet" }, failing ? D.failureLine(u) : D.usageLine(u))),
-        el("div", { class: "meter" }, el("span", { style: `width:${Math.max(2, Math.round((failing ? u.errorRate : u.calls / top) * 100))}%` }))));
+        Kit.meter(Math.max(2, Math.round((failing ? u.errorRate : u.calls / top) * 100)))));
   };
 
   const toneOf = (c) => (c.failed ? "err" : c.outcome === "ok" ? "ok" : "warn");

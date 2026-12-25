@@ -194,7 +194,7 @@
     if (progress.installing) return Kit.bar("info", `Installing Clak ${progress.version}…`);
     const percent = progress.total ? Math.round((100 * progress.downloaded) / progress.total) : null;
     return Kit.bar("info", el("div", null, `Downloading Clak ${progress.version ?? ""}${percent === null ? "…" : `… ${percent}%`}`,
-      el("div", { class: "meter" }, el("span", { style: `width: ${percent ?? 0}%` }))));
+      Kit.meter(percent ?? 0)));
   };
 
   /// A moment: the time today, with the date any other day.

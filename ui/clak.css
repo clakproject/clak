@@ -39,6 +39,14 @@
   --caution-bg: #fff3d8;
   --danger: #b52635;
   --ok: #13704b;
+  /* An agent without an icon: one of these, by its name. White reads on all of them. */
+  --agent-1: #b4501a;
+  --agent-2: #5a56cf;
+  --agent-3: #0f766e;
+  --agent-4: #a83279;
+  --agent-5: #2b66c4;
+  --agent-6: #7a4bbf;
+  --agent-7: #4d7016;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   --radius-small: 4px;
   --radius: 6px;
@@ -170,6 +178,8 @@ html.solid body { background: var(--solid); }
 .selectable { user-select: text; -webkit-user-select: text; cursor: text; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .hidden { display: none !important; }
+/* On the page for a moment, to copy from. */
+.unseen { position: fixed; opacity: 0; }
 
 h1 { font-size: var(--text-title); font-weight: 600; margin: 0; }
 h2 { font-size: var(--text-body); font-weight: 600; margin: var(--space-4) 0 var(--space-1-half) 1px; }
@@ -272,10 +282,23 @@ select option { background: var(--menu); color: var(--text); }
 .glyph svg { width: 16px; height: 16px; display: block; }
 
 /* The tile: in place of a program's icon, until it arrives or when there is none. */
-.tile { --size: 32px; width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.24); display: inline-grid; place-items: center; flex: none; background: var(--subtle); color: var(--quiet); }
+.tile { width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.24); display: inline-grid; place-items: center; flex: none; background: var(--subtle); color: var(--quiet); }
+.size-20 { --size: 20px; }
+.size-24 { --size: 24px; }
+.size-28 { --size: 28px; }
+.size-36 { --size: 36px; }
+.size-40 { --size: 40px; }
+.size-48 { --size: 48px; }
 .tile .glyph svg { width: calc(var(--size) * 0.55); height: calc(var(--size) * 0.55); }
 /* An agent without an icon (most run in a terminal): its initials, in a color of its own. */
 .tile.initials { background: var(--hue); color: #fff; font-weight: 600; font-size: calc(var(--size) * 0.42); letter-spacing: -.02em; line-height: 1; }
+.hue-1 { --hue: var(--agent-1); }
+.hue-2 { --hue: var(--agent-2); }
+.hue-3 { --hue: var(--agent-3); }
+.hue-4 { --hue: var(--agent-4); }
+.hue-5 { --hue: var(--agent-5); }
+.hue-6 { --hue: var(--agent-6); }
+.hue-7 { --hue: var(--agent-7); }
 .tile.image { background: none; border-radius: 0; }
 .tile.image img { display: block; width: 100%; height: 100%; }
 .tile.image.site img { border-radius: calc(var(--size) * 0.22); }

@@ -323,9 +323,10 @@ button.failed, button.failed:hover:not(:disabled) { color: var(--danger); }
 .usage .line { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); align-items: baseline; }
 .usage .line .mono { flex: 1 1 auto; }
 .usage.failing .line .quiet { color: var(--danger); }
-.meter { height: 4px; border-radius: 2px; background: var(--subtle); margin-top: var(--space-1-half); overflow: hidden; }
-.meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
-.usage.failing .meter span { background: var(--danger); }
+.meter { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: 4px; border: none; border-radius: 2px; background: var(--subtle); margin-top: var(--space-1-half); overflow: hidden; }
+.meter::-webkit-progress-bar { background: none; }
+.meter::-webkit-progress-value { border-radius: 2px; background: var(--accent); }
+.usage.failing .meter::-webkit-progress-value { background: var(--danger); }
 .no-errors { display: flex; align-items: center; gap: var(--space-2-half); padding: var(--space-1) 0; }
 .no-errors .glyph { color: var(--ok); }
 
@@ -579,6 +580,6 @@ html.mac .command-name { min-height: 34px; }
   nav .item.selected .badge { outline-color: HighlightText; }
   nav .item .badge:is(.accent, .alert) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .bar, .tag, .code, .hub-footer.bypass, .meter, .log-row.selected { outline: 1px solid; outline-offset: -1px; }
-  .usage.failing .meter span { background: CanvasText; }
+  .usage.failing .meter::-webkit-progress-value { background: CanvasText; }
   .switch .track::after { background: ButtonText; }
 }

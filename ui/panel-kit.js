@@ -73,7 +73,7 @@ const Kit = (() => {
 
   /// A tile with a symbol; with `exe`, the program's own icon takes its place once read.
   const tile = (name, size, exe) =>
-    Clak.withIcon(el("span", { class: "tile", style: `--size:${size}px` }, icon(name)), exe, size);
+    Clak.withIcon(el("span", { class: `tile size-${size}` }, icon(name)), exe, size);
 
   /// An agent's tile: its own icon, or its initials. The name without the folder it is in:
   /// the same agent has the same color everywhere.
@@ -148,6 +148,9 @@ const Kit = (() => {
   const bar = (tone, text, button) =>
     el("div", { class: "bar " + tone }, icon(tone === "warn" ? "warn" : tone === "err" ? "err" : tone === "ok" ? "ok" : "info"),
       el("div", { class: "text" }, text), button || null);
+
+  /// How much of the whole, from 0 to 100: what it is is said in words next to it.
+  const meter = (percent) => el("progress", { class: "meter", max: 100, value: percent, "aria-hidden": "true" });
 
   const iconButton = (name, label, onclick) =>
     el("button", { class: "icon-button", title: label, "aria-label": label, onclick }, icon(name));
@@ -256,7 +259,7 @@ const Kit = (() => {
     } catch {
       // Through a hidden field, which takes the focus for a moment: then back where it was.
       const was = document.activeElement;
-      const area = el("textarea", { style: "position:fixed;opacity:0" });
+      const area = el("textarea", { class: "unseen" });
       area.value = text;
       document.body.append(area);
       area.select();
@@ -309,5 +312,5 @@ const Kit = (() => {
     return node;
   });
 
-  return { icon, logo, tile, agentTile, programTile, programName, title, crumbs, setting, section, empty, offline, badge, tag, bar, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
+  return { icon, logo, tile, agentTile, programTile, programName, title, crumbs, setting, section, empty, offline, badge, tag, bar, meter, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
 })();

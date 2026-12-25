@@ -42,14 +42,14 @@ const Clak = (() => {
   /// The tile of an agent, or of a program without an icon: up to two letters of its name
   /// ("Claude Code" is CC, "Codex" is Co), in a color that is always the same for that name,
   /// so that two agents side by side don't look alike. White reads on all of them.
-  const HUES = ["#b4501a", "#5a56cf", "#0f766e", "#a83279", "#2b66c4", "#7a4bbf", "#4d7016"];
+  const HUES = 7; // .hue-1 … .hue-7 in clak.css
   const initials = (name, size) => {
     const text = String(name || "").trim();
     let sum = 0;
     for (const c of text.toLowerCase()) sum = (sum * 41 + c.codePointAt(0)) % 9973;
     const words = (text.match(/[\p{L}\p{N}]+/gu) || ["?"]).map((word) => [...word]);
     const [first, second] = words.length > 1 ? [words[0][0], words[1][0].toUpperCase()] : [words[0][0], words[0][1] || ""];
-    return el("span", { class: "tile initials", style: `--size:${size}px;--hue:${HUES[sum % HUES.length]}`, "aria-hidden": "true" },
+    return el("span", { class: `tile initials size-${size} hue-${(sum % HUES) + 1}`, "aria-hidden": "true" },
       first.toUpperCase() + second);
   };
 
