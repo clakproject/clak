@@ -87,7 +87,7 @@ folder of its own (`ui/src/command/`). What the windows share is in `ui/src/lib/
 | `describe.ts`, `names.ts`, `effects.ts` | The sentences, the initials, what a command's effect says |
 | `icons.ts`, `app-icons.svelte.ts` | The drawn icons, and the programs' real ones |
 | `motion.ts`, `scrollbars.ts`, `clipboard.ts` | What works on the page's elements directly |
-| `choice.ts` | `{@attach choice(…)}`, on every button that decides something: a click counts only for what was on screen when its press began |
+| `double-click.ts` | The second click of a double click does nothing on a button that has just taken the place of the first |
 | `window.ts` | What every window does at its start |
 | `components/` | The parts that more than one place draws |
 | `question/` | A question and its answer, for the app's window and the page of `clak-daemon` |

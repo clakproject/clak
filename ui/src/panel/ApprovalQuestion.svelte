@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { choice } from "../lib/choice.ts";
   import Tag from "../lib/components/Tag.svelte";
   import type { HubRequest, KeptCommand } from "../lib/hub-data.ts";
   import { plural } from "../lib/names.ts";
@@ -10,11 +9,10 @@
     program: string;
     which: Together;
     list: KeptCommand[];
-    stale: boolean;
     approve: (message: HubRequest) => void;
     cancel: () => void;
   }
-  let { program, which, list, stale, approve, cancel }: Props = $props();
+  let { program, which, list, approve, cancel }: Props = $props();
 
   const approval = $derived(approvalFor(program, list));
   const destructive = $derived(list.filter((c) => c.effect === "destructive"));
@@ -37,7 +35,6 @@
   <div class="quiet">Once approved, they run without asking for every agent you let use the program, also those set to ask every time. One that changes asks again.</div>
   <div class="buttons">
     <button bind:this={first} onclick={cancel}>Cancel</button>
-    <button class="accent" aria-disabled={stale || undefined} {@attach choice({ is: [which, approval], works: !stale })}
-      onclick={() => approve(approval)}>Approve {plural(list.length, "command", "commands")}</button>
+    {#key JSON.stringify(approval)}<button class="accent" onclick={() => approve(approval)}>Approve {plural(list.length, "command", "commands")}</button>{/key}
   </div>
 </div>

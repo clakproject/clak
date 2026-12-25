@@ -24,7 +24,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { errorText, invoke } from "../lib/backend.ts";
-  import { choice } from "../lib/choice.ts";
   import Notice from "../lib/components/Notice.svelte";
   import Section from "../lib/components/Section.svelte";
   import { duration, type Tool } from "../lib/describe.ts";
@@ -82,9 +81,7 @@
   <div class="try-run">
     <span class="quiet">It really runs: what it changes stays changed.</span>
     {#if trial.busy}<span class="spinner" aria-label="Running"></span>{/if}
-    <button class="accent" disabled={trial.busy}
-      {@attach choice({ is: [resource.id, tool.name, tool.digest], works: !trial.busy })}
-      onclick={run}>{trial.busy ? "Running…" : "Run"}</button>
+    {#key tool.digest}<button class="accent" disabled={trial.busy} onclick={run}>{trial.busy ? "Running…" : "Run"}</button>{/key}
   </div>
   {#if trial.digest !== tool.digest}
     <Notice tone="warn"><span role="status">The command changed. Check the description and parameters before running it.</span></Notice>

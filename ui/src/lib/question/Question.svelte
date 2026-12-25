@@ -1,7 +1,7 @@
 <!-- A question of the hub's, for the app's window and for the page of clak-daemon. Here is what
      must hold wherever it is asked: the buttons work a moment after it comes in sight, and again
-     after its page was opened, here or elsewhere; only a click answers, never Enter in a field, and
-     only if it was meant for this question (choice.ts); one answer goes; none once it has expired.
+     after its page was opened, here or elsewhere; only a click answers, never Enter in a field; one
+     answer goes; none once it has expired.
      The parts come from here, and whoever shows it lays them out.
 
      All that agents, programs and servers say is text, their address too: the only link is the
@@ -32,7 +32,6 @@
 
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { choice, SETTLE } from "../choice.ts";
   import type { ConsentScope } from "../hub-data.ts";
   import { contentOf, halfway, labels, rowOf, type Answer, type Outcome, type QuestionData } from "./answer.ts";
   import Field from "./Field.svelte";
@@ -82,14 +81,6 @@
   const left = $derived(Math.max(0, Math.ceil((deadline - now) / 1000)));
 
   const locked = $derived(!armed || answered || left <= 0);
-  /// One of the question's buttons. Once armed they can be pressed at once, unless they move.
-  const button = (...is: unknown[]) => choice({ is: [asked.id, ...is], works: !locked, settle: Math.min(arming, SETTLE) });
-  /// The clock above sees the deadline a moment late. After it nothing happens, link included.
-  function inTime(click: MouseEvent): boolean {
-    if (clock() < deadline) return true;
-    click.preventDefault();
-    return false;
-  }
   const says = $derived(labels(asked, scope, waiting));
 
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -154,8 +145,9 @@
   }
 
   function yes(click: MouseEvent): void {
-    if (!inTime(click)) return;
-    if (page && !waiting) void give({ action: "open" });
+    // The link has no `disabled`.
+    if (locked) click.preventDefault();
+    else if (page && !waiting) void give({ action: "open" });
     else if (page || asked.form) {
       const unfinished = rows.filter((_, i) => drawn[i]?.isHalfway());
       if (unfinished.length) {
@@ -165,8 +157,7 @@
       } else void give({ action: "accept", content: rows.length ? contentOf(rows) : undefined });
     } else void give({ allow: true, always: !!choices?.always && ticked, scope, block: false });
   }
-  function refuse(click: MouseEvent, block = false): void {
-    if (!inTime(click)) return;
+  function refuse(block = false): void {
     if (page || asked.form) void give({ action: "decline" });
     else void give({ allow: false, always: false, scope, block });
   }
@@ -186,12 +177,12 @@
 
 {#snippet scopes()}
   {#each choices?.scopes ?? [] as { value, label } (value)}
-    <label {@attach button("scope", value)}><input type="radio" name={`scope-${asked.id}`} {value} bind:group={scope} disabled={locked}><span>{label}</span></label>
+    <label><input type="radio" name={`scope-${asked.id}`} {value} bind:group={scope} disabled={locked}><span>{label}</span></label>
   {/each}
 {/snippet}
 
 {#snippet always()}
-  {#if choices?.always}<label class="always" {@attach button("always")}><input type="checkbox" bind:checked={ticked} disabled={locked}><span>{choices.always}</span></label>{/if}
+  {#if choices?.always}<label class="always"><input type="checkbox" bind:checked={ticked} disabled={locked}><span>{choices.always}</span></label>{/if}
 {/snippet}
 
 {#snippet allow()}
@@ -199,18 +190,18 @@
     <!-- With the middle button it would open without the server knowing. -->
     <a
       class={["button accent", locked && "disabled"]} href={page.url} target="_blank" rel="noopener noreferrer"
-      {@attach button("yes", waiting)} onclick={yes} onauxclick={(e) => e.preventDefault()}>{says.yes}</a>
+      onclick={yes} onauxclick={(e) => e.preventDefault()}>{says.yes}</a>
   {:else}
-    <button class="accent" type="button" disabled={locked} {@attach button("yes", waiting)} onclick={yes}>{says.yes}</button>
+    <button class="accent" type="button" disabled={locked} onclick={yes}>{says.yes}</button>
   {/if}
 {/snippet}
 
 {#snippet deny()}
-  <button class="deny" type="button" disabled={locked} {@attach button("no")} onclick={(e) => refuse(e)}>{says.no}</button>
+  <button class="deny" type="button" disabled={locked} onclick={() => refuse()}>{says.no}</button>
 {/snippet}
 
 {#snippet block()}
-  {#if choices?.block}<button class="link danger" type="button" disabled={locked} {@attach button("block")} onclick={(e) => refuse(e, true)}>{choices.block}</button>{/if}
+  {#if choices?.block}<button class="link danger" type="button" disabled={locked} onclick={() => refuse(true)}>{choices.block}</button>{/if}
 {/snippet}
 
 {@render layout({ address, form, scopes, always, allow, deny, block, left, waiting, problem })}

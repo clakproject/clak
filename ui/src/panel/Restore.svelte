@@ -5,7 +5,6 @@
   import { SvelteSet } from "svelte/reactivity";
   import type { BackupHeader, BackupOutcome, BackupPlan } from "../lib/app-data.ts";
   import { invoke } from "../lib/backend.ts";
-  import { choice } from "../lib/choice.ts";
   import Icon from "../lib/components/Icon.svelte";
   import LinkButton from "../lib/components/LinkButton.svelte";
   import Notice from "../lib/components/Notice.svelte";
@@ -141,9 +140,7 @@
     <div class="buttons">
       <button onclick={cancel} disabled={busy}>Cancel</button>
       {#if plan}
-        {@const disabled = !chosen.size || busy}
-        <button class="accent" {disabled} {@attach choice({ is: [file.path, plan.items], works: !disabled })}
-          onclick={apply}>{busy ? "Restoring…" : chosen.size ? `Restore ${chosen.size}` : "Restore"}</button>
+        <button class="accent" disabled={!chosen.size || busy} onclick={apply}>{busy ? "Restoring…" : chosen.size ? `Restore ${chosen.size}` : "Restore"}</button>
       {:else}
         <button class="accent" disabled={busy} onclick={open}>{busy ? "Opening…" : "Open"}</button>
       {/if}

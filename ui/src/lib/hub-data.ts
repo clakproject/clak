@@ -245,7 +245,10 @@ export interface LogLine {
 
 /// What `hub_send` takes (clak-hub, control_channel.rs, `panel_message`). What gives (approving,
 /// lifting a block) works only from the panel of the app hosting the hub.
-export type HubRequest =
+export type HubRequest = {
+  /// Of the commands on screen, for what the user decides about them.
+  version?: string;
+} & (
   | { type: "revoke"; grant_id: string }
   | { type: "forget_session"; session_id: string }
   | { type: "forget_app"; key: string }
@@ -257,7 +260,7 @@ export type HubRequest =
   | { type: "commands"; key: string }
   | { type: "describe"; resource_id: string }
   | { type: "history"; grant_id: string }
-  | { type: "call"; grant_id: string; call_id: string };
+  | { type: "call"; grant_id: string; call_id: string });
 
 /// What answers `commands`, `describe`, `history` and `call`.
 export type HubReply = CommandsReply | ToolsReply | HistoryReply | CallReply;

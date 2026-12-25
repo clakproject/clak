@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { invoke, type Commands } from "../lib/backend.ts";
-  import { choice } from "../lib/choice.ts";
   import Notice from "../lib/components/Notice.svelte";
   import Setting from "../lib/components/Setting.svelte";
   import { bypass, sessionTitle } from "../lib/describe.ts";
@@ -89,8 +88,7 @@
       {#snippet action()}
         <div class="actions">
           <button disabled={busy} onclick={() => edit(false)}>Cancel</button>
-          <button class="danger" disabled={busy} {@attach choice({ is: hub.state.sessions.map((s) => s.id), works: !busy })}
-            onclick={() => setBypass({ mode: form.mode, sessionId: form.session || null })}>Turn on bypass</button>
+          <button class="danger" disabled={busy} onclick={() => setBypass({ mode: form.mode, sessionId: form.session || null })}>Turn on bypass</button>
         </div>
       {/snippet}
     </Notice>

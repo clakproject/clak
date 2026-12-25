@@ -58,7 +58,7 @@
   const list = $derived(reply ? D.tools(reply) : null);
 
   const answer = commandList(() => view.page === "program" ? kept?.key : undefined);
-  const decided = $derived(new Map(answer.data?.commands.map((c) => [c.name, c])));
+  const decided = $derived(new Map(answer()?.commands.map((c) => [c.name, c])));
   let title = $state("Program");
 
   $effect(() => {

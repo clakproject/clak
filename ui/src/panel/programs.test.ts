@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Api, Connector, HubState } from "../lib/hub-data.ts";
-import { programsOf, serviceVersion } from "./programs.ts";
+import type { HubState } from "../lib/hub-data.ts";
+import { programsOf } from "./programs.ts";
 
 test("programs count each saved entry and the remaining resources once, in age order within each kind", () => {
   const state = {
@@ -24,20 +24,4 @@ test("programs count each saved entry and the remaining resources once, in age o
     ["apis", "a", "https://example.test", ["r2"]], ["apps", "app", null, ["app"]],
     ["mcp", "loose", "https://other.test", ["loose"]], ["apis", "api", null, ["api"]],
   ]);
-});
-
-test("turning on a service belongs to its configuration, through changes in connection state", () => {
-  const server = { id: "one", name: "One", transport: "stdio", launch: "task", auth: "token", enabled: false } as Connector;
-  const version = serviceVersion(server);
-  assert.equal(serviceVersion({ ...server, state: "active", tools: 7, active_since: 10 }), version);
-  assert.notEqual(serviceVersion({ ...server, id: "two" }), version);
-  assert.notEqual(serviceVersion({ ...server, enabled: true }), version);
-  assert.notEqual(serviceVersion({ ...server, launch: "another" }), version);
-  assert.notEqual(serviceVersion({ ...server, command: "changed" }), version);
-  assert.notEqual(serviceVersion({ ...server, auth: "oauth" }), version);
-
-  const api = { id: "two", base_url: "https://example.test", endpoints: 2, enabled: false } as Api;
-  assert.equal(serviceVersion({ ...api }), serviceVersion(api));
-  assert.notEqual(serviceVersion({ ...api, base_url: "https://other.test" }), serviceVersion(api));
-  assert.notEqual(serviceVersion({ ...api, endpoints: 3 }), serviceVersion(api));
 });

@@ -3,7 +3,6 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Found, ImportResult } from "../lib/app-data.ts";
   import { errorText, invoke } from "../lib/backend.ts";
-  import { choice } from "../lib/choice.ts";
   import Notice from "../lib/components/Notice.svelte";
   import { hub } from "../lib/hub.svelte.ts";
   import { plural } from "../lib/names.ts";
@@ -174,8 +173,7 @@
           <button class="link" disabled={!!busy} onclick={() => search(true)}>Refresh</button>
           <button disabled={!!busy} onclick={() => search()}>{step.results.size ? "Done" : "Cancel"}</button>
           {#if found.length}
-            {@const disabled = !step.chosen.size || !!busy}
-            <button class="accent" bind:this={importButton} {disabled} {@attach choice({ is: fresh.map((f) => f.key), works: !disabled })}
+            <button class="accent" bind:this={importButton} disabled={!step.chosen.size || !!busy}
               onclick={() => runImport(step)}>{busy === "import" ? "Importing…" : step.chosen.size ? `Import ${step.chosen.size}` : "Import"}</button>
           {/if}
         </div>

@@ -3,8 +3,7 @@
      programs) goes into the page as text, never as markup. -->
 <script lang="ts">
   import { onMount, tick } from "svelte";
-  import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import { choice, SETTLE } from "../lib/choice.ts";
+  import { SvelteMap } from "svelte/reactivity";
   import type { CommandsReply } from "../lib/hub-data.ts";
   import type { Answer, Outcome } from "../lib/question/answer.ts";
   import QuestionCard from "./QuestionCard.svelte";
@@ -35,10 +34,8 @@
   /// One login at a time: a reply that came later, after a logout, would bring its session.
   let entering = $state(false);
   let field: HTMLInputElement;
-  /// The programs whose commands are open. Those of `stale` have changed since: until they are
-  /// read again, only what takes away is decided.
+  /// The programs whose commands are open.
   const reviewing = new SvelteMap<string, CommandsReply>();
-  const stale = new SvelteSet<string>();
   /// The last request about each program's commands. An older reply isn't news, and none is once
   /// the user has closed the list.
   const reading = new Map<string, object>();
@@ -64,7 +61,6 @@
     last++;
     reviewing.clear();
     reading.clear();
-    stale.clear();
     notice = "";
     view = "login";
     wrong = message;
@@ -97,9 +93,7 @@
       password = "";
       for (const { key, version } of state.commands) {
         const open = reviewing.get(key);
-        if (!open || open.version === version || stale.has(key)) continue;
-        stale.add(key);
-        void commands(key);
+        if (open && open.version !== version) void commands(key);
       }
       returning.forEach((back) => back());
       returning = [];
@@ -203,7 +197,6 @@
     if (mine !== session) return;
     const current = reading.get(key) === about;
     if (current) {
-      stale.delete(key);
       if (reply) reviewing.set(key, reply);
       else reviewing.delete(key);
     }
@@ -215,7 +208,6 @@
   function close(key: string): void {
     reading.delete(key);
     reviewing.delete(key);
-    stale.delete(key);
     void refresh();
   }
 
@@ -228,14 +220,13 @@
   }
 </script>
 
-{#snippet row(title: string, meta: string, action: "Revoke" | "Unblock" | "Disconnect", id: string, act: () => void)}
+{#snippet row(title: string, meta: string, action: "Revoke" | "Unblock" | "Disconnect", act: () => void)}
   <div class="card row">
     <div>
       <p class="title">{title}</p>
       <p class="meta">{meta}</p>
     </div>
-    <!-- All but one only take away. -->
-    <button class="deny" {@attach choice({ is: [action, id], settle: action === "Unblock" ? SETTLE : 0 })} onclick={act}>{action}</button>
+    <button class="deny" onclick={act}>{action}</button>
   </div>
 {/snippet}
 {#snippet empty(text: string)}<p class="empty">{text}</p>{/snippet}
@@ -271,7 +262,7 @@
           <h2>Commands</h2>
           {#each programs as program (program.key)}
             <Review
-              {program} open={reviewing.get(program.key)} off={stale.has(program.key)} onopen={() => commands(program.key)}
+              {program} open={reviewing.get(program.key)} onopen={() => commands(program.key)}
               onclose={() => close(program.key)} decide={(what) => void commands(program.key, what)} />
           {/each}
         </section>
@@ -282,7 +273,7 @@
           {@render row(
             `${g.agent || "An agent"} → ${g.program || "a program"}`,
             `since ${ago(g.since)} · ${g.calls || 0} calls · ${g.tools.length ? `for the session: ${g.tools.join(", ")}` : "approved commands only"}`,
-            "Revoke", g.id, () => void takeAway("grant", g.id, `${g.agent} → ${g.program}`))}
+            "Revoke", () => void takeAway("grant", g.id, `${g.agent} → ${g.program}`))}
         {:else}{@render empty("No agent is using a program.")}{/each}
       </section>
       {#if hub.blocks.length}
@@ -292,7 +283,7 @@
           {#each hub.blocks as b (b.id)}
             {@render row(
               `${b.agent || "An agent"} ⊘ ${b.program || "a program"}`, `blocked ${ago(b.since)} · its calls are refused until it exits`,
-              "Unblock", b.id, () => void takeAway("block", b.id, `${b.agent} → ${b.program}`))}
+              "Unblock", () => void takeAway("block", b.id, `${b.agent} → ${b.program}`))}
           {/each}
         </section>
       {/if}
@@ -301,7 +292,7 @@
         {#each hub.agents as a (a.id)}
           {@render row(
             a.label, [a.exe, a.cwd && `in ${a.cwd}`, `since ${ago(a.since)}`].filter(Boolean).join(" · "),
-            "Disconnect", a.id, () => void takeAway("agent", a.id, a.label))}
+            "Disconnect", () => void takeAway("agent", a.id, a.label))}
         {:else}{@render empty("No agents connected.")}{/each}
       </section>
       <section>
@@ -309,7 +300,7 @@
         {#each hub.apps as a (a.key)}
           {@render row(
             a.label || a.name, [a.exe, a.signer ? `signed by ${a.signer}` : "unsigned", `since ${ago(a.since)}`].join(" · "),
-            "Revoke", a.key, () => void takeAway("app", a.key, a.label || a.name))}
+            "Revoke", () => void takeAway("app", a.key, a.label || a.name))}
         {:else}{@render empty("No trusted applications yet.")}{/each}
       </section>
     {/if}

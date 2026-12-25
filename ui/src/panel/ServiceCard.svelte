@@ -1,6 +1,5 @@
 <script lang="ts">
   import { invoke } from "../lib/backend.ts";
-  import { choice } from "../lib/choice.ts";
   import Badge from "../lib/components/Badge.svelte";
   import Notice from "../lib/components/Notice.svelte";
   import Switch from "../lib/components/Switch.svelte";
@@ -14,7 +13,6 @@
   import type { MenuItem } from "./Menu.svelte";
   import MoreButton from "./MoreButton.svelte";
   import ProgramCard from "./ProgramCard.svelte";
-  import { serviceVersion } from "./programs.ts";
   import type { Show } from "./routes.ts";
 
   let { item, connected, show }: { item: Api | Connector; connected: Resource[]; show: Show } = $props();
@@ -23,10 +21,6 @@
   const api = $derived("base_url" in item ? item : undefined);
   const icon = $derived(api ? "api" : "mcp");
   const cache = $derived(`${icon}:${item.id}`);
-  const version = $derived(serviceVersion(item));
-  // The switch shows the user's choice before the hub answers. A second press is
-  // already for the opposite action.
-  let enabled = $derived(item.enabled);
   const oauth = $derived(item.auth === "oauth" || item.auth === "oauth-app");
   const signIn = $derived(item.enabled && item.state === "sign-in required");
   const stdio = $derived(server?.transport === "stdio");
@@ -42,41 +36,21 @@
     return invoke(api ? "api_open" : "connector_open", { id, signIn }).catch(() => {});
   }
 
-  async function enable(service: Api | Connector, on: boolean) {
-    const rest = "base_url" in service;
-    // The menu can outlive the card. Only turn on the service it was opened for.
-    if (on) {
-      const current = (rest ? hub.state.apis : hub.state.connectors).find((s) => s.id === service.id);
-      if (hub.readonly || !current || serviceVersion(current) !== serviceVersion(service)) return;
-    }
-    await invoke(rest ? "api_enable" : "connector_enable", { id: service.id, on });
-  }
-
-  async function toggle(on: boolean) {
-    enabled = on;
-    try {
-      await enable(item, on);
-    } catch {
-      enabled = item.enabled;
-    }
-  }
+  const enable = (id: string, on: boolean) => invoke(api ? "api_enable" : "connector_enable", { id, on });
 
   function items(): MenuItem[] {
-    const service = item;
-    const { id, enabled } = service;
+    const { id, enabled } = item;
     const actions: MenuItem[] = [{ label: "Edit…", run: () => open(id, false) }];
     if (api && oauth) actions.push({ label: "Sign in…", run: () => open(id, true) });
-    actions.push({ label: enabled ? "Turn off" : "Turn on", run: () => enable(service, !enabled).catch(() => {}) },
+    actions.push({ label: enabled ? "Turn off" : "Turn on", run: () => enable(id, !enabled).catch(() => {}) },
       "-", { label: "Remove", danger: true, run: () => invoke(api ? "api_remove" : "connector_remove", { id }).catch(() => {}) });
     return actions;
   }
 </script>
 
 {#snippet actions()}
-  <Switch checked={enabled} label="Enabled" title="Off: hidden from agents, stays saved"
-    {@attach choice({ is: enabled ? ["off", item.id] : ["on", item.id, version], settle: enabled ? 0 : undefined })}
-    onchange={toggle} />
-  <MoreButton {items} {version} />
+  <Switch checked={item.enabled} label="Enabled" title="Off: hidden from agents, stays saved" onchange={(on) => enable(item.id, on)} />
+  <MoreButton {items} />
 {/snippet}
 
 {#snippet bars()}

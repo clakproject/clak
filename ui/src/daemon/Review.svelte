@@ -1,18 +1,14 @@
 <!-- A program's commands as Clak keeps them: opened, each can be approved, asked each time, turned
-     off or on. An approval names the version on screen, and a press answers only what was on screen
-     when it began (choice.ts). -->
+     off or on. An approval names the version on screen. -->
 <script lang="ts">
-  import { choice } from "../lib/choice.ts";
   import EffectMark from "../lib/components/EffectMark.svelte";
   import type { CommandsReply, KeptCommand, ProgramCommands } from "../lib/hub-data.ts";
   import Lines from "./Lines.svelte";
 
-  let { program, open, off, onopen, onclose, decide }: {
+  let { program, open, onopen, onclose, decide }: {
     program: ProgramCommands;
     /// Its commands, while it is open.
     open: CommandsReply | undefined;
-    /// They changed meanwhile: until they are read again, only what takes away.
-    off: boolean;
     onopen: () => void;
     onclose: () => void;
     decide: (what: object) => void;
@@ -25,30 +21,25 @@
   const fresh = $derived(offered.filter((c) => c.status === "new" || c.status === "changed").map((c) => ({ name: c.name, digest: c.digest })));
 </script>
 
-<!-- `from` is what it would change, besides what it does. -->
-{#snippet button(text: string, what: object, from: unknown, kind?: string, settle?: number, works = !off)}
-  <button class={kind} aria-disabled={!works || undefined} {@attach choice({ is: [program.key, what, from], works, settle })} onclick={() => decide(what)}>{text}</button>
-{/snippet}
-<!-- It only takes away, whatever has changed: at once, on any list. -->
-{#snippet takeAway(text: string, what: object, kind?: string)}{@render button(text, what, null, kind, 0, true)}{/snippet}
+{#snippet button(text: string, what: object, kind?: string)}<button class={kind} onclick={() => decide(what)}>{text}</button>{/snippet}
 
 {#snippet command(c: KeptCommand)}
-  {@const from = [c.state, c.status, c.digest]}
   <div class="review">
     <p>{`${c.name} (${c.missing_since ? "no longer offered" : STATUS[c.status] || c.status})`}{#if c.effect}{" "}<EffectMark effect={c.effect} />{/if}{c.description ? ` — ${c.description}` : ""}</p>
     <Lines lines={c.changes} />
     {#if !c.missing_since}
-      <div class="actions">
+      <!-- With another definition they are other buttons: a press on the ones before doesn't reach them. -->
+      {#key c.digest}<div class="actions">
         {#if c.status !== "approved" && c.state !== "off"}
-          {@render button(c.status === "changed" ? "Approve the change" : "Approve", { action: "approve", name: c.name, digest: c.digest }, from, "accent")}
+          {@render button(c.status === "changed" ? "Approve the change" : "Approve", { action: "approve", name: c.name, digest: c.digest }, "accent")}
         {/if}
         {#if c.state === "off"}
-          {@render button("Turn on", { action: "ask", name: c.name }, from)}
+          {@render button("Turn on", { action: "ask", name: c.name })}
         {:else}
-          {#if c.state !== "ask" && c.status !== "new"}{@render takeAway("Ask each time", { action: "ask", name: c.name })}{/if}
-          {@render takeAway("Turn off", { action: "off", name: c.name }, "deny")}
+          {#if c.state !== "ask" && c.status !== "new"}{@render button("Ask each time", { action: "ask", name: c.name })}{/if}
+          {@render button("Turn off", { action: "off", name: c.name }, "deny")}
         {/if}
-      </div>
+      </div>{/key}
     {/if}
   </div>
 {/snippet}
@@ -59,10 +50,10 @@
     {#each commands as c (c.name)}{@render command(c)}{/each}
     <div class="actions">
       {#if program.to_review}
-        {@render button("Approve the new and changed", { action: "approve_all", commands: fresh }, null, "accent")}
+        {@render button("Approve the new and changed", { action: "approve_all", commands: fresh }, "accent")}
       {/if}
-      {#if program.approved}{@render takeAway("Reset approvals", { action: "reset" })}{/if}
-      {#if commands.length > offered.length}{@render button("Forget the ones no longer offered", { action: "forget_missing" }, commands.filter((c) => c.missing_since).map((c) => c.name))}{/if}
+      {#if program.approved}{@render button("Reset approvals", { action: "reset" })}{/if}
+      {#if commands.length > offered.length}{@render button("Forget the ones no longer offered", { action: "forget_missing" })}{/if}
       <button onclick={onclose}>Close</button>
     </div>
   {:else}

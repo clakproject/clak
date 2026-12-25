@@ -9,7 +9,7 @@
     disabled?: boolean;
     onchange: (on: boolean) => unknown;
   }
-  let { checked, label, title, disabled = false, onchange, ...rest }: Props = $props();
+  let { checked, label, title, disabled = false, onchange }: Props = $props();
 
   let on = $derived(checked);
 
@@ -22,4 +22,4 @@
   };
 </script>
 
-<label class="switch" {title} {...rest}><span class="state">{on ? "On" : "Off"}</span><input type="checkbox" role="switch" aria-label={label} {disabled} bind:checked={on} onchange={change}><span class="track"></span></label>
+<label class="switch" {title}><span class="state">{on ? "On" : "Off"}</span><input type="checkbox" role="switch" aria-label={label} {disabled} bind:checked={on} onchange={change}><span class="track"></span></label>

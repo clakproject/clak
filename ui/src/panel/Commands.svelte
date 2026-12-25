@@ -2,7 +2,6 @@
      Only the panel of the app hosting the hub may approve or re-enable one. -->
 <script lang="ts">
   import { tick } from "svelte";
-  import { choice } from "../lib/choice.ts";
   import Crumbs from "../lib/components/Crumbs.svelte";
   import type { HubRequest } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
@@ -16,8 +15,7 @@
   let { program, title, leave }: { program: string; title?: string; leave: () => void } = $props();
 
   const answer = commandList(() => program);
-  const data = $derived(answer.data);
-  const stale = $derived(answer.stale);
+  const data = $derived(answer());
   const order = new CommandOrder();
   const list = $derived(data ? order.ordered(data.commands) : []);
   const offered = $derived(list.filter((c) => !c.missing_since));
@@ -35,8 +33,9 @@
     if (!listed.length) approving = undefined;
   });
 
+  /// A decision is about the list on screen: on another one the hub takes only what takes away.
   function send(message: HubRequest) {
-    hub.send(message);
+    hub.send({ ...message, version: data?.version });
     hub.send({ type: "commands", key: program });
   }
 
@@ -76,29 +75,25 @@
     <div class="buttons">
       {#if !hub.readonly && review.length}
         {@const fresh = approvalFor(program, review)}
-        <button class="accent" title="The new and changed commands shown here, as they are" aria-disabled={stale || undefined}
-          {@attach choice({ is: fresh, works: !stale })} onclick={() => act(fresh)}>Approve the new and changed</button>
+        {#key JSON.stringify(fresh)}<button class="accent" title="The new and changed commands shown here, as they are" onclick={() => act(fresh)}>Approve the new and changed</button>{/key}
       {/if}
       {@render group("all")}
       {@render group("read-only")}
       {#if approved}
-        <button title="Every approved command asks again" {@attach choice({ is: ["reset", program], settle: 0 })}
-          onclick={() => act({ type: "reset_commands", key: program })}>Reset approvals</button>
+        <button title="Every approved command asks again" onclick={() => act({ type: "reset_commands", key: program })}>Reset approvals</button>
       {/if}
       {#if offered.length < list.length}
-        {@const missing = list.filter((c) => c.missing_since).map((c) => c.name)}
-        <button aria-disabled={stale || undefined} {@attach choice({ is: ["forget", program, missing], works: !stale })}
-          onclick={() => act({ type: "forget_missing", key: program })}>Forget the ones no longer offered</button>
+        <button onclick={() => act({ type: "forget_missing", key: program })}>Forget the ones no longer offered</button>
       {/if}
     </div>
   </div>
   {#if approving && listed.length}
-    {#key approving}<ApprovalQuestion {program} which={approving} list={listed} {stale} {approve} {cancel} />{/key}
+    {#key approving}<ApprovalQuestion {program} which={approving} list={listed} {approve} {cancel} />{/key}
   {/if}
   {#if list.length}
     <div class="card group commands-review" bind:this={rows}>
       {#each list as command (command.name)}
-        <CommandRow {program} {command} {stale} {send} />
+        <CommandRow {program} {command} {send} />
       {/each}
     </div>
   {:else}

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { choice } from "../lib/choice.ts";
   import Tile from "../lib/components/Tile.svelte";
   import { ago } from "../lib/describe.ts";
   import type { Block } from "../lib/hub-data.ts";
@@ -18,7 +17,6 @@
     </span>
   </span>
   {#if !hub.readonly}
-    <button class="small bare" title="The agent may ask again" {@attach choice({ is: ["unblock", block.id] })}
-      onclick={() => hub.send({ type: "unblock", id: block.id })}>Unblock</button>
+    <button class="small bare" title="The agent may ask again" onclick={() => hub.send({ type: "unblock", id: block.id })}>Unblock</button>
   {/if}
 </div>

@@ -12,7 +12,6 @@
 
 <script lang="ts">
   import { invoke } from "../lib/backend.ts";
-  import { choice } from "../lib/choice.ts";
   import LinkButton from "../lib/components/LinkButton.svelte";
   import Notice from "../lib/components/Notice.svelte";
   import { cliFrom } from "../lib/names.ts";
@@ -69,6 +68,6 @@
   {#if draft.error}<Notice tone="err">{draft.error}</Notice>{/if}
   <div class="buttons">
     <button onclick={() => close(draft)}>Cancel</button>
-    <button class="accent" {@attach choice({ is: [draft.key, draft.exe] })} onclick={save}>Save</button>
+    <button class="accent" onclick={save}>Save</button>
   </div>
 </div>

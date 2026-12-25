@@ -3,16 +3,14 @@
 <script module lang="ts">
   export type MenuItem = "-" | { label: string; run: () => void; danger?: boolean; help?: string };
 
-  let menu = $state.raw<{ anchor: HTMLElement; items: MenuItem[]; version: string }>();
+  let menu = $state.raw<{ anchor: HTMLElement; items: MenuItem[] }>();
 
-  export function openMenu(anchor: HTMLElement, items: MenuItem[], version = "add") {
-    menu = { anchor, items, version };
+  export function openMenu(anchor: HTMLElement, items: MenuItem[]) {
+    menu = { anchor, items };
   }
 </script>
 
 <script lang="ts">
-  import { choice } from "../lib/choice.ts";
-
   let node = $state<HTMLDivElement>();
 
   function close() {
@@ -52,7 +50,6 @@
           <div class="ed-sep" role="separator"></div>
         {:else}
           <button class={["ed-item", { danger: item.danger }]} role="menuitem" title={item.help}
-            {@attach choice({ is: [menu.version, item.label], settle: 0 })}
             onkeydown={move} onclick={() => { close(); item.run(); }}>{item.label}</button>
         {/if}
       {/each}

@@ -8,16 +8,6 @@ export type Program = {
   connected: Resource[];
 } & ({ app: AllowedApp } | { server: Connector } | { api: Api } | { resource: Resource });
 
-/// A switch or menu can turn on a saved service. Use its configuration for the
-/// choice, leaving out live connection state, errors and the number of tools.
-export function serviceVersion(service: Api | Connector) {
-  const { id, name, command, enabled, auth, since } = service;
-  const target = "base_url" in service
-    ? [service.base_url, service.auth_label, service.has_secret, service.endpoints]
-    : [service.transport, service.url, service.launch, service.env, service.has_token];
-  return JSON.stringify([id, since, name, command, enabled, auth, target]);
-}
-
 const bySince = <T extends { since: number }>(items: T[]) => [...items].sort((a, b) => a.since - b.since);
 
 /// Each kind in the order it was added. Several openings can belong to one application.

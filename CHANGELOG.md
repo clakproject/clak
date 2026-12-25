@@ -59,11 +59,9 @@ So the entries are grouped by `X.Y`:
   in again. While a login is going another one doesn't start, and a logout that fails says so.
 - In a server's form, a number or a date typed halfway is an error next to its field. Before, an
   optional one was left out without a word.
-- Questions, in the app and on that page: a press that began before the buttons worked doesn't answer,
-  and no answer leaves once the time is over.
-- On the web page of `clak-daemon` a button that has just come under the pointer, of the next question
-  or of a command, takes no click for about half a second: the usual double click doesn't reach it. What
-  only takes away, as **Turn off**, works at once.
+- A double click can't press two buttons: when the first click closes a question or a confirmation, the
+  second one does nothing on the button that comes under it. So in every window of the app, and on the web
+  page of `clak-daemon`.
 - The time left to answer counts down by itself, also when the server doesn't answer. Setting the
   computer's clock back doesn't give more.
 - That page approves nothing on a list of commands that has changed since it was read: it reads the
@@ -76,11 +74,6 @@ So the entries are grouped by `X.Y`:
 - In a server's form, a number goes with all its digits, or is an error if it can't. A date and time
   you don't change goes back as the server proposed it, if the field can show it and the computer's
   time zone stays the same.
-- In the panel, a double click on an approval can't approve the command that comes up under it: a press goes
-  only to the command, service or permission that was there when it began. When a program's commands change,
-  the panel waits for the new list before it approves. **Disabled** and **Reset approvals** still work at once.
-- **Run**, in the panel and on Android, runs a command only as you read it. If its program has changed it
-  since, Clak refuses and says so, and shows the new description and parameters.
 - Loading an OpenAPI document with another scheme, host or port, for the API or for its sign-in, clears
   the credentials you typed.
 - In the panel and in the dialogs, what you are typing, the selection and the place in the page stay
