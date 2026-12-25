@@ -24,6 +24,19 @@ there is a safety problem and not a matter of taste.
 The first part of `ui/clak.css`, up to the line "the pages", is the only place where a color of
 Clak's is written, light and dark, and where sizes and motion have their names.
 
+Each file has one job:
+
+| File | What it decides |
+| --- | --- |
+| `ui/clak.css` | The variables, then the parts every window uses |
+| `ui/panel.css`, `consent.css`, `editors.css`… | Where those parts go in a window, and what only that window has |
+| `ui/form.css` | What `form.js` draws: a server's question, in the app and in `clak-daemon` |
+| `ui/icons.js` | The drawing of the icons and of Clak's mark, not their size or color |
+
+The scripts choose classes and give data; they write no style. The exception is a position that
+depends on the screen: the menu and the scroll bars. The app's policy (`csp` in
+`tauri.conf.json`) refuses a `style` attribute.
+
 | Who | How it gets them |
 | --- | --- |
 | The app's pages (`ui/*.html`) | They load `clak.css` |
@@ -43,6 +56,9 @@ Android's sizes are its own, in `android/app/src/main/res/values/dimens.xml`.
 | `caution`, `caution-bg` | A question, something to look at |
 | `danger` | A block, a refusal, a destructive command |
 
+`agent-1` … `agent-7` are for an agent without an icon, `brand` for the mark, `on-color` for what is
+written on them. Shadows have a name too: `shadow-control`, `shadow-raised`, `shadow-menu`.
+
 State is never told by color alone: a word or the line's style goes with it.
 
 ### Sizes
@@ -58,6 +74,7 @@ In px on the desktop, dp or sp on a phone.
 | `text-small` | 12 | 14, scaled by the user's setting |
 | `text-body` | 14, Mac 13 | 16, scaled |
 | `text-title` | 20, Mac 19 | 28, scaled |
+| `icon-small`, `icon-button`, `icon-normal`, `icon-large`, `icon-display` | 12, 14, 16, 20, 28 | |
 | `target`, the height of what is clicked | 32, Mac 28 | 48 on Android, 44 on iOS |
 
 The page of `clak-daemon`, often read on a phone, has the phone's `text-small` and `text-body`.
@@ -69,8 +86,26 @@ a row, `radius-card` a card, a notice or a menu.
 New rules use these variables. A plain number stays only where the shape asks for it:
 
 - pills and round marks, whose radius is half their height;
-- icons, the wire, and what lines up with them to the pixel;
+- a logo, the wire, and what lines up with them to the pixel;
 - the few large titles, and the margins of a window.
+
+What holds an icon sets `--icon` to one of the five sizes. Where the Mac differs from Windows, prefer
+another value for a variable, under `html.mac` in `clak.css`, to a second rule.
+
+## Parts
+
+Before you write a rule, look for its part in `clak.css`:
+
+| Class | What it is |
+| --- | --- |
+| `notice` with `info`, `warn`, `err` or `ok` | Something to know, with its mark (`Kit.notice` in the panel) |
+| `badge`, `tag` | A state; a label for what is always so |
+| `plain` | A button without a button's look: a row, a title |
+| `icon-button`, with `plain` | A button that is only an icon |
+| `segmented` | A choice among a few |
+| `tile` with `size-…` | A program's or an agent's icon |
+| `count` | How many, next to a title |
+| `wired`, `wire` | The wire between an agent and its programs |
 
 ## Windows' contrast themes
 

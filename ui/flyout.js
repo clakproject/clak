@@ -18,7 +18,7 @@
 
   /// A row that opens something, as a button: the whole row is the target.
   const clickable = (cls, onclick, label, ...children) =>
-    el("button", { class: "hit " + cls, type: "button", title: label, "aria-label": label, onclick }, children);
+    el("button", { class: "plain hit " + cls, type: "button", title: label, "aria-label": label, onclick }, children);
 
   const program = (g, now) => {
     const r = D.resourceOf(state, g.resource_id);
@@ -66,7 +66,7 @@
       el("span", { class: "title" }, `Permissions bypassed for ${bypass.who}`), el("span", { class: "quiet" }, `${bypass.left} · Open settings`)));
 
     Kit.replace($("pending"), ...pending.map((p) =>
-      el("div", { class: "notice", "data-id": p.id },
+      el("div", { class: "notice warn", "data-id": p.id },
         el("span", { class: "lines" }, el("span", { class: "title" }, p.title), el("span", { class: "quiet" }, "Waiting for your answer")),
         // Only the app hosting the hub shows the question.
         mode === "local" ? el("button", { type: "button", title: "Brings the permission window to the front", onclick: () => invoke("consent_front") }, "Answer") : null)));

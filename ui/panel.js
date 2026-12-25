@@ -66,7 +66,7 @@ const Panel = (() => {
     nav.append(Clak.el("div", { class: "brand" }, Icons.logo(), Clak.el("span", null, "Clak")));
     for (const t of tabs) {
       t.badge = Clak.el("span", { class: "badge hidden" + (t.accent ? " accent" : "") });
-      t.item = Clak.el("button", { class: "item", "aria-label": t.title, title: t.title, onclick: () => {
+      t.item = Clak.el("button", { class: "plain item", "aria-label": t.title, title: t.title, onclick: () => {
         if (current === t.id) t.home?.();
         show(t.id);
       } },

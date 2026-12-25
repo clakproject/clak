@@ -16,8 +16,8 @@
     <h1 id="heading"></h1>
     <p id="intro" class="ed-intro"></p>
 
-    <div id="link" class="ed-bar info ed-gap hidden" title="Anyone can write a link. Nothing connects until you confirm.">
-      <span class="ed-bar-text">Check the name and address from this clak:// link before you connect.</span>
+    <div id="link" class="notice info ed-gap hidden" title="Anyone can write a link. Nothing connects until you confirm.">
+      <span class="text">Check the name and address from this clak:// link before you connect.</span>
     </div>
 
     <fieldset id="inputs">
@@ -42,8 +42,8 @@
         <div class="quiet ed-hint">Enter one NAME=value per line. Clak encrypts these values.</div>
         <label id="drop-env-row" class="ed-check hidden"><input id="drop-env" type="checkbox"> Remove the stored variables</label>
 
-        <div id="runs" class="ed-bar warn ed-gap hidden">
-          <span id="runs-text" class="ed-bar-text"></span>
+        <div id="runs" class="notice warn ed-gap hidden">
+          <span id="runs-text" class="text"></span>
         </div>
       </div>
 
@@ -52,8 +52,8 @@
       <input id="url" placeholder="https://example.com/mcp" type="text" class="mono" maxlength="2048" spellcheck="false">
       <div id="host-line" class="quiet ed-hint hidden">Host: <strong id="host"></strong></div>
 
-      <div id="insecure" class="ed-bar warn ed-gap hidden">
-        <span class="ed-bar-text">HTTP sends the token without encryption.</span>
+      <div id="insecure" class="notice warn ed-gap hidden">
+        <span class="text">HTTP sends the token without encryption.</span>
       </div>
 
       <label class="ed-label first">Authentication</label>
@@ -95,8 +95,8 @@
       </div>
     </fieldset>
 
-    <div id="status" role="status" class="ed-bar info ed-status hidden"><span id="status-text" class="ed-bar-text"></span></div>
-    <div id="error" role="alert" class="ed-bar err ed-error hidden"><span id="error-text" class="ed-bar-text"></span></div>
+    <div id="status" role="status" class="notice info ed-gap hidden"><span id="status-text" class="text"></span></div>
+    <div id="error" role="alert" class="notice err ed-gap hidden"><span id="error-text" class="text"></span></div>
   </main>
   <footer class="ed-foot">
     <span id="validation" class="quiet" role="status"></span>

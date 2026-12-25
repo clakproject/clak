@@ -48,7 +48,7 @@
   const opening = (r, text) => {
     const users = D.users(state, r.id, "");
     const agents = (state.grants || []).filter((g) => g.resource_id === r.id).map((g) => D.sessionOf(state, g)?.name).filter(Boolean);
-    return el("button", { class: "opening", title: `${D.resourceTitle(r)}: origin and commands`, onclick: () => Panel.show(`programs:program:${r.id}`) },
+    return el("button", { class: "plain opening", title: `${D.resourceTitle(r)}: origin and commands`, onclick: () => Panel.show(`programs:program:${r.id}`) },
       el("span", { class: "dot ok" }), el("span", { class: "ellipsis" }, text),
       users ? el("span", { class: "users", title: `Used by ${users}` }, Icons.icon("people"), el("span", { class: "ellipsis" }, [...new Set(agents)].join(", "))) : null,
       Icons.icon("chevron", "chevron"));
@@ -80,9 +80,9 @@
   };
 
   const unencrypted = (what) => {
-    const bar = Kit.bar("warn", "Unencrypted (http)");
-    bar.title = `${what} and all data travel in clear text`;
-    return bar;
+    const notice = Kit.notice("warn", "Unencrypted (http)");
+    notice.title = `${what} and all data travel in clear text`;
+    return notice;
   };
 
   const enabledSwitch = (item, command) => {
@@ -161,7 +161,7 @@
       el("div", { class: "quiet hint" }, moved
         ? "Remembered by the file at the new location, its developer or, if unsigned, its content. Its copy at the old location will ask again."
         : "Agents see the name and use the application with the command; a second open instance gets -2. Empty: its own."),
-      draft.error ? Kit.bar("err", draft.error) : null,
+      draft.error ? Kit.notice("err", draft.error) : null,
       el("div", { class: "buttons" },
         el("button", { onclick: closeEditor }, "Cancel"),
         el("button", { class: "accent", onclick: save }, "Save")));
@@ -221,7 +221,7 @@
     const bars = [];
     const empty = c.state === "active" && c.tools === 0;
     if (c.enabled && stdio && (c.state === "unreachable" || empty)) {
-      bars.push(Kit.bar("info", el("div", null,
+      bars.push(Kit.notice("info", el("div", null,
         empty ? "No commands yet. Open the local app if needed. Clak checks again automatically."
           : "Clak will retry automatically. Open the local app if the server needs it.",
         c.error ? el("div", { class: "quiet selectable" }, c.error) : null),
@@ -230,7 +230,7 @@
       // The button that repairs: a new sign-in, or the window to change the token.
       const signIn = c.state === "sign-in required";
       const fixable = manage && (signIn || c.state === "token rejected");
-      bars.push(Kit.bar(kind === "err" ? "err" : "warn", c.error, fixable
+      bars.push(Kit.notice(kind === "err" ? "err" : "warn", c.error, fixable
         ? el("button", { onclick: () => run("connector_open", { id: c.id, signIn }) }, signIn ? "Sign in…" : "Edit…")
         : null));
     }
@@ -265,7 +265,7 @@
       tags: [Kit.tag("API"), oauth ? Kit.tag("OAuth") : null],
       where: a.base_url, connected: connected.map((r) => [r, says]), idle: [!a.enabled ? "" : needsSignIn ? "err" : "ok", says], off: !a.enabled,
       bars: [
-        needsSignIn ? Kit.bar("err", "The service no longer accepts the sign-in", manage ? el("button", { onclick: signIn }, "Sign in…") : null) : null,
+        needsSignIn ? Kit.notice("err", "The service no longer accepts the sign-in", manage ? el("button", { onclick: signIn }, "Sign in…") : null) : null,
         a.auth !== "none" && D.unencrypted(a.base_url) ? unencrypted("The key") : null,
       ].filter(Boolean),
       actions: manage ? [

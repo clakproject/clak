@@ -116,7 +116,7 @@
         p.description = description.value;
         changed();
       });
-      const remove = el("button", { class: "ed-icon", title: "Remove", "aria-label": "Remove parameter", onclick: () => {
+      const remove = el("button", { class: "plain icon-button", title: "Remove", "aria-label": "Remove parameter", onclick: () => {
         params = params.filter((x) => x !== p);
         drawParams();
         changed();

@@ -136,7 +136,7 @@ const Backup = (() => {
       rows.push(el("div", { class: "quiet hint" }, "A folder another computer or a cloud keeps a copy of is a good one: the backups are locked with your password."));
     }
     return el("div", { class: "card inline-editor" }, rows,
-      form.error ? Kit.bar("err", form.error) : null,
+      form.error ? Kit.notice("err", form.error) : null,
       el("div", { class: "buttons" },
         el("button", { onclick: close, disabled: busy }, "Cancel"),
         el("button", { class: "accent", onclick: save, disabled: busy },
@@ -264,7 +264,7 @@ const Backup = (() => {
         el("div", { class: "field" }, el("span", null, "File"),
           el("span", { class: "mono ellipsis", title: r.path }, r.path)),
         el("label", { class: "field" }, el("span", null, "Password"), fields.unlock),
-        r.error ? Kit.bar("err", r.error) : null,
+        r.error ? Kit.notice("err", r.error) : null,
         el("div", { class: "buttons" },
           el("button", { onclick: cancel, disabled: r.busy }, "Cancel"),
           el("button", { class: "accent", onclick: open, disabled: r.busy }, r.busy ? "Opening…" : "Open")));
@@ -290,7 +290,7 @@ const Backup = (() => {
     const go = el("button", { class: "accent", disabled: !r.chosen.size || r.busy, onclick: apply }, r.busy ? "Restoring…" : restoreLabel());
     return el("div", { class: "card import-card" }, head,
       r.plan.foreign
-        ? Kit.bar("warn", "This backup comes from another system: each path of that computer was checked here.")
+        ? Kit.notice("warn", "This backup comes from another system: each path of that computer was checked here.")
         : null,
       el("div", { class: "quiet hint" }, "Nothing here is removed or replaced. An application is restored only if its program is the same one at the same place; a server whose program isn't here comes back turned off."
         + (r.plan.counts?.commands ? " The commands you approved come back with the applications, servers and APIs restored, each as it was approved." : "")),
@@ -300,7 +300,7 @@ const Backup = (() => {
           ? el("div", { class: "import-source" }, el("div", { class: "section" }, el("h2", null, title)), items.map((i) => itemRow(i, go)))
           : null;
       }),
-      r.error ? Kit.bar("err", r.error) : null,
+      r.error ? Kit.notice("err", r.error) : null,
       el("div", { class: "buttons" },
         el("button", { onclick: cancel, disabled: r.busy }, "Cancel"),
         go));
@@ -373,7 +373,7 @@ const Backup = (() => {
       form ? formCard() : null,
       restore ? restoreCard() : null,
       el("div", { class: "card group settings" }, rows()),
-      message ? Kit.bar("err", message) : null);
+      message ? Kit.notice("err", message) : null);
   };
 
   return {

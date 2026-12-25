@@ -48,7 +48,6 @@ html.mac main { padding: 34px 22px var(--space-3-half); scroll-padding: 32px 0 1
 /* --- the commands: names, and the one a command's question is about ------------------ */
 
 #tools-block h2 { display: flex; align-items: center; gap: var(--space-1-half); margin-top: var(--space-4); }
-.count { font-weight: 400; color: var(--faint); }
 
 /* Four rows of names and half of the fifth, so that it shows there are more: they scroll. */
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-1-half); max-height: 136px; overflow-y: auto; }
@@ -75,12 +74,10 @@ html button.chip.on { background: color-mix(in srgb, var(--accent) 18%, transpar
   gap: var(--space-1-half) var(--space-3); max-height: 135px; overflow-y: auto;
   font: var(--text-small)/1.45 var(--mono); white-space: pre-wrap;
 }
-html button.command {
+.command {
   display: flex; align-items: center; gap: var(--space-2); width: 100%; margin: 0;
-  text-align: left; padding: var(--space-2) var(--space-3); min-height: 0;
-  background: none; border: none; border-radius: var(--radius-card); box-shadow: none;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-card);
 }
-html button.command:hover:not(:disabled) { background: var(--subtle-hover); }
 .command .name { font-family: var(--mono); font-weight: 600; min-width: 0; }
 .command .badge { flex: none; }
 .command .more { margin-left: auto; flex: none; font-size: var(--text-small); color: var(--accent-ink); }

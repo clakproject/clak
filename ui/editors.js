@@ -79,7 +79,7 @@ const Editors = (() => {
 
   /// A card's "More" button; the items are requested on click, with the data of that moment.
   const moreButton = (items) => {
-    const button = el("button", { class: "icon-button", title: "More", "aria-label": "More", "aria-haspopup": "menu" }, Icons.icon("more"));
+    const button = el("button", { class: "plain icon-button", title: "More", "aria-label": "More", "aria-haspopup": "menu" }, Icons.icon("more"));
     button.addEventListener("click", () => menu(button, items()));
     return button;
   };

@@ -260,6 +260,15 @@ button.bare:hover:not(:disabled) { background: var(--subtle-hover); color: var(-
 button.bare.ends:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger); }
 button.link { background: none; border: none; color: var(--accent-ink); padding: 0; min-height: 0; box-shadow: none; }
 
+/* A button that doesn't look like one, for a row, an icon or a title: a soft highlight under
+   the pointer. */
+.plain { background: none; border: none; box-shadow: none; text-align: left; min-height: 0; }
+.plain:hover:not(:disabled) { background: var(--subtle-hover); }
+/* Only an icon. */
+.icon-button { --icon: var(--icon-button); display: inline-grid; place-items: center; min-height: var(--target); min-width: var(--target); padding: 0; }
+.icon-button:active:not(:disabled) { background: var(--subtle-pressed); }
+html.mac .icon-button:not(:hover) { color: var(--quiet); }
+
 /* A choice among a few, side by side (a span of time, a kind of server): one look in every
    window, the Mac's segmented control. The chosen button has `selected` or `on`. */
 .segmented { display: inline-flex; padding: var(--space-half); border-radius: calc(var(--radius) + 2px); background: var(--subtle); }
@@ -333,12 +342,18 @@ select option { background: var(--menu); color: var(--text); }
 .dot.warn { background: var(--caution); }
 .dot.err { background: var(--danger); }
 
-/* The pill of a state. */
-.badge { display: inline-flex; align-items: center; font-size: var(--text-label); font-weight: 550; line-height: 16px; padding: 1px var(--space-2); border-radius: 9px; background: var(--subtle); color: var(--quiet); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.badge.ok { background: var(--ok-bg); color: var(--ok); }
-.badge.warn { background: var(--caution-bg); color: var(--caution); }
-.badge.err { background: var(--danger-bg); color: var(--danger); }
-.badge.accent { background: var(--accent-bg); color: var(--accent-ink); }
+/* A pill for a state, a label (`tag`) for what is always so: its command, its kind. */
+.badge, .tag { display: inline-block; max-width: 100%; font-size: var(--text-label); line-height: 16px; background: var(--subtle); color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { display: inline-flex; padding: 1px var(--space-2); border-radius: 9px; font-weight: 550; }
+.tag { padding: 1px var(--space-1-half); border-radius: var(--radius-small); }
+.tag.mono { color: var(--text); }
+:is(.badge, .tag).ok { background: var(--ok-bg); color: var(--ok); }
+:is(.badge, .tag).warn { background: var(--caution-bg); color: var(--caution); }
+:is(.badge, .tag).err { background: var(--danger-bg); color: var(--danger); }
+:is(.badge, .tag).accent { background: var(--accent-bg); color: var(--accent-ink); }
+
+/* How many, next to a title. */
+.count { font-size: var(--text-small); font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
 
 /* --- the wire -------------------------------------------------------------------------- */
 
@@ -355,17 +370,25 @@ select option { background: var(--menu); color: var(--text); }
 .wire.live::before { border-bottom-color: var(--accent); }
 .wire.blocked::before { border-bottom: 1.5px dashed var(--danger); border-bottom-left-radius: 0; }
 
-.warning {
-  display: flex; gap: var(--space-2-half); align-items: flex-start;
-  background: var(--caution-bg);
-  border-radius: var(--radius-card);
-  padding: var(--space-2) var(--space-3);
+/* Something to know, in a line: `info`, `warn`, `err` or `ok`. Its mark, then the text and what
+   can be done about it. */
+.notice {
+  display: flex; align-items: first baseline; gap: var(--space-2-half);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-card);
+  background: var(--notice-bg, var(--subtle)); overflow-wrap: anywhere;
 }
-.warning::before { content: "!"; flex: none; width: 16px; height: 16px; margin-top: var(--space-half); border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif; background: var(--caution); color: var(--caution-bg); }
-
-/* A command marked as destructive. */
-.warning.danger { background: var(--danger-bg); color: var(--text); }
-.warning.danger::before { background: var(--danger); color: var(--solid); }
+.notice::before {
+  content: var(--notice-mark, "i"); flex: none; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif;
+  background: var(--notice-ink, var(--quiet)); color: var(--solid);
+}
+.notice.info { --notice-bg: var(--accent-bg); --notice-ink: var(--accent-ink); }
+.notice.warn { --notice-bg: var(--caution-bg); --notice-ink: var(--caution); --notice-mark: "!"; }
+.notice.err { --notice-bg: var(--danger-bg); --notice-ink: var(--danger); --notice-mark: "\00d7"; }
+.notice.ok { --notice-bg: var(--ok-bg); --notice-ink: var(--ok); --notice-mark: "\2713"; }
+.notice > .text { flex: 1; min-width: 0; }
+.notice > :is(button, .actions) { flex: none; }
+.notice > .actions { display: flex; align-items: center; gap: var(--space-2); }
 
 /* Scroll bars float over the content, as the system's overlay scroll bars: the native ones are
    hidden everywhere, so no box that scrolls loses width to them, and clak.js draws a thin bar
@@ -404,7 +427,7 @@ html.mac .titlebar { display: block; position: fixed; top: 0; left: 0; right: 0;
    line, drawn as an outline so that nothing moves, and what is chosen the system's highlight. */
 @media (forced-colors: active) {
   html body { background: Canvas !important; }
-  .warning, .badge, .tile:not(.image), .segmented { outline: 1px solid; outline-offset: -1px; }
+  .notice, .badge, .tag, .tile:not(.image), .segmented { outline: 1px solid; outline-offset: -1px; }
   .logo { forced-color-adjust: none; }
   .glyph .on { stroke: Canvas; }
   .dot, .scrollbar .thumb { background: CanvasText !important; }

@@ -15,8 +15,7 @@
 .ed-more button.link { font-size: var(--text-small); }
 /* A connected program, the way to its page: its dot under the name's first letter, like the
    one of a program that isn't connected. */
-.opening { display: flex; align-items: center; gap: var(--space-2); align-self: flex-start; max-width: calc(100% + 12px); min-height: 0; margin: 1px -6px; padding: var(--space-half) var(--space-1-half); border: none; box-shadow: none; background: none; border-radius: var(--radius); font-size: var(--text-small); text-align: left; }
-.opening:hover:not(:disabled) { background: var(--subtle-hover); }
+.opening { display: flex; align-items: center; gap: var(--space-2); align-self: flex-start; max-width: calc(100% + 12px); margin: 1px -6px; padding: var(--space-half) var(--space-1-half); border-radius: var(--radius); font-size: var(--text-small); }
 .opening > .ellipsis { flex: 0 1 auto; }
 .opening .users { flex: none; max-width: 45%; min-width: 0; align-items: center; margin: 0 0 0 var(--space-1); font-size: var(--text-small); color: var(--quiet); }
 .opening .users .glyph { margin: 0; }
@@ -28,7 +27,7 @@
 .ed-actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .ed-bars { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0 0 48px; }
 @media (max-width: 760px) { .ed-bars { margin-left: 0; } }
-.ed-bars > .bar { margin-bottom: 0; }
+.ed-bars > .notice { margin-bottom: 0; }
 
 /* The menu: WinUI MenuFlyout, NSMenu on the Mac. */
 .ed-menu {
@@ -46,23 +45,6 @@ html.mac .ed-menu { padding: var(--space-1); border-radius: var(--radius); }
 html.mac .ed-item { min-height: 27px; padding: 0 var(--space-2-half); box-shadow: none; }
 html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--accent); color: var(--accent-text); }
 .ed-sep { height: 1px; background: var(--stroke); margin: var(--space-1) 0; }
-
-/* The bars: WinUI InfoBar, AppKit callouts. */
-.ed-bar {
-  display: flex; align-items: center; gap: var(--space-2-half);
-  border-radius: var(--radius-card); padding: var(--space-2) var(--space-3); min-height: 36px;
-  background: var(--subtle);
-}
-.ed-bar::before {
-  content: "i"; flex: none; width: 16px; height: 16px; border-radius: 8px; display: grid; place-items: center;
-  font: 700 11px/1 "Segoe UI", system-ui, sans-serif; color: var(--on-color); background: var(--accent);
-}
-.ed-bar.warn { background: var(--caution-bg); }
-.ed-bar.warn::before { content: "!"; background: var(--caution); color: var(--solid); }
-.ed-bar.err { background: var(--danger-bg); }
-.ed-bar.err::before { content: "\00d7"; background: var(--danger); color: var(--solid); font-size: 13px; }
-.ed-bar-text { flex: 1; overflow-wrap: anywhere; }
-.ed-bar button { flex: none; }
 
 /* ============================================================ the dialogs */
 
@@ -82,11 +64,11 @@ html.mac .ed-main { padding-top: 36px; background: transparent; border: none; }
   background: var(--solid); border-top: 1px solid var(--stroke);
 }
 .ed-foot #validation { flex: 1; min-width: 0; line-height: 1.4; max-height: 5.6em; overflow-y: auto; overflow-wrap: anywhere; }
-.ed-foot #validation:empty, .ed-foot .ed-bar:not(.hidden) + #validation { display: none; }
+.ed-foot #validation:empty, .ed-foot .notice:not(.hidden) + #validation { display: none; }
 .ed-foot .ed-buttons { flex: none; display: flex; gap: var(--space-2); }
 .ed-foot .ed-buttons button { min-width: 96px; }
 html.mac .ed-foot .ed-buttons button { min-width: 90px; min-height: 32px; }
-.ed-foot .ed-bar { flex: 1; margin-right: var(--space-4); }
+.ed-foot .notice { flex: 1; margin-right: var(--space-4); }
 
 .ed-dialog h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-intro { color: var(--quiet); margin: var(--space-1) 0 0; }
@@ -102,17 +84,8 @@ fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 .ed-kind { margin: 0 0 var(--space-4); }
 .ed-check { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
 .ed-check.first { margin-top: 0; }
-.ed-dialog button { --icon: var(--icon-small); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.ed-dialog button:where(:not(.icon-button)) { --icon: var(--icon-small); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .ed-dialog .ed-foot button { display: block; }
-
-button.ed-icon {
-  --icon: var(--icon-button);
-  width: var(--target); height: var(--target); min-height: 0; padding: 0; display: inline-grid; place-items: center;
-  background: transparent; border-color: transparent; box-shadow: none;
-}
-button.ed-icon:hover:not(:disabled) { background: var(--subtle-hover); }
-html.mac button.ed-icon { width: var(--target); height: var(--target); min-height: 0; padding: 0; box-shadow: none; border-color: transparent; color: var(--quiet); }
-html.mac button.ed-icon:hover:not(:disabled) { color: var(--text); }
 
 /* "clak" in front of the command. */
 .ed-prefix { display: flex; align-items: center; gap: var(--space-2-half); }
@@ -140,7 +113,6 @@ details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3
 #probe-result { font-size: var(--text-small); color: var(--quiet); }
 #probe-result.ok { color: var(--ok); }
 #probe-result.failed { color: var(--caution); }
-.ed-status, .ed-error { margin-top: var(--space-3-half); }
 
 /* ============================================================ the APIs window */
 
@@ -157,7 +129,7 @@ details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3
 
 .ed-endpoints-head { display: flex; align-items: center; justify-content: space-between; margin: var(--space-half) 0 var(--space-3); }
 .ed-endpoints-head h2 { margin: 0; }
-.ed-count { font-size: var(--text-small); font-weight: 400; color: var(--faint); margin-left: var(--space-1); font-variant-numeric: tabular-nums; }
+.ed-endpoints-head .count { margin-left: var(--space-1); }
 .ed-filter { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
 .ed-filter input { flex: 1; }
 .ed-filter button { flex-shrink: 0; }
@@ -179,11 +151,10 @@ details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3
 .ed-ep-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ed-ep-path { font-family: var(--mono); font-size: var(--text-body); }
 .ed-ep-name { font-family: var(--mono); }
-.ed-ep button.ed-icon { width: 28px; height: 28px; }
+.ed-ep .icon-button { min-width: 28px; min-height: 28px; }
 .ed-none { --icon: var(--icon-display); position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: var(--accent-ink); padding: var(--space-5); text-align: center; }
 .ed-none strong { color: var(--text); font-size: var(--text-body); }
 .ed-none .quiet { max-width: 38ch; }
-.ed-skipped { margin-top: var(--space-2-half); }
 
 /* ============================================================ the endpoint */
 
@@ -202,7 +173,7 @@ details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3
 html.mac .ed-param { grid-template-columns: 160px 96px 100px 70px 1fr 26px; }
 .ed-param.head { color: var(--quiet); font-size: var(--text-small); margin: 0 0 var(--space-1-half); }
 .ed-param input[type="checkbox"] { justify-self: start; }
-.ed-param button.ed-icon { justify-self: end; }
+.ed-param .icon-button { justify-self: end; }
 .ed-body-row { display: flex; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-4); }
 .ed-body-row > div:first-child { width: 160px; flex: none; }
 .ed-body-row .ed-label { margin-top: 0; }
@@ -212,6 +183,6 @@ html.mac .ed-param { grid-template-columns: 160px 96px 100px 70px 1fr 26px; }
 /* ============================================================ Windows' contrast themes (clak.css) */
 
 @media (forced-colors: active) {
-  .ed-bar, .ed-method { outline: 1px solid; outline-offset: -1px; }
+  .ed-method { outline: 1px solid; outline-offset: -1px; }
   .ed-item:hover, .ed-item:focus-visible, .ed-ep:focus-visible, .ed-ep.selected { outline: 2px solid Highlight; outline-offset: -2px; }
 }

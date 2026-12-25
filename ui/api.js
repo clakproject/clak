@@ -111,7 +111,7 @@
   };
 
   const iconButton = (name, title, onclick) => {
-    const b = el("button", { class: "ed-icon", title, "aria-label": title, onclick, tabindex: "-1" });
+    const b = el("button", { class: "plain icon-button", title, "aria-label": title, onclick, tabindex: "-1" });
     b.append(Icons.icon(name));
     return b;
   };

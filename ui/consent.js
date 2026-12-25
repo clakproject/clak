@@ -134,7 +134,7 @@
   if (kind === "call" && tools.length) {
     const t = tools[0];
     $("tools-heading").classList.add("hidden");
-    const row = el("button", { class: "command", type: "button", title: "Open the full command, arguments and changes" },
+    const row = el("button", { class: "plain command", type: "button", title: "Open the full command, arguments and changes" },
       el("span", { class: "name ellipsis" }, t.name),
       t.note ? el("span", { class: "badge warn" }, t.note) : null,
       Clak.effectMark(t.effect),

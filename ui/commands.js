@@ -97,7 +97,7 @@ const Commands = (() => {
     const open = opened.has(id);
     const note = c.missing_since ? ["No longer offered", "off"] : NOTE[c.status];
     const changes = c.changes || [];
-    const head = el("button", { class: "command-name", type: "button", "aria-expanded": String(open), title: "What it does" },
+    const head = el("button", { class: "plain command-name", type: "button", "aria-expanded": String(open), title: "What it does" },
       Icons.icon("chevron", "command-chevron"),
       el("span", { class: "mono strong ellipsis" }, c.name),
       note ? Kit.badge(note[0], note[1]) : null,

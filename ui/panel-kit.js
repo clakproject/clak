@@ -39,11 +39,11 @@ const Kit = (() => {
   const crumbs = (trail, last, mono) => {
     if (Clak.mac) {
       const [text, back] = trail[trail.length - 1];
-      return [el("button", { class: "back", onclick: back }, icon("back"), el("span", null, text)),
+      return [el("button", { class: "plain back", onclick: back }, icon("back"), el("span", null, text)),
         el("header", { class: "title" }, el("h1", { class: mono ? "mono" : "" }, last))];
     }
     const parts = [];
-    for (const [text, onclick] of trail) parts.push(el("button", { class: "crumb", onclick, title: text }, text), icon("chevron", "sep"));
+    for (const [text, onclick] of trail) parts.push(el("button", { class: "plain crumb", onclick, title: text }, text), icon("chevron", "sep"));
     parts.push(el("h1", { class: mono ? "mono" : "" }, last));
     return [el("header", { class: "title crumbs" }, parts)];
   };
@@ -79,16 +79,15 @@ const Kit = (() => {
   const tag = (text, options = {}) =>
     el("span", { class: "tag" + (options.tone ? " " + options.tone : "") + (options.mono ? " mono" : ""), title: options.help }, text);
 
-  /// An alert bar (info | warn | err | ok), with a button on the right if needed.
-  const bar = (tone, text, button) =>
-    el("div", { class: "bar " + tone }, icon(tone === "warn" ? "warn" : tone === "err" ? "err" : tone === "ok" ? "ok" : "info"),
-      el("div", { class: "text" }, text), button || null);
+  /// Something to know (info | warn | err | ok), with what can be done about it on the right.
+  const notice = (tone, text, action) =>
+    el("div", { class: "notice " + tone }, el("div", { class: "text" }, text), action || null);
 
   /// How much of the whole, from 0 to 100: what it is is said in words next to it.
   const meter = (percent) => el("progress", { class: "meter", max: 100, value: percent, "aria-hidden": "true" });
 
   const iconButton = (name, label, onclick) =>
-    el("button", { class: "icon-button", title: label, "aria-label": label, onclick }, icon(name));
+    el("button", { class: "plain icon-button", title: label, "aria-label": label, onclick }, icon(name));
 
   /// Brings a connected program to the front: the app whose window shows it. If it can't,
   /// the button says why on hover, for a moment.
@@ -119,7 +118,7 @@ const Kit = (() => {
 
   /// A row that opens on click, with the arrow on the right.
   const clickRow = (content, onclick, help) =>
-    el("button", { class: "click-row", onclick, title: help }, content, icon("chevron", "chevron"));
+    el("button", { class: "plain click-row", onclick, title: help }, content, icon("chevron", "chevron"));
 
   /// What a control is called: its label, its title, its text, or the text of the label
   /// it sits in.
@@ -227,7 +226,7 @@ const Kit = (() => {
     const body = el("div", { class: "group-body" }, g.items);
     // The heading holds the button (not the other way round): a screen reader finds the
     // group among the headings, and its button says whether it is open.
-    const head = el("button", { class: "group-head", "aria-expanded": String(open), title: g.help },
+    const head = el("button", { class: "plain group-head", "aria-expanded": String(open), title: g.help },
       icon("chevron", "group-chevron"),
       el("span", { class: "group-name" }, g.title),
       el("span", { class: "count" }, String(g.items.length)),
@@ -247,5 +246,5 @@ const Kit = (() => {
     return node;
   });
 
-  return { tile, agentTile, programTile, programName, title, crumbs, setting, section, empty, offline, badge, tag, bar, meter, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
+  return { tile, agentTile, programTile, programName, title, crumbs, setting, section, empty, offline, badge, tag, notice, meter, iconButton, link, toggle, clickRow, groups, replace, copy, bringToFront };
 })();

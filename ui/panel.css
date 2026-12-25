@@ -19,10 +19,9 @@ html.mac nav .brand { gap: var(--space-2); margin: 0 var(--space-2) var(--space-
 html.win nav .item + .item { margin-top: var(--space-1); }
 nav button.item {
   display: flex; align-items: center; gap: var(--space-3); flex: none; padding: 0 var(--space-2-half);
-  border: none; box-shadow: none; text-align: left; font-weight: 500;
-  border-radius: var(--radius); min-height: 34px; position: relative; background: none;
+  font-weight: 500;
+  border-radius: var(--radius); min-height: 34px; position: relative;
 }
-nav .item:hover:not(:disabled) { background: var(--subtle-hover); }
 nav .item.selected, nav .item.selected:hover:not(:disabled) {
   background: var(--accent-bg); color: var(--accent-ink); font-weight: 600;
 }
@@ -36,15 +35,14 @@ nav .item .badge.accent, nav .item .badge.alert { font-size: var(--text-label); 
 nav .item .badge.alert { background: var(--danger); color: var(--solid); }
 
 /* At the bottom: whether the hub is there, and since when. */
-.hub-footer { margin-top: auto; display: flex; text-align: left; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2-half); border-radius: var(--radius); background: none; flex: none; border: 0; box-shadow: none; }
-.hub-footer:hover:not(:disabled) { background: var(--subtle-hover); }
+.hub-footer { margin-top: auto; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-2-half); border-radius: var(--radius); flex: none; }
 .hub-footer > :first-child { flex: none; width: 18px; display: grid; place-items: center; }
 .hub-footer > .dot { width: 8px; margin: 0 5px; }
 .hub-footer strong { font-weight: 550; }
 nav .hub-footer.bypass { background: var(--caution-bg); color: var(--caution); }
-.permissions .bar { flex-wrap: wrap; margin: var(--space-3) 0 0; }
-.permissions .bar .text { flex-basis: 210px; }
-.permissions .bar .actions { margin-left: auto; }
+.permissions .notice { flex-wrap: wrap; margin: var(--space-3) 0 0; }
+.permissions .notice .text { flex-basis: 210px; }
+.permissions .notice .actions { margin-left: auto; }
 .bypass-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-2-half) var(--space-3-half); margin-top: var(--space-3); }
 .bypass-form .field > span { display: block; margin-bottom: var(--space-1); font-size: var(--text-small); color: var(--quiet); }
 .hub-footer .lines { gap: 0; }
@@ -109,11 +107,10 @@ header.crumbs h1 { flex: 0 1 auto; }
 /* The last one stays whole: with a smaller number the rounding cuts it too. */
 header.crumbs .crumb { flex: 0 10000 auto; min-width: 3em; }
 header.crumbs .crumb:first-child { flex: none; }
-.crumb { font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--quiet); background: none; border: none; box-shadow: none; padding: 0; min-height: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.crumb { font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--quiet); padding: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
 .crumb:hover:not(:disabled) { background: none; color: var(--text); }
 header.crumbs .sep { font-size: 14px; margin: var(--space-1-half) var(--space-3-half) 0; color: var(--quiet); flex: none; }
-.back { display: inline-flex; align-items: center; gap: var(--space-1); border: none; box-shadow: none; padding: var(--space-half) var(--space-2) var(--space-half) var(--space-1); margin: 0 0 var(--space-1) -5px; min-height: 24px; background: none; color: var(--accent-ink); font-weight: 500; max-width: 100%; }
-.back:hover:not(:disabled) { background: var(--subtle-hover); }
+.back { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-half) var(--space-2) var(--space-half) var(--space-1); margin: 0 0 var(--space-1) -5px; min-height: 24px; color: var(--accent-ink); font-weight: 500; max-width: 100%; }
 .back span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back { --icon: var(--icon-small); }
 .back .glyph svg { stroke-width: 2.2; }
@@ -130,7 +127,6 @@ header.crumbs .sep { font-size: 14px; margin: var(--space-1-half) var(--space-3-
 html.win [role="tabpanel"] .section:first-child { margin-top: 0; }
 .section h2 { margin: 0; }
 .section .actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-1); }
-.count { font-size: var(--text-small); color: var(--faint); font-variant-numeric: tabular-nums; }
 
 
 /* The programs on this computer, or at one domain, when there are more than one: a card with
@@ -138,9 +134,8 @@ html.win [role="tabpanel"] .section:first-child { margin-top: 0; }
    when closed, down when open. */
 .group-head {
   display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 38px; margin: 0;
-  padding: 0 var(--space-3-half); border: none; border-radius: 0; background: none; box-shadow: none; text-align: left;
+  padding: 0 var(--space-3-half); border-radius: 0;
 }
-.group-head:hover:not(:disabled) { background: var(--subtle-hover); }
 h2.group-heading { margin: 0; font: inherit; }
 .group-head .group-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .group-head .badge { margin-left: auto; }
@@ -168,33 +163,14 @@ html.mac .card.group > * + *::before { content: ""; position: absolute; top: 0; 
 .empty > .glyph { --icon: var(--icon-large); width: 36px; height: 36px; border-radius: var(--radius-card); background: var(--subtle); color: var(--quiet); }
 .empty > button { flex: none; }
 
-.tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; font-size: var(--text-label); line-height: 16px; padding: 1px var(--space-1-half); border-radius: var(--radius-small); color: var(--quiet); background: var(--subtle); white-space: nowrap; }
-.tag.mono { color: var(--text); }
-.tag.caution { background: var(--caution-bg); color: var(--caution); }
+.notice { margin-bottom: var(--space-2-half); }
 .tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-1-half); margin: var(--space-2) 0 var(--space-1); }
 .tags > .icon-button { min-height: 22px; min-width: 22px; margin-left: -2px; }
 
-.bar { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2-half) var(--space-3-half); margin-bottom: var(--space-2-half); border-radius: var(--radius-card); background: var(--subtle); }
-.bar > button { flex-shrink: 0; }
-.bar > .glyph { align-self: flex-start; margin-top: var(--space-half); }
-.bar .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.bar > .actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
-.bar.info > .glyph { color: var(--accent-ink); }
-.bar.warn { background: var(--caution-bg); }
-.bar.warn > .glyph { color: var(--caution); }
-.bar.err { background: var(--danger-bg); }
-.bar.err > .glyph { color: var(--danger); }
-.bar.ok > .glyph { color: var(--ok); }
-.bar.info { background: var(--accent-bg); }
-.bar.ok { background: var(--ok-bg); }
 
 button.small { min-height: 28px; padding: 3px var(--space-2-half) var(--space-1); }
 html.mac button.small { min-height: 26px; padding: 1px 10px 2px; font-size: var(--text-small); }
 button:is(.small, .accent) > .glyph { --icon: var(--icon-small); margin-right: var(--space-1-half); vertical-align: -1px; }
-.icon-button { --icon: var(--icon-button); background: none; border: none; box-shadow: none; min-height: var(--target); min-width: var(--target); padding: 0; display: inline-grid; place-items: center; color: var(--text); }
-html.mac .icon-button { color: var(--quiet); }
-.icon-button:hover:not(:disabled) { background: var(--subtle-hover); }
-.icon-button:active:not(:disabled) { background: var(--subtle-pressed); }
 button.link { display: inline-flex; align-items: center; gap: var(--space-1-half); padding: var(--space-half) var(--space-1-half); margin-inline: -6px; border-radius: var(--radius); }
 button.link:hover:not(:disabled) { background: var(--subtle-hover); }
 button.link:active:not(:disabled) { background: var(--subtle-pressed); }
@@ -204,8 +180,7 @@ button.link { --icon: var(--icon-small); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* A row that opens on click, with the arrow on the right. */
-.click-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left; background: none; border: none; box-shadow: none; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); min-height: 0; border-radius: var(--radius-small); color: inherit; font: inherit; }
-.click-row:hover:not(:disabled) { background: var(--subtle-hover); }
+.click-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border-radius: var(--radius-small); color: inherit; font: inherit; }
 .click-row > .chevron { --icon: var(--icon-small); color: var(--quiet); margin: 0 var(--space-1) 0 var(--space-4); }
 .row-body { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; }
 .row-body.top { align-items: flex-start; }
@@ -264,7 +239,6 @@ button.link { --icon: var(--icon-small); }
 .grant .row-body { gap: var(--space-2-half); }
 .grant > .row-body { flex: 1; min-width: 0; gap: var(--space-2-half); padding: var(--space-2) var(--space-2); border-radius: var(--radius); }
 .grant > .click-row { padding: var(--space-2) var(--space-2); min-width: 0; }
-.grant > .click-row:hover:not(:disabled) { background: var(--subtle-hover); }
 .grant > .icon-button { color: var(--quiet); }
 .grant > .icon-button:hover:not(:disabled) { color: var(--text); }
 .grant > button.small { flex: none; }
@@ -384,7 +358,7 @@ html.win .log-row.selected { background: var(--subtle); }
 /* A long path breaks anywhere rather than run under the buttons. */
 .setting .lines .mono { overflow-wrap: anywhere; }
 .setting select { width: auto; }
-.card > .setting + .bar { margin: var(--space-3) 0 0; }
+.card > .setting + .notice { margin: var(--space-3) 0 0; }
 
 /* The switch: "On"/"Off" and the WinUI track; on the Mac the AppKit one. */
 .switch { display: inline-flex; align-items: center; gap: var(--space-3); position: relative; }
@@ -483,16 +457,12 @@ html.mac .import-card .import-row input { margin-top: 3px; }
 .discovery .buttons .link { margin-right: auto; }
 .discovery .caution { color: var(--caution); font-size: var(--text-small); }
 
-/* The parts of a tab (Settings): a pivot on Windows, a segmented control on the Mac. */
+/* The parts of a tab (Settings), on Windows: the Mac has the segmented control. */
 .pivot { display: flex; gap: var(--space-1); flex: none; }
 .pivot button { border: none; box-shadow: none; background: none; min-height: 32px; padding: 0 var(--space-2-half); color: var(--quiet); position: relative; }
 .pivot button:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
 .pivot button.selected { color: var(--text); font-weight: 600; }
 .pivot button.selected::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 2px; background: var(--accent); }
-html.mac .pivot { align-self: center; width: fit-content; margin: 0; gap: 0; padding: var(--space-half); border-radius: var(--radius); background: var(--subtle); }
-html.mac .pivot button { min-height: 26px; box-shadow: none; padding: 0 var(--space-3); border-radius: var(--radius-small); font-weight: 500; }
-html.mac .pivot button.selected { background: var(--segment-on); color: var(--text); box-shadow: var(--shadow-raised); font-weight: 500; }
-html.mac .pivot button.selected::after { display: none; }
 
 /* Trying a command from its page: the fields, the run, what came back. */
 .try { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -524,13 +494,14 @@ html.mac .backup .settings .setting > .actions { width: 120px; }
 
 .commands-summary { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
 .approve-question { display: flex; flex-direction: column; gap: var(--space-1-half); }
-.approve-question .tags { max-height: 160px; overflow-y: auto; margin: 0; }
+.approve-question .notice { margin-bottom: var(--space-2-half); }
+.tags { max-height: 160px; overflow-y: auto; margin: 0; }
 .approve-question .buttons { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-1); }
 .commands-summary .buttons { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1-half); }
 /* One row per command: the name, which opens what it does, and its three states. */
 .command-head { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) 0 var(--space-1); }
 html.mac .command-head { padding: 0 var(--space-2-half) 0 var(--space-half); }
-.command-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-2); border: none; box-shadow: none; background: none; text-align: left; }
+.command-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-2); }
 html.mac .command-name { min-height: 34px; }
 .command-name:hover:not(:disabled) { background: none; }
 .command-name:hover .mono { color: var(--accent-ink); }
@@ -558,7 +529,7 @@ html.mac .command-name { min-height: 34px; }
   nav button.item.selected, nav button.item.selected:hover:not(:disabled) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   nav .item.selected .badge { outline-color: HighlightText; }
   nav .item .badge:is(.accent, .alert) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .bar, .tag, .code, .hub-footer.bypass, .meter, .log-row.selected { outline: 1px solid; outline-offset: -1px; }
+  .code, .hub-footer.bypass, .meter, .log-row.selected { outline: 1px solid; outline-offset: -1px; }
   .usage.failing .meter::-webkit-progress-value { background: CanvasText; }
   .switch .track::after { background: ButtonText; }
 }
