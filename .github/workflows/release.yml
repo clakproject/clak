@@ -1,6 +1,9 @@
-# Publish Windows and Mac installers and Linux archives for changes to Clak on main.
+# Publish Windows and Mac installers, Linux archives and the Android app for changes to Clak on main.
 # Reuse a successful CI result for the same files or run all checks alongside the builds.
 # Changes to documentation or CI alone need no release.
+#
+# Each system is published as soon as it is built, and doesn't wait for the others: the first
+# one publishes the release. If a build fails, "Re-run failed jobs" adds it to the same release.
 #
 # The version is X.Y from the root Cargo.toml plus the run number: 0.3.0 in Cargo.toml
 # gives 0.3.17 on the seventeenth run. To move to 0.4, just change it there.
@@ -85,29 +88,62 @@ jobs:
     if: needs.ready.outputs.checked != 'true'
     uses: ./.github/workflows/checks.yml
 
-  build:
+  windows:
     needs: ready
     # The signing secrets live only in this environment, which GitHub gives only to runs
     # from main: a workflow pushed on another branch asks for it and is refused. No reviewer:
     # merging into main is the consent.
     environment: release
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-          # The Mac with Apple silicon only: the Intel Mac has no build of its own.
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            arch: aarch64
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup-rust
         with:
-          target: ${{ matrix.target }}
+          target: x86_64-pc-windows-msvc
+
+      - name: Tauri CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/install-tauri.mjs
+
+      - name: Version
+        shell: bash
+        run: node scripts/version.mjs "${{ needs.ready.outputs.version }}"
+
+      # With the updater key, the files for the updater too.
+      - name: Installer
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: node scripts/bundle.mjs --target "x86_64-pc-windows-msvc"
+
+      - name: Files
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe* dist/
+          ls -l dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: clak-x86_64-pc-windows-msvc
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+
+  # The Mac with Apple silicon only: the Intel Mac has no build of its own.
+  mac:
+    needs: ready
+    environment: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/setup-rust
+        with:
+          target: aarch64-apple-darwin
 
       - name: Tauri CLI
         env:
@@ -126,14 +162,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Tauri imports the certificate (.p12 in base64) into a keychain of its own.
-          APPLE_CERTIFICATE: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE || '' }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
-          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && secrets.APPLE_SIGNING_IDENTITY || '' }}
-        run: node scripts/bundle.mjs --target "${{ matrix.target }}"
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: node scripts/bundle.mjs --target "aarch64-apple-darwin"
 
       # Sent to Apple without waiting, so the release doesn't wait on it.
       - name: Notarize
-        if: runner.os == 'macOS'
         continue-on-error: true
         shell: bash
         env:
@@ -149,11 +184,11 @@ jobs:
           key="$RUNNER_TEMP/AuthKey.p8"
           printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$key"
           zip="$RUNNER_TEMP/Clak.zip"
-          ditto -c -k --keepParent "target/${{ matrix.target }}/release/bundle/macos/Clak.app" "$zip"
+          ditto -c -k --keepParent "target/aarch64-apple-darwin/release/bundle/macos/Clak.app" "$zip"
           id=$(xcrun notarytool submit "$zip" --key "$key" --key-id "$APPLE_API_KEY" \
             --issuer "$APPLE_API_ISSUER" --no-wait --output-format json | jq -r .id)
           rm -f "$key"
-          echo "Notarization of ${{ matrix.target }} sent to Apple: \`$id\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Notarization of aarch64-apple-darwin sent to Apple: \`$id\`" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "Check it with \`xcrun notarytool info $id\`." >> "$GITHUB_STEP_SUMMARY"
 
       # The Mac build makes Clak.app.tar.gz: named by architecture, like the dmg, as the
@@ -163,23 +198,19 @@ jobs:
         env:
           VERSION: ${{ needs.ready.outputs.version }}
         run: |
-          bundle="target/${{ matrix.target }}/release/bundle"
+          bundle="target/aarch64-apple-darwin/release/bundle"
           mkdir -p dist
-          if [ "$RUNNER_OS" = Windows ]; then
-            cp "$bundle"/nsis/*-setup.exe* dist/
-          else
-            cp "$bundle"/dmg/*.dmg dist/
-            for file in Clak.app.tar.gz Clak.app.tar.gz.sig; do
-              if [ -f "$bundle/macos/$file" ]; then
-                cp "$bundle/macos/$file" "dist/${file/Clak/Clak_${VERSION}_${{ matrix.arch }}}"
-              fi
-            done
-          fi
+          cp "$bundle"/dmg/*.dmg dist/
+          for file in Clak.app.tar.gz Clak.app.tar.gz.sig; do
+            if [ -f "$bundle/macos/$file" ]; then
+              cp "$bundle/macos/$file" "dist/${file/Clak/Clak_${VERSION}_aarch64}"
+            fi
+          done
           ls -l dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: clak-${{ matrix.target }}
+          name: clak-aarch64-apple-darwin
           path: dist/*
           compression-level: 0
           if-no-files-found: error
@@ -190,7 +221,7 @@ jobs:
   linux:
     needs: ready
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
@@ -250,11 +281,102 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  # Once everything is built, and the checks passed: on the pull request or here.
+  # The Android app, that updates itself from the release (docs/android.md). Its key is in the
+  # release environment; without it, as on a fork, there is no app to publish.
+  android:
+    needs: ready
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      built: ${{ steps.key.outputs.there }}
+    steps:
+      - name: Key
+        id: key
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            echo "there=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No ANDROID_KEYSTORE: this release has no Android app." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.there
+
+      - uses: ./.github/actions/setup-rust
+        if: steps.key.outputs.there
+        with:
+          target: aarch64-linux-android
+
+      # The versions are the ones in android/app/build.gradle.kts, as in android.yml.
+      - name: SDK and NDK
+        if: steps.key.outputs.there
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          rustup target add x86_64-linux-android
+          gradle=android/app/build.gradle.kts
+          ndk=$(sed -nE 's/^val ndk = "(.+)"$/\1/p' "$gradle")
+          api=$(sed -nE 's/^ *compileSdk = ([0-9]+)$/\1/p' "$gradle")
+          [[ -n "$ndk" && -n "$api" ]] || exit 1
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" "platforms;android-$api" > /dev/null
+
+      - name: Version and notices
+        if: steps.key.outputs.there
+        env:
+          VERSION: ${{ needs.ready.outputs.version }}
+        run: |
+          node scripts/version.mjs "$VERSION"
+          # The build uses --locked: the crates' version is in the lockfile too.
+          cargo update --workspace --offline || cargo update --workspace
+          mkdir -p android/app/src/release/assets
+          node scripts/notices.mjs --target aarch64-linux-android --crates clak-android \
+            --out android/app/src/release/assets/THIRD-PARTY-NOTICES.txt
+
+      # Android installs an update only over a lower number: the run's always grows.
+      - name: APK
+        if: steps.key.outputs.there
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          CLAK_ANDROID_KEYSTORE: ${{ runner.temp }}/clak.p12
+          CLAK_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$CLAK_ANDROID_KEYSTORE"
+          trap 'rm -f "$CLAK_ANDROID_KEYSTORE"' EXIT
+          ./gradlew --no-daemon --no-configuration-cache -PclakBuild=${{ github.run_number }} :app:assembleRelease
+
+      - name: Files
+        if: steps.key.outputs.there
+        env:
+          VERSION: ${{ needs.ready.outputs.version }}
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -F "versionName='$VERSION'"
+          mkdir -p dist
+          # The name the app looks for (Updates.kt).
+          cp "$apk" "dist/Clak_${VERSION}_android.apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.key.outputs.there
+        with:
+          name: clak-android
+          path: dist/*
+          compression-level: 0
+          if-no-files-found: error
+
+  # The draft that the builds go into, once the checks passed: on the pull request or here.
+  # Without it nothing is published.
   release:
-    needs: [ready, checks, build, linux]
+    needs: [ready, checks]
     if: >-
-      !cancelled() && needs.build.result == 'success' && needs.linux.result == 'success' &&
+      !cancelled() && needs.ready.result == 'success' &&
       (needs.ready.outputs.checked == 'true' || needs.checks.result == 'success')
     permissions:
       contents: write
@@ -262,29 +384,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: |
-            CHANGELOG.md
-            scripts/updater-manifest.mjs
+          sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
-
-      # The builds' files only: when the checks ran here, their coverage report is among the
-      # artifacts too.
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          path: dist
-          pattern: clak-*
-          merge-multiple: true
 
       # The notes: the changelog's Unreleased section first, then what GitHub generates.
       # Just after a move to a new X.Y, Unreleased is empty: the notes take that version's
       # section instead.
-      # latest.json is what the installed apps' updater reads.
-      - name: Release
+      - name: Draft
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.ready.outputs.version }}
         run: |
-          ls -l dist
+          # Every job was run again: the release is already there.
+          if gh release view "v$VERSION" --repo "${{ github.repository }}" > /dev/null 2>&1; then
+            exit 0
+          fi
           awk '
             /^## \[/ { s = /^## \[Unreleased\]/ ? "u" : (s == "u" ? "v" : ""); next }
             /^\[[^]]*\]: / { next }
@@ -292,10 +406,100 @@ jobs:
             s == "v" { v = v $0 "\n" }
             END { printf "%s", full ? u : v }
           ' CHANGELOG.md > notes.md
-          node scripts/updater-manifest.mjs dist "$VERSION" "${{ github.repository }}" notes.md
-          gh release create "v$VERSION" dist/* \
+          gh release create "v$VERSION" --draft \
             --repo "${{ github.repository }}" \
             --target "$GITHUB_SHA" \
             --title "Clak $VERSION" \
             --notes-file notes.md \
             --generate-notes
+
+  # Windows and the Mac share latest.json, what the installed apps' updater reads: one at a time.
+  # `!cancelled()`: otherwise these jobs are skipped whenever `checks` is.
+  publish-windows:
+    needs: [ready, release, windows]
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      needs.windows.result == 'success'
+    permissions:
+      contents: write
+    concurrency:
+      group: updater-manifest-${{ github.run_id }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions/publish-release
+            scripts/updater-manifest.mjs
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/publish-release
+        with:
+          artifacts: clak-x86_64-pc-windows-msvc
+          version: ${{ needs.ready.outputs.version }}
+          updater: "true"
+
+  publish-mac:
+    needs: [ready, release, mac]
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      needs.mac.result == 'success'
+    permissions:
+      contents: write
+    concurrency:
+      group: updater-manifest-${{ github.run_id }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions/publish-release
+            scripts/updater-manifest.mjs
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/publish-release
+        with:
+          artifacts: clak-aarch64-apple-darwin
+          version: ${{ needs.ready.outputs.version }}
+          updater: "true"
+
+  # Also with one architecture, if the other failed.
+  publish-linux:
+    needs: [ready, release, linux]
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      contains(fromJSON('["success", "failure"]'), needs.linux.result)
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions/publish-release
+            scripts/updater-manifest.mjs
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/publish-release
+        with:
+          artifacts: clak-*-linux-musl
+          version: ${{ needs.ready.outputs.version }}
+
+  publish-android:
+    needs: [ready, release, android]
+    if: >-
+      !cancelled() && needs.release.result == 'success' &&
+      needs.android.result == 'success' && needs.android.outputs.built == 'true'
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github/actions/publish-release
+            scripts/updater-manifest.mjs
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/publish-release
+        with:
+          artifacts: clak-android
+          version: ${{ needs.ready.outputs.version }}

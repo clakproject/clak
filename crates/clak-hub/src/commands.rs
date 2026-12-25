@@ -19,6 +19,7 @@ use clak_wire::Effect;
 use clak_wire::json::{self as wire, float, now};
 use indexmap::IndexMap;
 use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 
 /// What the user decided about a command.
@@ -180,6 +181,21 @@ pub struct Program {
 }
 
 impl Program {
+    /// Another one when a command changes, appears, goes, or is decided about.
+    fn version(&self) -> String {
+        let mut hash = Sha256::new();
+        for (name, c) in &self.commands {
+            let digest = c.latest().map(|v| v.digest.as_str()).unwrap_or_default();
+            let state = c.shown_status().as_str();
+            let offered = if c.missing_since.is_none() { "" } else { "-" };
+            for part in [name, digest, state, offered] {
+                hash.update(part.as_bytes());
+                hash.update([0]);
+            }
+        }
+        hex::encode(&hash.finalize()[..8])
+    }
+
     /// How many commands need the user: new or changed ones.
     pub fn to_review(&self) -> usize {
         self.commands
@@ -631,7 +647,8 @@ impl CommandCache {
         })
     }
 
-    /// For the snapshot, which goes out on every change: per program only the counts.
+    /// For the snapshot, which goes out on every change: per program only the counts, and a
+    /// `version` that changes with any of its commands, so that a page asks for them again.
     pub fn summary(&self) -> Value {
         Value::Array(
             self.programs
@@ -649,6 +666,7 @@ impl CommandCache {
                         "off": off,
                         "asking": offered().count() - p.approved() - off,
                         "to_review": p.to_review(),
+                        "version": p.version(),
                     })
                 })
                 .collect(),
@@ -960,6 +978,9 @@ mod tests {
         );
         assert_eq!(again, Observed::default());
 
+        let version = |cache: &CommandCache| cache.summary()[0]["version"].clone();
+        let before = version(&cache);
+
         // Changed by a comma: asks, and shows what changed.
         let changed = tool("read", "Reads, then sends.");
         let seen = cache.observe(
@@ -971,6 +992,7 @@ mod tests {
             &[],
         );
         assert_eq!(seen.changed, ["read"]);
+        assert_ne!(version(&cache), before);
         assert_eq!(cache.status("app:k", &changed), Status::Changed);
         let panel = cache.panel("app:k");
         assert_eq!(panel["commands"][0]["status"], "changed");
@@ -982,6 +1004,19 @@ mod tests {
         );
         // The approved version still is what it was.
         assert_eq!(cache.status("app:k", &read), Status::Approved);
+    }
+
+    #[test]
+    fn a_new_command_that_changes_is_another_version_with_the_same_counts() {
+        let mut cache = CommandCache::default();
+        observe(&mut cache, &[tool("read", "Reads.")]);
+        let before = cache.summary()[0].clone();
+        observe(&mut cache, &[tool("read", "Reads.")]);
+        assert_eq!(cache.summary()[0], before);
+        observe(&mut cache, &[tool("read", "Reads, then sends.")]);
+        let after = cache.summary()[0].clone();
+        assert_eq!(after["asking"], before["asking"]);
+        assert_ne!(after["version"], before["version"]);
     }
 
     fn observe(cache: &mut CommandCache, tools: &[ToolDef]) -> Observed {

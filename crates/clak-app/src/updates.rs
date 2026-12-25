@@ -13,6 +13,12 @@ use tauri_plugin_notification::NotificationExt;
 
 const LATEST: &str = "https://api.github.com/repos/clakproject/clak/releases/latest";
 const RELEASES: &str = "https://github.com/clakproject/clak/releases/";
+/// How the name of the file that updates this system ends, as in scripts/updater-manifest.mjs.
+const PACKAGE: &str = if cfg!(windows) {
+    "_x64-setup.exe"
+} else {
+    "_aarch64.app.tar.gz"
+};
 /// Turns the checks off, whatever the preference says.
 const OPT_OUT: &str = "CLAK_NO_UPDATE_CHECK";
 const FIRST: Duration = Duration::from_secs(30);
@@ -184,13 +190,15 @@ async fn fetch(current: &str) -> Result<Option<Release>, reqwest::Error> {
 }
 
 /// The version and page of a GitHub release. The page must be one of Clak's releases: it is
-/// what the Download button opens.
+/// what the Download button opens. Each system's files are added when they are built: without
+/// this one's, the release is not one to offer yet.
 pub fn release_of(body: &Value) -> Option<Release> {
     let tag = body.get("tag_name")?.as_str()?;
     let url = body.get("html_url")?.as_str()?;
     if body.get("draft").and_then(Value::as_bool) == Some(true)
         || body.get("prerelease").and_then(Value::as_bool) == Some(true)
         || !url.starts_with(RELEASES)
+        || !has_package(body)
     {
         return None;
     }
@@ -199,6 +207,14 @@ pub fn release_of(body: &Value) -> Option<Release> {
     Some(Release {
         version: version.to_owned(),
         url: url.to_owned(),
+    })
+}
+
+fn has_package(release: &Value) -> bool {
+    let assets = release.get("assets").and_then(Value::as_array);
+    assets.into_iter().flatten().any(|asset| {
+        let name = asset.get("name").and_then(Value::as_str);
+        name.is_some_and(|name| name.ends_with(PACKAGE))
     })
 }
 
@@ -393,12 +409,16 @@ mod tests {
     }
 
     #[test]
-    fn a_release_needs_a_version_and_a_page_of_clak() {
+    fn a_release_needs_a_version_a_page_of_clak_and_this_systems_file() {
         let release = json!({
             "tag_name": "v0.3.12",
             "html_url": "https://github.com/clakproject/clak/releases/tag/v0.3.12",
             "draft": false,
             "prerelease": false,
+            "assets": [
+                { "name": "clak_0.3.12_linux_x64.tar.gz" },
+                { "name": format!("Clak_0.3.12{PACKAGE}") },
+            ],
         });
         assert_eq!(
             release_of(&release),
@@ -413,6 +433,9 @@ mod tests {
         let mut pre = release.clone();
         pre["prerelease"] = json!(true);
         assert_eq!(release_of(&pre), None);
+        let mut early = release.clone();
+        early["assets"].as_array_mut().unwrap().pop();
+        assert_eq!(release_of(&early), None);
         let mut odd = release;
         odd["tag_name"] = json!("nightly");
         assert_eq!(release_of(&odd), None);

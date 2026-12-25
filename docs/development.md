@@ -20,7 +20,10 @@ crates/
   clak-backup      backups locked with the user's password, and their restore after a check
   clak-kit         the program side, for writing programs in Rust
   clak-daemon      the hub on its own, without an interface
+  clak-remote      remote access: MCP over HTTP, the sign-in, the tunnels (docs/android.md)
+  clak-android     the hub as a library for the Android app, a prototype (docs/android.md)
   clak-app         the Tauri app: tray, notifications, consent, panel
+android/           the Android app, a prototype, in Kotlin; `android/mcp` is a library for any app
 ui/                the app's pages (plain HTML, CSS and JS, no bundler)
 docs/              the extension guide, the protocol, Linux, this page; the README's screenshots
 examples/          the same minimal extension in Python, JavaScript and C#
@@ -150,8 +153,14 @@ It ignores changes limited to Markdown, `docs/`, `examples/`, `scripts/hooks/`, 
 or `.gitignore`. A manual run remains available.
 
 Release reuses a successful `CI` job only when the pull request head and the release commit
-have the same Git tree. Otherwise, all checks run alongside the builds. Publication requires
-successful checks and all four packages.
+have the same Git tree. Otherwise, all checks run alongside the builds. Nothing is published
+without successful checks.
+
+Windows, the Mac, Linux and, with its key, the [Android app](android.md#building-the-prototype) are
+published separately, each as soon as it is built: the first one publishes the release, the others
+are added to it. If a build fails, the others still go out, and **Re-run failed jobs** adds the
+missing one to the same release. An installed app offers a release only when it has the file for
+its system.
 
 Clak ships installers for Windows x64 and Macs with Apple silicon, and Linux archives for
 x64 and ARM64. Release notes start with **Unreleased** from `CHANGELOG.md`.
