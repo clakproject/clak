@@ -10,13 +10,13 @@
   import { Check } from "../dialog/check.svelte.ts";
   import Footer from "../dialog/Footer.svelte";
   import { oneLine, submits } from "../dialog/form.ts";
-  import type { ApiAuth, ApiDraft, ApiEndpoint, ApiForm, ApiImport } from "../lib/app-data.ts";
+  import type { ApiDraft, ApiEndpoint, ApiForm, ApiImport } from "../lib/app-data.ts";
   import { errorText, invoke, listenHere } from "../lib/backend.ts";
   import Icon from "../lib/components/Icon.svelte";
   import Segmented from "../lib/components/Segmented.svelte";
   import type { AuthKind } from "../lib/hub-data.ts";
   import { plural } from "../lib/names.ts";
-  import { matches, reread, row, saveLabel, type Row } from "./api.ts";
+  import { changesOrigin, matches, reread, row, saveLabel, type Row } from "./api.ts";
   import EndpointRow from "./EndpointRow.svelte";
 
   let { draft }: { draft: ApiDraft } = $props();
@@ -147,29 +147,34 @@
 
   // --- the OpenAPI document ------------------------------------------------------
 
-  const fillOAuth = (auth: ApiAuth) => {
-    authorizeUrl = oneLine(auth.authorization_url || "");
-    tokenUrl = oneLine(auth.token_url || "");
-    scope = oneLine(auth.scope || "");
-    if (auth.client_id || !clientId) clientId = oneLine(auth.client_id || "");
-  };
-
   /// The document that was read fills the window. When adding, everything; when re-reading
   /// an existing API, only the endpoints.
   const apply = (doc: ApiImport, from: string) => {
     source = from;
     const current = url.trim();
+    const token = tokenUrl;
+    const authorize = authorizeUrl;
     if (!target) {
       if (!name.trim() || name === importedName) name = oneLine(importedName = doc.name);
       if (doc.base_url && (!current || current === importedUrl)) url = oneLine(importedUrl = doc.base_url);
       kind = known(doc.auth.kind);
       authName = oneLine(doc.auth.name || "");
-      fillOAuth(doc.auth);
+      authorizeUrl = oneLine(doc.auth.authorization_url || "");
+      tokenUrl = oneLine(doc.auth.token_url || "");
+      scope = oneLine(doc.auth.scope || "");
       rows = doc.endpoints.map((e) => row(e, true));
     } else {
       if (!current && doc.base_url) url = oneLine(doc.base_url);
       rows = reread(rows, doc.endpoints);
     }
+    // Compare the addresses the form actually took. A hand-written base URL can stay.
+    const moved = changesOrigin(current, url);
+    if (moved) secret = "";
+    if (moved || changesOrigin(token, tokenUrl) || changesOrigin(authorize, authorizeUrl)) {
+      clientId = "";
+      clientSecret = "";
+    }
+    if (!target && doc.auth.client_id) clientId = oneLine(doc.auth.client_id);
     result = {
       text: `${doc.version} · ${plural(doc.endpoints.length, "endpoint", "endpoints")}`
         + (doc.base_url ? "" : " · no base URL: write it below"),

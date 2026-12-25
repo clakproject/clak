@@ -1,11 +1,25 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ApiEndpoint } from "../lib/app-data.ts";
-import { matches, reread, row, saveLabel, tip } from "./api.ts";
+import { changesOrigin, matches, reread, row, saveLabel, tip } from "./api.ts";
 
 const endpoint = (name: string, more: Partial<ApiEndpoint> = {}): ApiEndpoint => ({
   name, method: "GET", path: `/${name}`, description: null, parameters: [], body: null, body_schema: null,
   body_required: false, ...more,
+});
+
+test("an import may keep credentials on the same origin, including the default port", () => {
+  const first = "https://example.test/first";
+  assert.equal(changesOrigin(first, "https://EXAMPLE.test:443/second?query"), false);
+  assert.equal(changesOrigin("", ""), false);
+  assert.equal(changesOrigin("http://[::1]:8080/a", "http://[::1]:8080/b"), false);
+  for (const other of [
+    "https://other.example.test", "https://example.test:444", "http://example.test",
+    "blob:https://example.test/id", "", "invalid",
+  ]) {
+    assert.equal(changesOrigin(first, other), true, other);
+    assert.equal(changesOrigin(other, first), true, other);
+  }
 });
 
 test("the filter looks at the method, the path, the name and the description", () => {

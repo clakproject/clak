@@ -2,6 +2,19 @@
 import type { ApiCheck, ApiEndpoint } from "../lib/app-data.ts";
 import type { AuthKind } from "../lib/hub-data.ts";
 
+/// Like a stored secret, a typed one stays only with the same scheme, host and port.
+/// An import can leave a field alone, including an empty OAuth address.
+export function changesOrigin(before: string, after: string): boolean {
+  if (before === after) return false;
+  try {
+    const a = new URL(before.trim());
+    const b = new URL(after.trim());
+    return !a.host || a.protocol !== b.protocol || a.host !== b.host;
+  } catch {
+    return true;
+  }
+}
+
 /// A row: the endpoint (the hub's JSON) and whether it becomes a command. `id` stays with the row.
 export interface Row {
   id: number;
