@@ -166,14 +166,6 @@ export const bypass = (state: HubState, now: number): Bypass | null => {
   };
 };
 
-export const headline = (state: HubState): string =>
-  [
-    plural(state.sessions.length, "agent", "agents"),
-    // As the panel's Status: Clak's own settings are always there, they don't count.
-    plural(state.resources.filter((r) => r.origin.kind !== "hub").length, "program", "programs"),
-    plural(state.grants.length, "permission", "permissions"),
-  ].join(" · ");
-
 // --- a permission's history -----------------------------------------------------------------
 
 /// The program's fault: an error, no reply in time, closed halfway.
