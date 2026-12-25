@@ -5,8 +5,7 @@ html, body { height: 100%; }
 body { overflow-y: auto; background: var(--layer); }
 html.mac body { background: color-mix(in srgb, var(--solid) 94%, transparent); }
 
-main { padding: var(--space-5) var(--space-6) var(--space-6); }
-html.mac main { padding: 34px 22px 22px; }
+main { padding: var(--window-top) var(--window-side) var(--window-side); }
 
 h1 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .name { font-family: var(--mono); }

@@ -19,7 +19,7 @@ header .dot { order: 2; }
 
 /* A row that is a button: no button look, a soft highlight under the pointer. */
 .hit {
-  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 5px 7px;
+  display: flex; align-items: center; gap: var(--space-2-half); width: 100%; min-width: 0; padding: 5px 7px;
   border-radius: var(--radius);
 }
 .hit:focus-visible { outline-offset: -2px; }

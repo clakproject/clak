@@ -77,6 +77,7 @@
   --text-small: 12px;
   --text-body: 14px;
   --text-title: 20px;
+  --text-page: 28px;
   /* An icon is as large as `--icon`, that what holds it sets to one of these. */
   --icon-small: 12px;
   --icon-button: 14px;
@@ -86,6 +87,9 @@
   --icon: var(--icon-normal);
   /* A button's text sits a little high, as in WinUI. */
   --button-padding: 5px var(--space-3) 6px;
+  /* Around a window's content; on the Mac the title bar is over it. */
+  --window-top: 20px;
+  --window-side: 24px;
   /* The height of what is clicked. */
   --target: 32px;
   color-scheme: light dark;
@@ -135,6 +139,9 @@ html.mac {
   --button-padding: 3px var(--space-3);
   --text-body: 13px;
   --text-title: 19px;
+  --text-page: 22px;
+  --window-top: 34px;
+  --window-side: 22px;
   --target: 28px;
   /* As AppKit's borderless buttons: a little stronger, and darker when pressed. */
   --subtle-hover: rgba(0, 0, 0, 0.055);
@@ -152,10 +159,10 @@ html.mac {
 /* Motion: WinUI's durations and its curve, that decelerates into place; on the Mac a little
    quicker, as AppKit. None when the system asks for less (on Windows, "Animation effects"
    off). What arrives on screen is moved from the scripts: Clak.enter in clak.js. */
-:root { --fast: 83ms; --normal: 167ms; --ease: cubic-bezier(0, 0, 0, 1); }
-html.mac { --fast: 100ms; --normal: 150ms; }
+:root { --fast: 83ms; --normal: 167ms; --arrive: 250ms; --ease: cubic-bezier(0, 0, 0, 1); }
+html.mac { --fast: 100ms; --normal: 150ms; --arrive: 200ms; }
 @media (prefers-reduced-motion: reduce) {
-  :root, html.mac { --fast: 0s; --normal: 0s; }
+  :root, html.mac { --fast: 0s; --normal: 0s; --arrive: 0s; }
 }
 
 html, body {

@@ -90,9 +90,9 @@ html.mac .page { --panel-top: 6px; --bottom: 28px; --side: 26px; scroll-padding-
 /* On Windows the sidebar and page share a header row. */
 html.win nav .brand, header.title { min-height: 40px; margin-bottom: var(--space-4); }
 header.title { display: flex; align-items: center; gap: var(--space-3); }
-header.title h1 { flex: 1; font-size: 28px; font-weight: 600; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header.title h1 { flex: 1; font-size: var(--text-page); font-weight: 600; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.mac header.title { min-height: 32px; margin-bottom: 18px; }
-html.mac header.title h1 { font-size: 22px; font-weight: 650; }
+html.mac header.title h1 { font-weight: 650; }
 .intro { margin: 0 0 var(--space-3-half) 1px; color: var(--quiet); }
 /* What the list shows, above it. */
 .filter { margin-bottom: var(--space-3); }
@@ -107,7 +107,7 @@ header.crumbs h1 { flex: 0 1 auto; }
 /* The last one stays whole: with a smaller number the rounding cuts it too. */
 header.crumbs .crumb { flex: 0 10000 auto; min-width: 3em; }
 header.crumbs .crumb:first-child { flex: none; }
-.crumb { font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--quiet); padding: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.crumb { font-size: var(--text-page); font-weight: 600; line-height: 1.25; color: var(--quiet); padding: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
 .crumb:hover:not(:disabled) { background: none; color: var(--text); }
 header.crumbs .sep { font-size: 14px; margin: var(--space-1-half) var(--space-3-half) 0; color: var(--quiet); flex: none; }
 .back { display: inline-flex; align-items: center; gap: var(--space-1); padding: var(--space-half) var(--space-2) var(--space-half) var(--space-1); margin: 0 0 var(--space-1) -5px; min-height: 24px; color: var(--accent-ink); font-weight: 500; max-width: 100%; }
@@ -200,7 +200,7 @@ button.link { --icon: var(--icon-small); }
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
 .stat { padding: var(--space-3) var(--space-4); }
 .stat + .stat { border-left: 1px solid var(--stroke); }
-.stat .value { font-size: 20px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.stat .value { font-size: var(--text-title); font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .stat .value.err { color: var(--danger); }
 
 /* The first steps: a number, or a tick once done. */
@@ -455,7 +455,6 @@ html.mac .import-card .import-row input { margin-top: 3px; }
 .discovery .import-row:hover:has(:enabled) { background: var(--subtle-hover); }
 .discovery .buttons { position: sticky; bottom: calc(-1 * var(--bottom)); flex-wrap: wrap; padding: var(--space-2-half); background: var(--solid); border: 1px solid var(--stroke); border-radius: var(--radius); }
 .discovery .buttons .link { margin-right: auto; }
-.discovery .caution { color: var(--caution); font-size: var(--text-small); }
 
 /* The parts of a tab (Settings), on Windows: the Mac has the segmented control. */
 .pivot { display: flex; gap: var(--space-1); flex: none; }
@@ -494,8 +493,7 @@ html.mac .backup .settings .setting > .actions { width: 120px; }
 
 .commands-summary { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
 .approve-question { display: flex; flex-direction: column; gap: var(--space-1-half); }
-.approve-question .notice { margin-bottom: var(--space-2-half); }
-.tags { max-height: 160px; overflow-y: auto; margin: 0; }
+.approve-question .tags { max-height: 160px; overflow-y: auto; margin: 0; }
 .approve-question .buttons { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-1); }
 .commands-summary .buttons { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1-half); }
 /* One row per command: the name, which opens what it does, and its three states. */

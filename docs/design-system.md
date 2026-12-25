@@ -59,6 +59,8 @@ Android's sizes are its own, in `android/app/src/main/res/values/dimens.xml`.
 `agent-1` … `agent-7` are for an agent without an icon, `brand` for the mark, `on-color` for what is
 written on them. Shadows have a name too: `shadow-control`, `shadow-raised`, `shadow-menu`.
 
+Motion is `fast`, `normal` and `arrive`, with the curve `ease`; the scripts read them from here.
+
 State is never told by color alone: a word or the line's style goes with it.
 
 ### Sizes
@@ -75,6 +77,8 @@ In px on the desktop, dp or sp on a phone.
 | `text-body` | 14, Mac 13 | 16, scaled |
 | `text-title` | 20, Mac 19 | 28, scaled |
 | `icon-small`, `icon-button`, `icon-normal`, `icon-large`, `icon-display` | 12, 14, 16, 20, 28 | |
+| `text-page`, a page's title | 28, Mac 22 | |
+| `window-top`, `window-side` | 20 and 24, Mac 34 and 22 | |
 | `target`, the height of what is clicked | 32, Mac 28 | 48 on Android, 44 on iOS |
 
 The page of `clak-daemon`, often read on a phone, has the phone's `text-small` and `text-body`.
@@ -87,7 +91,7 @@ New rules use these variables. A plain number stays only where the shape asks fo
 
 - pills and round marks, whose radius is half their height;
 - a logo, the wire, and what lines up with them to the pixel;
-- the few large titles, and the margins of a window.
+- what lines up with something next to it, such as the text under a tile.
 
 What holds an icon sets `--icon` to one of the five sizes. Where the Mac differs from Windows, prefer
 another value for a variable, under `html.mac` in `clak.css`, to a second rule.

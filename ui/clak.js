@@ -119,12 +119,16 @@ const Clak = (() => {
   /// system asks for less. Web Animations, not classes: the markup stays the same, and a
   /// redraw (Kit.replace) neither sees a difference nor plays it again.
   const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const motion = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(); // clak.css
   const animate = (node, frames, options) =>
-    still.matches || !node?.animate ? null : node.animate(frames, { easing: "cubic-bezier(0, 0, 0, 1)", fill: "backwards", ...options });
+    still.matches || !node?.animate ? null : node.animate(frames, { easing: motion("--ease"), fill: "backwards", ...options });
 
-  /// What arrives: it rises into place (or drops, with a negative rise) as it appears.
-  const enter = (node, { rise = 8, duration = mac ? 200 : 250, delay = 0 } = {}) =>
-    animate(node, [{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: "none" }], { duration, delay });
+  /// What arrives: it rises into place as it appears.
+  const enter = (node, { rise = 8, delay = 0, time = "--arrive" } = {}) =>
+    animate(node, [{ opacity: 0, transform: `translateY(${rise}px)` }, { opacity: 1, transform: "none" }], { duration: parseFloat(motion(time)), delay });
+  /// A page that takes the place of another, and what an expander held.
+  const enterPage = (node) => enter(node, { rise: mac ? 6 : 12 });
+  const unfold = (node) => enter(node, { rise: -6, time: "--normal" });
 
   /// Whether the node, or what holds it, is already arriving: then its content needn't.
   const arriving = (node) => {
@@ -138,7 +142,7 @@ const Clak = (() => {
     const details = summary?.parentElement;
     if (details?.tagName !== "DETAILS") return;
     requestAnimationFrame(() => {
-      if (details.open) for (const child of details.children) if (child !== summary) enter(child, { rise: -6, duration: 167 });
+      if (details.open) for (const child of details.children) if (child !== summary) unfold(child);
     });
   });
 
@@ -354,5 +358,5 @@ const Clak = (() => {
     }, { passive: true });
   }
 
-  return { mac, invoke, listen, el, plural, runtime, effectMark, effectSays, initials, appIcon, withIcon, animate, enter, arriving };
+  return { mac, invoke, listen, el, plural, runtime, effectMark, effectSays, initials, appIcon, withIcon, animate, enter, enterPage, unfold, arriving };
 })();

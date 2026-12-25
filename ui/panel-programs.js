@@ -376,7 +376,7 @@
   const toList = () => {
     ProgramPage.show(null);
     draw();
-    Clak.enter(list, { rise: Clak.mac ? 6 : 12 });
+    Clak.enterPage(list);
     page.scrollTop = scrolled;
   };
 

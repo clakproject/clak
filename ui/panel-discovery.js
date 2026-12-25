@@ -121,7 +121,7 @@ const Discovery = (() => {
       : f.added
         ? el("div", { class: "quiet" }, `Already in Clak as “${f.added}”`)
         : f.problem
-          ? el("div", { class: "caution" }, `${f.problem} Add it manually.`)
+          ? el("div", { class: "caution-text" }, `${f.problem} Add it manually.`)
           : carries ? el("div", { class: "quiet" }, carries) : null;
     const setup = async () => {
       try {
@@ -137,9 +137,9 @@ const Discovery = (() => {
           Kit.tag(stdio ? "stdio" : "HTTP"), label),
         el("div", { class: "mono quiet" }, where),
         reply ? el("div", { class: "quiet" }, `Server name reported by MCP — ${reply.hint}`)
-          : f.hint && !blocked ? el("div", { class: possible ? "caution" : "quiet" }, f.hint) : null,
+          : f.hint && !blocked ? el("div", { class: possible ? "caution-text" : "quiet" }, f.hint) : null,
         !blocked && !stdio && D.unencrypted(f.url)
-          ? el("div", { class: "caution" }, f.token ? "HTTP sends the token and data in clear text." : "HTTP sends data in clear text.") : null,
+          ? el("div", { class: "caution-text" }, f.token ? "HTTP sends the token and data in clear text." : "HTTP sends data in clear text.") : null,
         detail,
         possible && !blocked ? el("button", { class: "link", disabled: !!discovery.busy, onclick: setup }, "Set up command…") : null));
   };

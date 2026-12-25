@@ -145,7 +145,7 @@ const serverCard = (q) => {
     el("p", { class: "title" }, q.title),
     lines(q.who),
     lines(q.what),
-    q.warning ? el("p", { class: "warning" }, q.warning) : null,
+    q.warning ? el("p", { class: "notice warn" }, q.warning) : null,
     el("p", { class: "question" }, q.question),
     page ? [ClakForm.address(page, el), state] : null,
     filled && !filled.empty ? filled.node : null,
@@ -186,7 +186,7 @@ const questionCard = (q) => {
     "div",
     { class: "card", id: `q-${q.id}` },
     el("p", { class: "title" }, q.question || q.title),
-    q.warning ? el("p", { class: "warning" }, q.warning) : null,
+    q.warning ? el("p", { class: "notice warn" }, q.warning) : null,
     lines(q.who),
     lines(q.what),
     q.tools && q.tools.length

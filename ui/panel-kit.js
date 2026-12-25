@@ -241,7 +241,7 @@ const Kit = (() => {
       try { localStorage.setItem(store, JSON.stringify([...closed])); } catch { /* only for now */ }
       node.classList.toggle("closed", !opening);
       head.setAttribute("aria-expanded", String(opening));
-      if (opening) Clak.enter(body, { rise: -6, duration: 167 });
+      if (opening) Clak.unfold(body);
     });
     return node;
   });

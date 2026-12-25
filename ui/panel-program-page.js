@@ -25,7 +25,7 @@ const ProgramPage = (() => {
     // Between a program and one of its commands, what the hub answered still holds.
     if (!next.id || view?.id !== next.id) tools = asked = commands = commandsSeen = null;
     view = next;
-    Clak.enter(node, { rise: Clak.mac ? 6 : 12 });
+    Clak.enterPage(node);
     draw();
     node.parentNode.scrollTop = 0;
   };

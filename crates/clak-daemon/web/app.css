@@ -51,7 +51,6 @@ main { max-width: 720px; margin: 0 auto; padding: 0 var(--space-4) 48px; }
 .lines dt { color: var(--quiet); }
 .lines dd { margin: 0; white-space: pre-wrap; }
 .tools { margin: 0 0 var(--space-2); padding-left: 18px; font-size: var(--text-small); }
-.warning { background: var(--caution-bg); color: var(--caution); border-radius: var(--radius-card); padding: var(--space-1-half) var(--space-2-half); font-size: var(--text-small); margin: 0 0 var(--space-2); }
 .note, .hint, .empty, .meta { color: var(--quiet); font-size: var(--text-small); margin: 0 0 var(--space-2); }
 .empty { background: var(--card); padding: var(--space-3-half) var(--space-4); border: 1px dashed var(--stroke); border-radius: var(--radius-card); }
 .question { font-weight: 600; margin: var(--space-2) 0; }
@@ -64,9 +63,9 @@ main { max-width: 720px; margin: 0 auto; padding: 0 var(--space-4) 48px; }
 #login-error:empty { display: none; }
 .always { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-small); margin: 0 0 var(--space-2-half); }
 .always[hidden] { display: none; }
-.scopes { display: flex; flex-direction: column; gap: 3px; margin: var(--space-2-half) 0 var(--space-3-half); }
+.scopes { display: flex; flex-direction: column; gap: var(--space-half); margin: var(--space-2-half) 0 var(--space-3-half); }
 .scope { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-small); padding: var(--space-2); border-radius: var(--radius); }
-.scope:has(:checked) { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600; }
+.scope:has(:checked) { background: var(--accent-bg); font-weight: 600; }
 
 .row { display: flex; gap: var(--space-2-half); align-items: center; justify-content: space-between; }
 .row .meta { margin: 0; }
@@ -103,6 +102,7 @@ input[type=password] {
 
 .error { color: var(--danger); min-height: 1.4em; }
 .notice { background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius-card); padding: var(--space-2) var(--space-3); }
+.notice.warn { border: none; background: var(--caution-bg); color: var(--caution); border-radius: var(--radius-card); padding: var(--space-1-half) var(--space-2-half); font-size: var(--text-small); margin: 0 0 var(--space-2); }
 select option { background: var(--menu); color: var(--text); }
 code { font-size: var(--text-small); }
 
@@ -136,6 +136,6 @@ a.button.disabled { opacity: .45; pointer-events: none; }
 /* Windows' contrast themes: the system takes the warning's background away (ui/clak.css),
    and would lay its own behind the text of the main button. */
 @media (forced-colors: active) {
-  .warning { outline: 1px solid; outline-offset: -1px; }
+  .notice.warn { outline: 1px solid; outline-offset: -1px; }
   .primary, #login-form button { forced-color-adjust: none; }
 }

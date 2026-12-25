@@ -28,7 +28,7 @@
     if (next.page === "history") history = asked = null;
     if (next.page === "call") askedCall = null;
     view = next;
-    Clak.enter(page, { rise: Clak.mac ? 6 : 12 });
+    Clak.enterPage(page);
     draw();
     page.scrollTop = 0;
   };
