@@ -21,19 +21,26 @@ export type PageQuestion = QuestionData & {
   left: number;
 };
 
-/// Only what this page itself sends carries the header: the server refuses the rest.
-export const post = (path: "login" | "logout" | "answer" | "revoke" | "commands", body: object = {}, signal?: AbortSignal): Promise<Response> =>
+/// How long a request may take: the network can drop one without a word.
+export const PATIENCE = 15_000;
+
+/// Null without a reply. Only what this page itself sends carries the header: the server refuses
+/// the rest.
+export const post = (path: "login" | "logout" | "answer" | "revoke" | "commands", body: object = {}): Promise<Response | null> =>
   fetch(`/api/${path}`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-clak": "1" },
     body: JSON.stringify(body),
     credentials: "same-origin",
-    signal,
-  });
+    signal: AbortSignal.timeout(PATIENCE),
+  }).catch(() => null);
 
-/// For a request that must not hold the page if the network drops it, as after a sleep.
-export const patience = (): AbortSignal => AbortSignal.timeout(15_000);
+/// The body of a reply; null if it can't be read.
+export const read = <T>(response: Response | null): Promise<T | null> =>
+  response ? (response.json() as Promise<T>).catch(() => null) : Promise.resolve(null);
 
-/// The body of a refusal: what it says, if it says it.
-export const refusal = async (response: Response): Promise<{ error?: string; fields?: { field: string; message: string }[] }> =>
-  response.json().catch(() => ({}));
+/// Why something was refused: for a form, at which fields.
+export interface Refusal {
+  error?: string;
+  fields?: { field: string; message: string }[];
+}

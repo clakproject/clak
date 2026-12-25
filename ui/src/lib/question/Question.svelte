@@ -40,10 +40,8 @@
     question: QuestionData;
     /// When it last came in sight; null until then.
     seen: number | null;
-    /// Until when an answer counts, as `clock` counts.
+    /// Until when an answer counts, as `performance.now()` counts.
     deadline: number;
-    /// Milliseconds that only go forward: a time of day can be set back.
-    clock?: () => number;
     /// The moment before the buttons work, in milliseconds.
     arming: number;
     /// Its page was opened, also from elsewhere: it can say so later.
@@ -54,7 +52,7 @@
     send: (answer: Answer) => Promise<Outcome>;
     layout: Snippet<[Parts]>;
   }
-  let { question, seen, deadline, clock = () => performance.now(), arming, opened = false, link = false, send, layout }: Props = $props();
+  let { question, seen, deadline, arming, opened = false, link = false, send, layout }: Props = $props();
 
   // As it was when it was first shown: the answer is to what the user read.
   const asked = untrack(() => question);
@@ -73,9 +71,9 @@
   let fields = $state<HTMLElement>();
   const drawn: Field[] = $state([]);
 
-  let now = $state(untrack(() => clock()));
+  let now = $state(performance.now());
   $effect(() => {
-    const ticks = setInterval(() => (now = clock()), 250);
+    const ticks = setInterval(() => (now = performance.now()), 250);
     return () => clearInterval(ticks);
   });
   const left = $derived(Math.max(0, Math.ceil((deadline - now) / 1000)));
@@ -89,18 +87,11 @@
     clearTimeout(timer);
     timer = setTimeout(() => (armed = true), arming);
   }
-  /// The answers sent, and the one still without a reply.
-  let sent = 0;
-  let pending: Answer | undefined;
   $effect.pre(() => {
     if (!opened) return;
     waiting = true;
-    // The server says it before the reply to "open", which may never come: it isn't waited for.
-    if (pending && "action" in pending && pending.action === "open") {
-      sent++;
-      pending = undefined;
-      answered = false;
-    }
+    // Also without the reply to "open", that may never come.
+    answered = false;
   });
   // "Continue" takes the place of "Open": a second click meant for that one doesn't say the user
   // is done.
@@ -114,11 +105,7 @@
     if (locked) return;
     answered = true;
     problem = "";
-    pending = answer;
-    const mine = ++sent;
     const outcome = await send(answer);
-    if (mine !== sent) return;
-    pending = undefined;
     if (outcome === "done") return;
     answered = false;
     if (outcome === "waits") {

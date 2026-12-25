@@ -9,11 +9,10 @@
   import Lines from "./Lines.svelte";
   import type { PageQuestion } from "./server.ts";
 
-  let { question, deadline, clock, send, wanted }: {
+  let { question, deadline, send, wanted }: {
     question: PageQuestion;
-    /// As `clock` counts (elapsed.ts).
+    /// As `performance.now()` counts.
     deadline: number;
-    clock: () => number;
     send: (question: PageQuestion, answer: Answer) => Promise<Outcome>;
     /// The one the page's address points to.
     wanted: boolean;
@@ -37,7 +36,7 @@
 
 <div class={["card", wanted && "focus"]} id={`q-${question.id}`} {@attach show}>
   <Question
-    {question} {seen} {deadline} {clock} {arming} opened={question.opened} link
+    {question} {seen} {deadline} {arming} opened={question.opened} link
     send={(answer) => send(question, answer)}
   >
     {#snippet layout(parts)}
