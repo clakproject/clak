@@ -13,6 +13,10 @@
   /* The system's accent, when there is one (look.rs); otherwise Clak's blue. */
   --accent: var(--system-accent-light, #2F5BEA);
   --accent-text: #fff;
+  /* Clak's own blue, whatever the accent: the mark. */
+  --brand: #2F5BEA;
+  /* On a color that stays strong in light and dark: the mark, an agent's initials. */
+  --on-color: #fff;
   --text: #1c1f26;
   --quiet: #59606e;
   --faint: #6b7280;
@@ -47,6 +51,11 @@
   --agent-5: #2b66c4;
   --agent-6: #7a4bbf;
   --agent-7: #4d7016;
+  /* A button's lower edge, and what is raised over the page. */
+  --control-edge: rgba(0, 0, 0, 0.16);
+  --shadow-control: none;
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, .15);
+  --shadow-menu: 0 8px 16px rgba(0, 0, 0, .14);
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
   --radius-small: 4px;
   --radius: 6px;
@@ -68,6 +77,8 @@
   --text-small: 12px;
   --text-body: 14px;
   --text-title: 20px;
+  /* A button's text sits a little high, as in WinUI. */
+  --button-padding: 5px var(--space-3) 6px;
   /* The height of what is clicked. */
   --target: 32px;
   color-scheme: light dark;
@@ -108,6 +119,13 @@ html.mac {
   --accent: var(--system-accent-light, #295bea);
   --accent-text: #fff;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --control-edge: var(--stroke);
+  --shadow-control: 0 1px 2px rgba(16, 34, 64, .07);
+  --shadow-menu: 0 6px 20px rgba(0, 0, 0, .2);
+  /* The switch: AppKit's track and its raised thumb. */
+  --switch-track: rgba(127, 127, 127, .3);
+  --shadow-thumb: 0 1px 2px rgba(0, 0, 0, .3);
+  --button-padding: 3px var(--space-3);
   --text-body: 13px;
   --text-title: 19px;
   --target: 28px;
@@ -207,16 +225,16 @@ button {
   color: var(--text);
   background: var(--control);
   border: 1px solid var(--stroke);
-  border-bottom-color: rgba(0, 0, 0, 0.16);
+  border-bottom-color: var(--control-edge);
+  box-shadow: var(--shadow-control);
   border-radius: var(--radius);
-  padding: 5px var(--space-3) 6px;
+  padding: var(--button-padding);
   min-height: var(--target);
   cursor: default;
   /* Under the pointer and back, the color fades; pressed, it answers at once. */
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease),
     border-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
-html.mac button { min-height: var(--target); padding: 3px var(--space-3); box-shadow: 0 1px 2px rgba(16, 34, 64, .07); border-bottom-color: var(--stroke); }
 button:hover:not(:disabled) { background: var(--control-hover); }
 button:disabled { opacity: .45; }
 button:active:not(:disabled) { transition-duration: 0s; }
@@ -230,19 +248,18 @@ button.accent:hover:not(:disabled) { background: color-mix(in srgb, var(--accent
 button.danger { color: var(--danger); }
 /* A button that is only its text until the pointer is on it: what repeats on every row
    (Revoke, Disconnect), so that a list reads as a list and not as a column of buttons. */
-button.bare, html.mac button.bare { background: none; border-color: transparent; box-shadow: none; color: var(--quiet); }
+button.bare { background: none; border-color: transparent; box-shadow: none; color: var(--quiet); }
 button.bare:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
 button.bare.ends:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger); }
-/* On the Mac the plain button's padding and shadow would win over the link's: a link stays text. */
-button.link, html.mac button.link { background: none; border: none; color: var(--accent-ink); padding: 0; min-height: 0; box-shadow: none; }
+button.link { background: none; border: none; color: var(--accent-ink); padding: 0; min-height: 0; box-shadow: none; }
 
 /* A choice among a few, side by side (a span of time, a kind of server): one look in every
    window, the Mac's segmented control. The chosen button has `selected` or `on`. */
 .segmented { display: inline-flex; padding: var(--space-half); border-radius: calc(var(--radius) + 2px); background: var(--subtle); }
-.segmented button, html.mac .segmented button { border: none; box-shadow: none; background: none; min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius); color: var(--quiet); }
+.segmented button { border: none; box-shadow: none; background: none; min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius); color: var(--quiet); }
 .segmented button:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
-.segmented button:is(.on, .selected), html.mac .segmented button:is(.on, .selected), .segmented button:is(.on, .selected):hover:not(:disabled) {
-  background: var(--segment-on); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .15);
+.segmented button:is(.on, .selected), .segmented button:is(.on, .selected):hover:not(:disabled) {
+  background: var(--segment-on); color: var(--text); box-shadow: var(--shadow-raised);
 }
 
 /* --- fields: WinUI's TextBox (the accent line with the focus), AppKit's NSTextField (the
@@ -291,7 +308,7 @@ select option { background: var(--menu); color: var(--text); }
 .size-48 { --size: 48px; }
 .tile .glyph svg { width: calc(var(--size) * 0.55); height: calc(var(--size) * 0.55); }
 /* An agent without an icon (most run in a terminal): its initials, in a color of its own. */
-.tile.initials { background: var(--hue); color: #fff; font-weight: 600; font-size: calc(var(--size) * 0.42); letter-spacing: -.02em; line-height: 1; }
+.tile.initials { background: var(--hue); color: var(--on-color); font-weight: 600; font-size: calc(var(--size) * 0.42); letter-spacing: -.02em; line-height: 1; }
 .hue-1 { --hue: var(--agent-1); }
 .hue-2 { --hue: var(--agent-2); }
 .hue-3 { --hue: var(--agent-3); }

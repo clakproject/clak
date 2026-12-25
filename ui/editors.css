@@ -18,7 +18,7 @@
 .ed-more button.link { font-size: var(--text-small); }
 /* A connected program, the way to its page: its dot under the name's first letter, like the
    one of a program that isn't connected. */
-.opening, html.mac .opening { display: flex; align-items: center; gap: var(--space-2); align-self: flex-start; max-width: calc(100% + 12px); min-height: 0; margin: 1px -6px; padding: var(--space-half) var(--space-1-half); border: none; box-shadow: none; background: none; border-radius: var(--radius); font-size: var(--text-small); text-align: left; }
+.opening { display: flex; align-items: center; gap: var(--space-2); align-self: flex-start; max-width: calc(100% + 12px); min-height: 0; margin: 1px -6px; padding: var(--space-half) var(--space-1-half); border: none; box-shadow: none; background: none; border-radius: var(--radius); font-size: var(--text-small); text-align: left; }
 .opening:hover:not(:disabled) { background: var(--subtle-hover); }
 .opening > .ellipsis { flex: 0 1 auto; }
 .opening .users { flex: none; max-width: 45%; min-width: 0; align-items: center; margin: 0 0 0 var(--space-1); font-size: var(--text-small); color: var(--quiet); }
@@ -39,17 +39,17 @@
 .ed-menu {
   position: fixed; z-index: 100; min-width: 160px; padding: var(--space-1);
   background: var(--menu); border: 1px solid var(--stroke); border-radius: var(--radius-card);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, .14);
+  box-shadow: var(--shadow-menu);
   display: flex; flex-direction: column;
 }
-html.mac .ed-menu { padding: var(--space-1); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, .2); }
+html.mac .ed-menu { padding: var(--space-1); border-radius: var(--radius); }
 .ed-item {
   text-align: left; background: none; border: none; box-shadow: none; border-radius: var(--radius-small);
   min-height: 32px; padding: 0 var(--space-3);
 }
 .ed-item:hover, .ed-item:focus-visible { background: var(--subtle-hover); outline: none; }
 html.mac .ed-item { min-height: 27px; padding: 0 var(--space-2-half); box-shadow: none; }
-html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--accent); color: #fff; }
+html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--accent); color: var(--accent-text); }
 .ed-sep { height: 1px; background: var(--stroke); margin: var(--space-1) 0; }
 
 /* The bars: WinUI InfoBar, AppKit callouts. */
@@ -60,7 +60,7 @@ html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--acc
 }
 .ed-bar::before {
   content: "i"; flex: none; width: 16px; height: 16px; border-radius: 8px; display: grid; place-items: center;
-  font: 700 11px/1 "Segoe UI", system-ui, sans-serif; color: #fff; background: var(--accent);
+  font: 700 11px/1 "Segoe UI", system-ui, sans-serif; color: var(--on-color); background: var(--accent);
 }
 .ed-bar.warn { background: var(--caution-bg); }
 .ed-bar.warn::before { content: "!"; background: var(--caution); color: var(--solid); }
