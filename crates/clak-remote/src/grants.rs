@@ -18,12 +18,19 @@ use std::time::{Duration, Instant};
 pub const LASTS: f64 = 365.0 * DAY;
 const DAY: f64 = 24.0 * 3600.0;
 
+/// While a grant is used, how old its last use can be in the file: the page reads it from there
+/// when remote access is off, also if Android ended Clak before [`Grants::save`] at the end.
+const SAVED_EVERY: f64 = 60.0;
+
 /// How long the refresh token just replaced still works: the answer with the new one can get
 /// lost on the way. After that, someone who uses it has a copy.
 const LOST_ANSWER: f64 = 60.0;
 
-/// The replaced refresh tokens a grant remembers. An agent has no reason to refresh
-/// often: only a loop gets here, and it has to sign in again.
+/// How long a replaced refresh token is remembered, to know a copy when it is used.
+const REMEMBERED: f64 = 30.0 * DAY;
+
+/// The replaced refresh tokens a grant remembers. An agent that refreshes every hour has 720 in
+/// [`REMEMBERED`]: only a loop gets here, and it has to sign in again.
 const MOST_REPLACED: usize = 2000;
 
 /// A remote agent's session in the hub: without a call for this long, its permissions end.
@@ -44,8 +51,8 @@ struct Grant {
     last: f64,
     access: (String, f64),
     refresh: (String, f64),
-    /// All those before, and until when each still works. After that they are kept to know a copy
-    /// when it is used.
+    /// Those before, and until when each still works. After that they are kept for
+    /// [`REMEMBERED`].
     replaced: Vec<(String, f64)>,
 }
 
@@ -103,7 +110,7 @@ impl Grants {
         Grants { path, list }
     }
 
-    fn save(&self) {
+    pub(crate) fn save(&self) {
         let grants: Vec<Value> = self.list.iter().map(write).collect();
         let draft = self.path.with_extension("json.tmp");
         // If it can't be written, the grants last as long as the hub.
@@ -145,9 +152,9 @@ impl Grants {
             from: grant.from.clone(),
             site: grant.site.clone(),
         };
-        // The file is written once a day, not at every call.
+        // The file isn't written at every call.
         let until = grant.last + LASTS;
-        if until - grant.access.1 > DAY {
+        if until - grant.access.1 > SAVED_EVERY {
             grant.access.1 = until;
             grant.refresh.1 = until;
             self.save();
@@ -174,7 +181,7 @@ impl Grants {
         } else {
             grant.replaced.iter().any(|r| r.0 == hash && r.1 > now())
         };
-        grant.replaced.retain(|r| r.1 + LASTS > now());
+        grant.replaced.retain(|r| r.1 + REMEMBERED > now());
         if !good || grant.replaced.len() >= MOST_REPLACED {
             let id = grant.id.clone();
             self.revoke(&id);
@@ -366,6 +373,44 @@ mod tests {
         grant.refresh.1 -= LASTS;
         assert!(grants.access(&tokens.access).is_none());
         assert!(grants.refresh(&tokens.refresh).is_err());
+        end(grants);
+    }
+
+    #[test]
+    fn the_last_use_reaches_the_file() {
+        let mut grants = grants("last");
+        let tokens = grants.add("Agent", "example.com", None);
+        // Signed in 20 hours ago, and used now.
+        let ago = 20.0 * 3600.0;
+        let grant = &mut grants.list[0];
+        grant.last -= ago;
+        grant.access.1 -= ago;
+        grant.refresh.1 -= ago;
+        grants.save();
+        assert!(grants.access(&tokens.access).is_some());
+        let file = Grants::load(grants.path.parent().unwrap()).list();
+        assert!(file[0]["last"].as_f64().unwrap() > now() - SAVED_EVERY);
+        end(grants);
+    }
+
+    #[test]
+    fn an_agent_that_refreshes_every_hour_keeps_its_access() {
+        let mut grants = grants("hourly");
+        let mut token = grants.add("Agent", "example.com", None).refresh;
+        // The tokens of the last 83 days and more, as many as the most a grant remembers.
+        grants.list[0].replaced = (1..=MOST_REPLACED)
+            .map(|hours| (hash(&secret()), now() - hours as f64 * 3600.0))
+            .collect();
+        for _ in 0..3 {
+            token = grants.refresh(&token).ok().unwrap().refresh;
+        }
+        // A copy from this month is still noticed.
+        let copy = secret();
+        grants.list[0]
+            .replaced
+            .push((hash(&copy), now() - 29.0 * DAY));
+        assert!(grants.refresh(&copy).err().unwrap().is_some());
+        assert!(grants.refresh(&token).is_err());
         end(grants);
     }
 

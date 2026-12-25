@@ -529,7 +529,11 @@ async fn codes_and_refresh_tokens_are_good_once() {
     assert_eq!(page.status(), StatusCode::FORBIDDEN);
 
     // Off means off, on a connection that is already open too.
+    let agents = w.remote.state()["agents"].clone();
     w.remote.stop();
+    // The page reads the file now: the last use is there, though it was a moment ago.
+    let file = clak_remote::grants::Grants::load(&w.home).list();
+    assert_eq!(file, agents);
     let after = w
         .http
         .post(format!("{}/mcp", w.base))

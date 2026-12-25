@@ -72,8 +72,8 @@ Access lasts until the user revokes it, or nobody uses it for a year. With short
 agent has to refresh them while the phone can be reached: if it tries when remote access is off, it
 gives up, and the user has to connect it again. Here a short life would protect little, because Clak
 looks up the token at every call, and revoking it ends it at once. The refresh token changes at
-every use. The one before still works for a minute, in case the answer was lost; using any old one
-after that ends the access. The file, `remote.json`, has only their hashes.
+every use. The one before still works for a minute, in case the answer was lost; using an old one
+after that, for thirty days, ends the access. The file, `remote.json`, has only their hashes.
 
 A page in a browser can call only for the site that signed in, by its `Origin`. An agent that signed
 in as a program or an app has no site: from it, Clak refuses only the `Origin` of a website.
