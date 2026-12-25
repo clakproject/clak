@@ -291,7 +291,8 @@ for changes that break compatibility with older extensions.
 
 ## Building
 
-The Rust version is fixed in `rust-toolchain.toml`.
+The Rust version is fixed in `rust-toolchain.toml`. Use Node 22 (22.18 or newer) or Node 24 or later.
+Build the pages of the app and `clak-daemon` first with `npm ci` and `npm run build` in `ui/`.
 
 ```bash
 cargo build
@@ -306,7 +307,7 @@ isolated configuration and the release process.
 
 Clak uses the [MIT license](LICENSE). The release script `scripts/notices.mjs` writes
 the dependency notices to `THIRD-PARTY-NOTICES.txt`. Each release includes this file
-and `LICENSE.txt` next to the app or the Linux binaries.
+and Clak's license, named `LICENSE.txt` in the app bundle and `LICENSE` next to the Linux binaries.
 
 <br>
 

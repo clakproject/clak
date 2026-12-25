@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The app's real pages (ui/), each in a window as the Mac draws it, on a transparent
+<!-- The app's real pages (ui/dist), each in a window as the Mac draws it, on a transparent
      background: what shoot.mjs photographs. ?shot=hero | programs | consent.
      The hero puts a terminal beside the panel, with what an agent runs and reads: the text
      in #transcript is what `clak` prints (crates/clak-agent/src/render.rs) for the example
@@ -150,12 +150,12 @@ Exported 214 objects (3 collections) to out/pavilion.glb, 18.4 MB.</script>
     const layout = [];
     if (shot === "hero") {
       // The panel behind, on the right; in front, the terminal where the agent works.
-      layout.push(["panel", page("../../ui/panel.html#status", PANEL, MARGIN + TERMINAL.width - 260, MARGIN, true)]);
+      layout.push(["panel", page("../../ui/dist/panel.html#status", PANEL, MARGIN + TERMINAL.width - 260, MARGIN, true)]);
       layout.push(["terminal", terminal(MARGIN, MARGIN + 70)]);
     }
     // Everything agents can use, with who is using each program.
-    if (shot === "programs") layout.push(["panel", page("../../ui/panel.html#programs", { ...PANEL, height: 760 }, MARGIN, MARGIN, true)]);
-    if (shot === "consent") layout.push(["consent", page("../../ui/consent.html?id=q1", CONSENT, MARGIN, MARGIN, false)]);
+    if (shot === "programs") layout.push(["panel", page("../../ui/dist/panel.html#programs", { ...PANEL, height: 760 }, MARGIN, MARGIN, true)]);
+    if (shot === "consent") layout.push(["consent", page("../../ui/dist/consent.html?id=q1", CONSENT, MARGIN, MARGIN, false)]);
 
     // The question's window is as tall as what it says: the page asks, as in the app.
     window.addEventListener("message", (e) => {

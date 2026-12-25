@@ -1,13 +1,13 @@
 /* Clak: the shared style. On Windows like WinUI (Segoe UI Variable, Mica, 4/8 px corners),
    on the Mac like AppKit (SF, vibrancy, 6 px controls). The class on <html> is set by
-   clak.js; the material behind the page is provided by the window.
+   platform.ts; the material behind the page is provided by the window.
 
    The pages are quiet, so that one thing stands out: the wire between an agent and the
    programs it may use. Solid is a permission, dashed a question, red a block. */
 
 /* The variables: colors, sizes and motion (docs/design-system.md). A color of Clak's is written
-   only here: Android's come from here (scripts/android-colors.mjs), and clak-daemon puts this
-   part, up to "the pages", before the style of its own page (web.rs). */
+   only here: Android's come from here (scripts/android-colors.mjs), and vite.daemon.config.ts
+   takes this part, up to "the pages", for the top of clak-daemon's style sheet. */
 
 :root {
   /* The system's accent, when there is one (look.rs); otherwise Clak's blue. */
@@ -158,7 +158,7 @@ html.mac {
 
 /* Motion: WinUI's durations and its curve, that decelerates into place; on the Mac a little
    quicker, as AppKit. None when the system asks for less (on Windows, "Animation effects"
-   off). What arrives on screen is moved from the scripts: Clak.enter in clak.js. */
+   off). What arrives on screen is moved from the scripts: src/lib/motion.ts. */
 :root { --fast: 83ms; --normal: 167ms; --arrive: 250ms; --ease: cubic-bezier(0, 0, 0, 1); }
 html.mac { --fast: 100ms; --normal: 150ms; --arrive: 200ms; }
 @media (prefers-reduced-motion: reduce) {
@@ -400,8 +400,8 @@ select option { background: var(--menu); color: var(--text); }
 .notice > .actions { display: flex; align-items: center; gap: var(--space-2); }
 
 /* Scroll bars float over the content, as the system's overlay scroll bars: the native ones are
-   hidden everywhere, so no box that scrolls loses width to them, and clak.js draws a thin bar
-   over the edge of the box while it scrolls or the pointer is on it. Under the pointer the bar
+   hidden everywhere, so no box that scrolls loses width to them, and scrollbars.ts draws a
+   thin bar over the edge of the box while it scrolls or the pointer is on it. Under the pointer the bar
    widens and can be dragged, or clicked to move a page. */
 * { scrollbar-width: none; }
 ::-webkit-scrollbar { display: none; }

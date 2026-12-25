@@ -111,7 +111,7 @@
     page: null,
     queue: { id: "q1", position: 1, total: 1 },
     shown: true,
-    expires: now + 106,
+    left: 106,
   };
 
   // The question's lines carry more than the path ("…/Blender, signed by …"): the icon is

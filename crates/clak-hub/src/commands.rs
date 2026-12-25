@@ -272,6 +272,13 @@ impl CommandCache {
         self.programs.get(key)
     }
 
+    pub fn is_off(&self, key: Option<&str>, name: Option<&str>) -> bool {
+        key.and_then(|key| self.programs.get(key))
+            .zip(name)
+            .and_then(|(program, name)| program.commands.get(name))
+            .is_some_and(|c| c.state == State::Off)
+    }
+
     pub fn all(&self) -> impl Iterator<Item = &Program> {
         self.programs.values()
     }
@@ -619,6 +626,7 @@ impl CommandCache {
             "kind": program.kind,
             "label": program.label,
             "first_seen": float(program.first_seen),
+            "version": program.version(),
             "commands": program.commands.iter().map(|(name, c)| {
                 let latest = c.latest();
                 let status = c.shown_status();
@@ -978,7 +986,12 @@ mod tests {
         );
         assert_eq!(again, Observed::default());
 
-        let version = |cache: &CommandCache| cache.summary()[0]["version"].clone();
+        let version = |cache: &CommandCache| {
+            let version = cache.summary()[0]["version"].clone();
+            // The list says it too: a page knows whether it still holds.
+            assert_eq!(cache.panel("app:k")["version"], version);
+            version
+        };
         let before = version(&cache);
 
         // Changed by a comma: asks, and shows what changed.

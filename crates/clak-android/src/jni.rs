@@ -186,10 +186,15 @@ pub extern "system" fn Java_dev_clak_android_NativeHub_run(
     _this: JObject,
     resource: JString,
     tool: JString,
+    digest: JString,
     arguments: JString,
     done: JObject,
 ) {
-    let (Some(resource), Some(tool)) = (text(&mut env, &resource), text(&mut env, &tool)) else {
+    let (Some(resource), Some(tool), Some(digest)) = (
+        text(&mut env, &resource),
+        text(&mut env, &tool),
+        text(&mut env, &digest),
+    ) else {
         return;
     };
     let (Some(arguments), Some(done)) = (object(&mut env, &arguments), callback(&mut env, done))
@@ -197,7 +202,7 @@ pub extern "system" fn Java_dev_clak_android_NativeHub_run(
         return;
     };
     match running().as_ref() {
-        Some((hub, _)) => hub.run(&resource, &tool, arguments, done),
+        Some((hub, _)) => hub.run(&resource, &tool, &digest, arguments, done),
         None => throw(&mut env, STOPPED),
     }
 }

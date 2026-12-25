@@ -201,10 +201,8 @@ fn field_value(field: &Field, line: &str) -> Result<Option<Value>, String> {
     };
     Ok(Some(match &field.kind {
         Kind::Text { .. } => json!(line),
-        Kind::Number { .. } => match text.parse::<f64>() {
-            Ok(n) => json!(n),
-            Err(_) => return Err(format!("“{}” must be a number.", field.title)),
-        },
+        // The hub reads it: here it could be rounded.
+        Kind::Number { .. } => json!(text),
         Kind::Boolean => match text.to_lowercase().as_str() {
             "y" | "yes" => json!(true),
             "n" | "no" => json!(false),
@@ -443,8 +441,10 @@ impl ConsentPrompt for ConsolePrompt {
                         Elicited::Cancelled
                     } else {
                         match form.check(&content) {
-                            Err(problem) => {
-                                screen(&format!("    {problem}\n"));
+                            Err(refused) => {
+                                for wrong in &refused.fields {
+                                    screen(&format!("    {}\n", wrong.message));
+                                }
                                 Elicited::Cancelled
                             }
                             Ok(content) => match yes_or_no!("Send? [y/n] ") {

@@ -3,11 +3,11 @@
 //     node scripts/bundle.mjs
 //     node scripts/bundle.mjs --target x86_64-apple-darwin
 //
-// Builds `clak` and `clak-shim`, puts them next to the app as Tauri external binaries (with
-// the target name, as the bundler wants), then runs `cargo tauri build`. The build folder
-// is CARGO_TARGET_DIR, by default outside the repo, in the user's cache: only the two copies
-// in crates/clak-app/binaries stay in the repo (ignored by git). With `--target` it builds
-// for another system (on an ARM Mac, the Intel Mac).
+// Builds the app's pages (`ui/`, with npm), then `clak` and `clak-shim`, puts these two next to
+// the app as Tauri external binaries (with the target name, as the bundler wants), then runs
+// `cargo tauri build`. The build folder is CARGO_TARGET_DIR, by default outside the repo, in the
+// user's cache: only the two copies in crates/clak-app/binaries stay in the repo (ignored by
+// git). With `--target` it builds for another system (on an ARM Mac, the Intel Mac).
 //
 // On the Mac, signing and notarization: with APPLE_SIGNING_IDENTITY the app is signed with
 // that certificate instead of ad hoc; with APPLE_API_KEY, APPLE_API_ISSUER and
@@ -36,7 +36,8 @@ if (!process.env.CARGO_TARGET_DIR) {
 const target = process.env.CARGO_TARGET_DIR;
 
 // A secret missing in CI (a fork, a repository without them) arrives empty: as if absent.
-for (const name of ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "APPLE_CERTIFICATE", "APPLE_CERTIFICATE_PASSWORD", "APPLE_SIGNING_IDENTITY", "APPLE_API_KEY", "APPLE_API_ISSUER", "APPLE_API_KEY_PATH"]) {
+const SECRETS = ["TAURI_SIGNING_PRIVATE_KEY", "TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "APPLE_CERTIFICATE", "APPLE_CERTIFICATE_PASSWORD", "APPLE_SIGNING_IDENTITY", "APPLE_API_KEY", "APPLE_API_ISSUER", "APPLE_API_KEY_PATH"];
+for (const name of SECRETS) {
   if (process.env[name] === "") delete process.env[name];
 }
 const secrets = join(root, ".secrets", "apple.env");
@@ -67,6 +68,13 @@ const cross = at > 0 ? process.argv[at + 1] : null;
 const triple = cross ?? execFileSync("rustc", ["-vV"], { encoding: "utf8" }).match(/^host: (.+)$/m)[1].trim();
 const targetArgs = cross ? ["--target", cross] : [];
 const release = cross ? join(target, cross, "release") : join(target, "release");
+
+// The pages first: the app embeds them, and the notices list what they carry. npm's packages
+// have no use for the signing secrets. On Windows npm is a script, that only a shell starts.
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !SECRETS.includes(name)));
+for (const args of [["ci"], ["run", "build"]]) {
+  execFileSync("npm", args, { cwd: join(root, "ui"), stdio: "inherit", env, shell: windows });
+}
 
 run("cargo", ["build", "--release", "-p", "clak-agent", ...targetArgs]);
 mkdirSync(join(app, "binaries"), { recursive: true });

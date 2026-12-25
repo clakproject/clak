@@ -222,24 +222,23 @@ impl Running {
         self.access.open(tunnel);
     }
 
-    /// A command the user runs on the panel: no question, the user is the one who answers
-    /// them. `done` gets the answer as in [`Running::request`].
+    /// A command the user runs without a question. `digest` identifies the definition
+    /// the user read on the page. `done` gets the answer as in [`Running::request`].
     pub fn run(
         &self,
         resource_id: &str,
         tool: &str,
+        digest: &str,
         arguments: Map<String, Value>,
         done: impl FnOnce(Value) + Send + 'static,
     ) {
         let broker = self.hub.broker().clone();
         let done = Told::new(done);
-        let begun = broker.run(|c| c.begin_user_call(resource_id, tool, arguments));
+        let begun = broker.run(|c| c.begin_user_call(resource_id, tool, digest, arguments));
         self.runtime.spawn(async move {
-            let Some((_, answer)) = begun else {
-                return done.tell(Value::Object(requests::error(
-                    "gone",
-                    "The app has disconnected.",
-                )));
+            let (_, answer) = match begun {
+                Ok(call) => call,
+                Err(message) => return done.tell(Value::Object(requests::error("gone", message))),
             };
             done.tell(match answer.await {
                 Ok(mut result) => {

@@ -42,11 +42,16 @@ jobs:
             while IFS= read -r -d '' status && IFS= read -r -d '' file; do
               case "$file" in
                 *.md|docs/*|examples/*|scripts/hooks/*|.github/CODEOWNERS|.gitignore) continue ;;
-                # The daemon embeds form.js, form.css and clak.css. The Tauri installer must run on Windows and macOS.
-                ui/form.js|ui/form.css|ui/clak.css|scripts/install-tauri.mjs) scope=full; break ;;
+                # What makes the page that the daemon embeds: its sources, all that the pages share, the
+                # style sheets it takes, the build and its packages.
+                ui/daemon/*|ui/src/daemon/*|ui/src/lib/*|ui/clak.css|ui/form.css) scope=full; break ;;
+                ui/vite.daemon.config.ts|ui/svelte.config.js|ui/built.rs|ui/package.json|ui/package-lock.json) scope=full; break ;;
+                # The Tauri installer must run on Windows and macOS.
+                scripts/install-tauri.mjs) scope=full; break ;;
               esac
               case "$status:$file" in
-                M:ui/*.js|M:ui/*.html|M:ui/*.css)
+                # The tests of the pages find one that loads a file that was removed.
+                *:ui/*)
                   if [[ "$scope" == docs ]]; then scope=ui; fi ;;
                 M:scripts/*.mjs) scope=scripts ;;
                 *) scope=full; break ;;
@@ -72,6 +77,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/install-tauri.mjs
+      - uses: ./.github/actions/build-ui
       - name: cargo clippy
         shell: bash
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -87,6 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-rust
+      - uses: ./.github/actions/build-ui
       - name: cargo fmt
         run: cargo fmt --all --check
       - name: cargo clippy
@@ -112,6 +119,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/install-tauri.mjs
+      - uses: ./.github/actions/build-ui
       - name: cargo clippy
         shell: bash
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -151,20 +159,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Scripts and UI assets
+      - name: Scripts
         shell: bash
         run: |
-          for script in scripts/*.mjs ui/*.js crates/clak-daemon/web/*.js; do
+          for script in scripts/*.mjs; do
             node --check "$script"
           done
-          cd ui
-          grep -hoE '(src|href)="[^"]+\.(css|js)"' ./*.html | cut -d'"' -f2 | sort -u |
-            while IFS= read -r asset; do
-              if [[ ! -f "$asset" ]]; then
-                echo "Missing file ui/$asset"
-                exit 1
-              fi
-            done
+
+      - uses: ./.github/actions/build-ui
+      - name: Types and tests of the UI
+        shell: bash
+        working-directory: ui
+        run: |
+          npm run check
+          npm test
 
       - name: Version and updater manifest
         shell: bash

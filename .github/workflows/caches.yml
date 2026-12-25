@@ -44,10 +44,15 @@ jobs:
         with:
           profile: ${{ runner.os == 'macOS' && 'coverage' || 'test' }}
 
+      # The app and the daemon embed their pages.
+      - uses: ./.github/actions/build-ui
+        if: steps.rust.outputs.cache-hit != 'true'
+
       - name: Build dependencies for Clippy and tests
         if: steps.rust.outputs.cache-hit != 'true'
         shell: bash
         run: |
+          # On Linux clak-app is excluded.
           args=(--workspace --locked)
           if [[ "$RUNNER_OS" == Linux ]]; then args+=(--exclude clak-app); fi
           cargo clippy "${args[@]}" --all-targets

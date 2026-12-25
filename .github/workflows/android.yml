@@ -18,6 +18,7 @@ on:
       - rust-toolchain.toml
       - scripts/android-colors.mjs
       - ui/clak.css
+      - .github/actions/build-ui/**
       - .github/actions/setup-rust/**
       - .github/workflows/android.yml
   # main also saves the caches, which every branch restores. feat/android gets its APK
@@ -83,6 +84,9 @@ jobs:
 
       - name: The hub, an app and the user's answers
         run: cargo test --locked -p clak-android -p clak-remote
+
+      # The daemon embeds its web page.
+      - uses: ./.github/actions/build-ui
 
       - name: The hub the library is tested against
         run: cargo build --locked -p clak-daemon

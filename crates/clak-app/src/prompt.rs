@@ -14,11 +14,11 @@
 //! it sends the data. Only the user can open the page in the system browser.
 
 use clak_hub::consent::BoxFuture;
-use clak_hub::{Asks, Choices, ConsentPrompt, ConsentRequest, Elicited, Reply};
+use clak_hub::{Asks, Choices, ConsentPrompt, ConsentRequest, Elicited, Refused, Reply};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -42,7 +42,7 @@ struct Open {
     choices: Option<Choices>,
     /// A server's question: its form, or its page.
     asks: Option<Asks>,
-    expires: f64,
+    asked: Instant,
     answer: Option<Answer>,
     height: Option<f64>,
     shown: bool,
@@ -105,12 +105,14 @@ impl WindowPrompt {
         self.questions.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// The question the page shows, with its deadline: the page asks for it as soon as it opens.
+    /// The question the page shows, with the seconds left to answer: the page asks for it as
+    /// soon as it opens.
     pub fn request(&self, id: &str) -> Option<Value> {
         let questions = self.questions();
         let open = questions.open.get(id)?;
         let mut request = open.request.clone();
-        request["expires"] = json!(open.expires);
+        let left = self.timeout.saturating_sub(open.asked.elapsed());
+        request["left"] = json!(left.as_secs_f64());
         request["shown"] = json!(open.shown);
         request["queue"] = queue(&questions, id);
         Some(request)
@@ -151,9 +153,9 @@ impl WindowPrompt {
     }
 
     /// The answer to a server's question: `accept` with the form's content (checked against
-    /// it: the error is for the user, and the window stays), or `decline`, or `cancel`. For a
+    /// it: what is wrong is for the user, and the window stays), or `decline`, or `cancel`. For a
     /// page, `accept` is "Continue", once it was opened.
-    pub fn fill(&self, id: &str, action: &str, content: Map<String, Value>) -> Result<(), String> {
+    pub fn fill(&self, id: &str, action: &str, content: Map<String, Value>) -> Result<(), Refused> {
         let answered = {
             let mut questions = self.questions();
             let Some(open) = questions.open.get_mut(id) else {
@@ -519,7 +521,7 @@ impl WindowPrompt {
                     request: request.to_json(),
                     choices: request.choices.clone(),
                     asks: request.asks.clone(),
-                    expires: clak_wire::json::now() + self.timeout.as_secs_f64(),
+                    asked: Instant::now(),
                     answer: Some(answer),
                     height: None,
                     shown: false,

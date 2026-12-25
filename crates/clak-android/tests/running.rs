@@ -283,37 +283,40 @@ fn an_app_that_only_speaks_mcp_is_added_from_clak() {
     answer(&screen, "call", "once");
     assert_eq!(ran.recv().unwrap()["content"][0]["text"], "milk");
 
-    // On the panel the user runs it without a question.
-    let program = server("active")["resource_id"].clone();
-    let (sender, receiver) = mpsc::channel();
-    hub.run(
-        program.as_str().unwrap(),
-        "read",
-        Map::new(),
-        move |answer| sender.send(answer).unwrap(),
-    );
-    assert_eq!(receiver.recv().unwrap()["content"][0]["text"], "milk");
-
-    // It dies halfway: the command may have done something.
-    let run = |arguments: Value| {
+    // On the panel the user runs exactly the command shown, without a question.
+    let program = active["resource_id"].as_str().unwrap();
+    let list = json!({ "type": "commands", "key": format!("mcp:{id}") });
+    hub.panel(list.as_object().unwrap());
+    let shown = loop {
+        let reply = next(&screen, "panel")["panel"].clone();
+        if reply["type"] == "commands" {
+            break reply["commands"][0].clone();
+        }
+    };
+    assert_eq!(shown["name"], "read");
+    let digest = shown["digest"].as_str().unwrap();
+    let run = |digest: &str, arguments: Value| {
         let (sender, receiver) = mpsc::channel();
         let arguments = arguments.as_object().unwrap().clone();
-        hub.run(
-            program.as_str().unwrap(),
-            "read",
-            arguments,
-            move |answer| sender.send(answer).unwrap(),
-        );
-        receiver.recv().unwrap()["content"].to_string()
+        hub.run(program, "read", digest, arguments, move |answer| {
+            sender.send(answer).unwrap()
+        });
+        receiver.recv().unwrap()
     };
-    let died = run(json!({ "crash": true }));
+    let refused = run("another version", json!({}));
+    assert_eq!(refused["ok"], false);
+    assert!(refused["error"].as_str().unwrap().contains("changed"));
+    assert_eq!(run(digest, json!({}))["content"][0]["text"], "milk");
+
+    // It dies halfway: the command may have done something.
+    let died = run(digest, json!({ "crash": true }))["content"].to_string();
     assert!(
         died.contains("Check the result before you repeat"),
         "{died}"
     );
     assert_eq!(next(&screen, "close")["close"], door["id"]);
     server("unreachable");
-    let away = run(json!({}));
+    let away = run(digest, json!({}))["content"].to_string();
     assert!(away.contains("This command did not run"), "{away}");
     say(json!({ "do": "retry", "id": id }));
     let door = next(&screen, "open")["open"].clone();

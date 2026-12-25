@@ -15,7 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * The parts the pages are made of, as `ui/panel-kit.js` is for the desktop: every size and
+ * The parts the pages are made of, as `ui/src/lib/components` is for the desktop: every size and
  * color comes from here (docs/design-system.md).
  */
 class Ui(private val activity: Activity) {

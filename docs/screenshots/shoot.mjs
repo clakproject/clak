@@ -1,10 +1,10 @@
-// The README's screenshots: the app's real pages (ui/) with the example data of demo.js,
+// The README's screenshots: the app's real pages (ui/, built here) with the example data of demo.js,
 // photographed in Chrome without a window, in the light and the dark appearance.
 //
 //   node docs/screenshots/shoot.mjs
 //
 // Writes docs/images/<shot>-<light|dark>.png. Needs Google Chrome (CHROME for another path)
-// and Node 22 or later. On the Mac the example programs' real icons are used when they are
+// and Node 22 or later, and `npm ci` run in ui/. On the Mac the example programs' real icons are used when they are
 // installed; elsewhere their tiles show the glyph.
 
 import { spawn, execFileSync } from "node:child_process";
@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "images");
+const ui = join(here, "..", "..", "ui");
 const SHOTS = ["hero", "programs", "consent"];
 const SCHEMES = ["light", "dark"];
 const SCALE = 2;
@@ -26,6 +27,9 @@ const CHROME = process.env.CHROME || [
   "/usr/bin/chromium",
 ].find(existsSync);
 if (!CHROME) throw new Error("Google Chrome not found: set CHROME to its path");
+
+// The pages as they are now. On Windows npm is a script, that only a shell starts.
+execFileSync("npm", ["run", "build"], { cwd: ui, stdio: "inherit", shell: process.platform === "win32" });
 
 /// The example programs' icons, from their bundles, as data: URLs (Mac only).
 const icons = () => {

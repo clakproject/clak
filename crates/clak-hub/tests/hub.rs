@@ -1868,6 +1868,127 @@ async fn a_yes_to_use_a_program_never_outlives_the_agent_s_process() {
 }
 
 #[tokio::test]
+async fn a_decision_on_a_list_that_has_changed_passes_only_if_it_takes_away() {
+    let hub = TestHub::start().await;
+    let broker = hub.hub().broker();
+    let tools = ["a", "b"].map(|name| clak_hub::ToolDef::new(name, "Does it.", json!({})));
+    broker.run(|c| {
+        c.commands.observe("app:x", "app", "X", None, &tools, &[]);
+        let mut decide = |mut message: Value, version: &Value| {
+            message["key"] = json!("app:x");
+            message["version"] = version.clone();
+            let (outbox, _replies) = clak_hub::Outbox::channel();
+            let message = message.as_object().unwrap();
+            let decided = clak_hub::control_channel::panel_step(c, message, &outbox, true);
+            let list = c.panel_commands(Some("app:x"));
+            let state = |at: usize| list["commands"][at]["state"].as_str().unwrap().to_owned();
+            (decided, state(0), state(1), list)
+        };
+        let is = |state: &str, name: &str| json!({ "type": "command_state", "name": name, "state": state });
+        let old = json!("old");
+        let list = decide(json!({ "type": "commands" }), &old).3;
+        let approve = |at: usize| {
+            let c = &list["commands"][at];
+            json!({ "type": "command_state", "name": c["name"], "state": "approved", "digest": c["digest"] })
+        };
+        let seen = |r: (bool, String, String, Value)| (r.0, r.1, r.2);
+        let said = |decided, a: &str, b: &str| (decided, a.to_owned(), b.to_owned());
+
+        let first = decide(approve(0), &list["version"]);
+        let version = first.3["version"].clone();
+        assert_eq!(seen(first), said(true, "approved", "ask"));
+        assert_eq!(seen(decide(approve(1), &old)), said(false, "approved", "ask"));
+        assert_eq!(seen(decide(approve(1), &version)), said(true, "approved", "approved"));
+        // What only takes away.
+        assert_eq!(seen(decide(is("ask", "a"), &old)), said(true, "ask", "approved"));
+        assert_eq!(seen(decide(is("off", "a"), &old)), said(true, "off", "approved"));
+        assert_eq!(seen(decide(json!({ "type": "reset_commands" }), &old)), said(true, "off", "ask"));
+        // It would turn it on.
+        assert_eq!(seen(decide(is("ask", "a"), &old)), said(false, "off", "ask"));
+        for kind in ["approve_all", "forget_missing"] {
+            assert!(!decide(json!({ "type": kind }), &old).0, "{kind}");
+        }
+    });
+    hub.stop().await;
+}
+
+fn trial_digest<'a>(shown: &'a Value, name: &str) -> &'a str {
+    let tools = shown["tools"].as_array().unwrap();
+    let tool = tools.iter().find(|t| t["name"] == name).unwrap();
+    tool["digest"].as_str().unwrap()
+}
+
+#[tokio::test]
+async fn a_panel_trial_belongs_to_the_definition_the_user_read() {
+    let hub = TestHub::start().await;
+    let app = hub.register().await;
+    let broker = hub.hub().broker();
+    let snapshot = hub.snapshot().await;
+    let id = snapshot["resources"][0]["id"].as_str().unwrap();
+    let shown = broker.run(|c| c.panel_tools(Some(id)));
+    let digest = trial_digest(&shown, "append_text");
+    let mut tools = clak_hub::wire::parse_tools(&shown["tools"]).unwrap();
+    // The effect alone changes. Approval might still cover it, but a trial may not.
+    let write = tools.iter_mut().find(|t| t.name == "append_text").unwrap();
+    *write = write.clone().with_effect(Some(Effect::Destructive));
+    broker.run(|c| c.tools_changed(id, tools));
+    let changed = broker.run(|c| c.panel_tools(Some(id)));
+    assert_ne!(shown["tools_version"], changed["tools_version"]);
+    assert_eq!(
+        changed["tools_version"],
+        hub.snapshot().await["resources"][0]["tools_version"]
+    );
+
+    let args = Map::from_iter([("text".into(), json!("bread"))]);
+    let result = broker
+        .try_command(id, "append_text", digest, args.clone())
+        .await;
+    assert!(app.last_arguments.lock().unwrap().is_none(), "{result}");
+    assert_eq!(result["ok"], false);
+    assert!(result["message"].as_str().unwrap().contains("changed"));
+
+    let fresh = trial_digest(&changed, "append_text");
+    let result = broker
+        .try_command(id, "append_text", fresh, args.clone())
+        .await;
+    assert_eq!(result["ok"], true);
+    assert_eq!(*app.last_arguments.lock().unwrap(), Some(args));
+    hub.stop().await;
+}
+
+#[tokio::test]
+async fn the_panel_can_try_a_command_without_an_approval_cache() {
+    let hub = TestHub::start().await;
+    let (out, mut messages) = clak_hub::Outbox::channel();
+    hub.hub().broker().run(|c| {
+        let resource = clak_hub::ResourceDef {
+            app: "Settings".into(),
+            title: "Test".into(),
+            instance_id: "one".into(),
+            publisher: None,
+        };
+        let tool = clak_hub::ToolDef::new("list", "Show the list.", json!({}));
+        let id = c.register(
+            out,
+            resource,
+            vec![tool.clone()],
+            json!({"kind":"hub"}),
+            None,
+        );
+        assert_eq!(messages.try_recv().unwrap()["type"], "registered");
+        assert!(c.snapshot()["resources"][0]["cache"].is_null());
+        let shown = c.panel_tools(Some(&id));
+        let digest = trial_digest(&shown, "list");
+        assert_eq!(digest, tool.digest);
+        c.tools_changed(&id, vec![tool]);
+        assert_eq!(shown, c.panel_tools(Some(&id)));
+        let _call = c.begin_user_call(&id, "list", digest, Map::new()).unwrap();
+        assert_eq!(messages.try_recv().unwrap()["tool"], "list");
+    });
+    hub.stop().await;
+}
+
+#[tokio::test]
 async fn the_user_tries_a_command_and_each_program_says_how_it_has_been_answering() {
     let hub = TestHub::start().await;
     let _app = hub.register().await;
@@ -1891,18 +2012,17 @@ async fn the_user_tries_a_command_and_each_program_says_how_it_has_been_answerin
     let conn_id = resource["id"].as_str().unwrap().to_owned();
 
     // From the panel, as the user: no agent, no question, the answer as it came.
-    let tried = hub
-        .hub()
-        .broker()
-        .try_command(&conn_id, "get_text", serde_json::Map::new())
+    let broker = hub.hub().broker();
+    let shown = broker.run(|c| c.panel_tools(Some(&conn_id)));
+    let digest = trial_digest(&shown, "get_text");
+    let tried = broker
+        .try_command(&conn_id, "get_text", digest, Map::new())
         .await;
     assert_eq!(tried["ok"], true);
     assert_eq!(tried["is_error"], false);
     assert!(clak_wire::json::text(&tried["content"]).contains("milk"));
-    let missing = hub
-        .hub()
-        .broker()
-        .try_command(&conn_id, "no_such_command", serde_json::Map::new())
+    let missing = broker
+        .try_command(&conn_id, "no_such_command", digest, Map::new())
         .await;
     assert_eq!(missing["ok"], false);
     hub.prompt.quiet(50).await;

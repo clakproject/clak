@@ -1,6 +1,6 @@
-/* What form.js draws, a server's question: its form and its page's address. For the question's
-   window and for clak-daemon's page, that puts this after the variables of clak.css (web.rs):
-   the look of a field is each one's own. */
+/* What src/lib/question draws of a server's question: its form and its page's address. For the
+   question's window and for clak-daemon's page, which has this after the variables of clak.css
+   (vite.daemon.config.ts): the look of a field is each one's own. */
 
 .form { display: flex; flex-direction: column; gap: var(--space-3-half); }
 .field-label { display: block; margin: 0 0 var(--space-1-half); font-weight: 600; }

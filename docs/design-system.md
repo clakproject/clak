@@ -30,17 +30,19 @@ Each file has one job:
 | --- | --- |
 | `ui/clak.css` | The variables, then the parts every window uses |
 | `ui/panel.css`, `consent.css`, `editors.css`… | Where those parts go in a window, and what only that window has |
-| `ui/form.css` | What `form.js` draws: a server's question, in the app and in `clak-daemon` |
-| `ui/icons.js` | The drawing of the icons and of Clak's mark, not their size or color |
+| `ui/form.css` | A server's form and its page's address (`ui/src/lib/question/`), in the app and in `clak-daemon` |
+| `ui/daemon/daemon.css` | The page of `clak-daemon`, with the names of the app's buttons (`accent`, `link danger`) |
+| `ui/src/lib/icons.ts` | The drawing of the icons and of Clak's mark, not their size or color |
+| `ui/src/lib/components/` | The markup of the parts more than one place draws, with the classes above |
 
-The scripts choose classes and give data; they write no style. The exception is a position that
-depends on the screen: the menu and the scroll bars. The app's policy (`csp` in
-`tauri.conf.json`) refuses a `style` attribute.
+The components choose classes and give data; they write no style, and have no `<style>` for what
+is shared. The exception is a position that depends on the screen: the menu and the scroll bars.
+The app's policy (`csp` in `tauri.conf.json`) refuses a `style` attribute.
 
 | Who | How it gets them |
 | --- | --- |
 | The app's pages (`ui/*.html`) | They load `clak.css` |
-| The page of `clak-daemon` | The server puts that part before `crates/clak-daemon/web/app.css` |
+| The page of `clak-daemon` | The build puts that part before `ui/daemon/daemon.css` (`ui/vite.daemon.config.ts`) |
 | Android | `node scripts/android-colors.mjs` writes `colors.xml`; CI fails when they differ |
 
 Android's sizes are its own, in `android/app/src/main/res/values/dimens.xml`.
@@ -81,7 +83,8 @@ In px on the desktop, dp or sp on a phone.
 | `window-top`, `window-side` | 20 and 24, Mac 34 and 22 | |
 | `target`, the height of what is clicked | 32, Mac 28 | 48 on Android, 44 on iOS |
 
-The page of `clak-daemon`, often read on a phone, has the phone's `text-small` and `text-body`.
+The page of `clak-daemon`, often read on a phone, has the phone's `text-label`, `text-small` and
+`text-body`.
 
 The half steps are for what is dense: rows, small buttons, labels. The three radii go by what
 they round: `radius-small` a label or what sits inside another box, `radius` a button, a field or
@@ -98,18 +101,21 @@ another value for a variable, under `html.mac` in `clak.css`, to a second rule.
 
 ## Parts
 
-Before you write a rule, look for its part in `clak.css`:
+Before you write a rule, look for its part in `clak.css`, and use its component where there is one:
 
-| Class | What it is |
-| --- | --- |
-| `notice` with `info`, `warn`, `err` or `ok` | Something to know, with its mark (`Kit.notice` in the panel) |
-| `badge`, `tag` | A state; a label for what is always so |
-| `plain` | A button without a button's look: a row, a title |
-| `icon-button`, with `plain` | A button that is only an icon |
-| `segmented` | A choice among a few |
-| `tile` with `size-…` | A program's or an agent's icon |
-| `count` | How many, next to a title |
-| `wired`, `wire` | The wire between an agent and its programs |
+| Class | What it is | Component |
+| --- | --- | --- |
+| `notice` with `info`, `warn`, `err` or `ok` | Something to know, with its mark | `Notice` |
+| `badge`, `tag` | A state; a label for what is always so | `Badge`, `EffectMark`, `Tag` |
+| `plain` | A button without a button's look: a row, a title | `ClickRow` for a row that opens |
+| `icon-button`, with `plain` | A button that is only an icon | `IconButton` |
+| `segmented` | A choice among a few | `Segmented` |
+| `tile` with `size-…` | A program's or an agent's icon | `Tile`, `ProgramTile`, `AgentTile` |
+| `count` | How many, next to a title | |
+| `wired`, `wire` | The wire between an agent and its programs | |
+
+The parts of the panel's pages have theirs too: `PageTitle`, `Crumbs`, `Section`, `Setting`,
+`Switch`, `Groups`, `Empty`. Their style is in `ui/panel.css`.
 
 ## Windows' contrast themes
 

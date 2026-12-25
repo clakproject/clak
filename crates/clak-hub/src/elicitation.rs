@@ -2,8 +2,8 @@
 //! 2025-11-25): a form to fill in, or a page to open in the browser.
 //!
 //! The hub reads the server's request into a [`Form`] the interfaces draw, or a [`Page`]
-//! they show, and checks the answer before it goes back. The interfaces check too, to say at
-//! once what is wrong; this is the check that counts.
+//! they show, and checks the answer before it goes back. The rules are only here: an
+//! interface sends what the user typed, and shows what [`Form::check`] says at each field.
 //!
 //! A form is flat: text (with a length, a pattern, or a format: email, uri, date,
 //! date-time), a number or an integer (with its range), yes or no, one choice among a list,
@@ -13,7 +13,7 @@
 
 use crate::texts::{clean, secret};
 use regex::Regex;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Number, Value, json};
 use std::net::IpAddr;
 use url::{Position, Url};
 
@@ -48,7 +48,8 @@ pub enum Kind {
     Text {
         min: Option<usize>,
         max: Option<usize>,
-        /// A regular expression the text must contain a match of (JSON Schema's `pattern`).
+        /// A regular expression the text must contain a match of (JSON Schema's `pattern`):
+        /// see [`ecmascript`] for the ones nobody checks.
         pattern: Option<String>,
         format: Option<Format>,
     },
@@ -102,6 +103,54 @@ impl Format {
             Format::Uri => "uri",
             Format::Date => "date",
             Format::DateTime => "date-time",
+        }
+    }
+}
+
+/// What is wrong with a field, in words for the user.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wrong {
+    /// The field's [`Field::name`].
+    pub field: String,
+    pub message: String,
+}
+
+/// An answer that doesn't go: the question stays, and the user reads why.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Refused {
+    /// All of it in words, for who doesn't show the fields.
+    pub error: String,
+    /// Every field that is wrong, in the form's order; none if it isn't about the fields.
+    pub fields: Vec<Wrong>,
+}
+
+impl Refused {
+    /// For the interfaces that are pages (ui/src/lib/question/answer.ts).
+    pub fn to_json(&self) -> Value {
+        let fields: Vec<Value> = self
+            .fields
+            .iter()
+            .map(|w| json!({ "field": w.field, "message": w.message }))
+            .collect();
+        json!({ "error": self.error, "fields": fields })
+    }
+}
+
+impl From<&str> for Refused {
+    fn from(error: &str) -> Refused {
+        Refused {
+            error: error.to_owned(),
+            fields: vec![],
+        }
+    }
+}
+
+impl From<Vec<Wrong>> for Refused {
+    fn from(fields: Vec<Wrong>) -> Refused {
+        let messages: Vec<&str> = fields.iter().map(|w| w.message.as_str()).collect();
+        Refused {
+            error: messages.join(" "),
+            fields,
         }
     }
 }
@@ -165,22 +214,31 @@ impl Form {
 
     /// The answer as the server gets it: the fields it asked for and nothing else, each one
     /// as its field wants it. A required field left empty, or a value that doesn't fit, is an
-    /// error the user reads.
-    pub fn check(&self, content: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+    /// error the user reads: all of them at once.
+    pub fn check(&self, content: &Map<String, Value>) -> Result<Map<String, Value>, Refused> {
         let mut checked = Map::new();
+        let mut wrong = Vec::new();
         for field in &self.fields {
-            let value = content.get(&field.name).filter(|v| !empty(v));
+            let value = match content.get(&field.name).filter(|v| !empty(v)) {
+                Some(value) => field.check(value),
+                None if field.required => Err(format!("“{}” is required.", field.title)),
+                None => continue,
+            };
             match value {
-                None if field.required => {
-                    return Err(format!("“{}” is required.", field.title));
+                Ok(value) => {
+                    checked.insert(field.name.clone(), value);
                 }
-                None => {}
-                Some(value) => {
-                    checked.insert(field.name.clone(), field.check(value)?);
-                }
+                Err(message) => wrong.push(Wrong {
+                    field: field.name.clone(),
+                    message,
+                }),
             }
         }
-        Ok(checked)
+        if wrong.is_empty() {
+            Ok(checked)
+        } else {
+            Err(wrong.into())
+        }
     }
 
     /// The titles of the fields that look like they ask for a secret: a password, a key, a
@@ -224,7 +282,7 @@ impl Field {
                     return Err(format!("“{title}” takes at most {max} characters."));
                 }
                 if let Some(pattern) = pattern
-                    && let Ok(regex) = Regex::new(pattern)
+                    && let Some(regex) = ecmascript(pattern)
                     && !regex.is_match(text)
                 {
                     return Err(format!("“{title}” isn't in the form the server expects."));
@@ -242,28 +300,32 @@ impl Field {
                 }
                 Ok(Value::String(text.to_owned()))
             }
+            // From a page it comes as the text typed: a number of JavaScript would round it.
             Kind::Number { integer, min, max } => {
-                let Some(number) = value.as_f64().filter(|n| n.is_finite()) else {
+                // As text from a page: JavaScript would round a long whole number.
+                let read = match value {
+                    Value::String(text) => number(text.trim()),
+                    Value::Number(sent) => number(&sent.to_string()),
+                    _ => None,
+                };
+                let Some(read) = read else {
                     return Err(format!("“{title}” must be a number."));
                 };
-                if *integer && number.fract() != 0.0 {
+                let size = read.as_f64().unwrap_or_default();
+                if *integer && size.fract() != 0.0 {
                     return Err(format!("“{title}” must be a whole number."));
                 }
                 if let Some(min) = min
-                    && number < *min
+                    && size < *min
                 {
                     return Err(format!("“{title}” must be at least {}.", shown(*min)));
                 }
                 if let Some(max) = max
-                    && number > *max
+                    && size > *max
                 {
                     return Err(format!("“{title}” must be at most {}.", shown(*max)));
                 }
-                Ok(if *integer && number.abs() < 9.0e15 {
-                    json!(number as i64)
-                } else {
-                    value.clone()
-                })
+                Ok(Value::Number(read))
             }
             Kind::Boolean => value
                 .as_bool()
@@ -311,7 +373,10 @@ impl Field {
             "title": self.title,
             "description": self.description,
             "required": self.required,
-            "default": self.default,
+            "default": match &self.default {
+                Some(Value::Number(number)) => json!(written(number)),
+                default => json!(default),
+            },
         });
         let more = match &self.kind {
             Kind::Text {
@@ -603,6 +668,84 @@ fn fits(format: Format, text: &str) -> bool {
     }
 }
 
+/// A server's `pattern`: ECMAScript, as JSON Schema says, written for this engine. There `\d`,
+/// `\w` and `\b` are ASCII, `\s` and `.` have their own characters, and in a class `[`, `&` and
+/// `~` are only themselves.
+///
+/// `None`, and then only the server checks the text, for what this engine doesn't have, because
+/// it never backtracks: lookahead, lookbehind and backreferences. Also for a surrogate pair
+/// written as two `\u`, `\0` and `\c`, `--` in a class, a pattern too large once compiled, and
+/// one that isn't valid.
+fn ecmascript(pattern: &str) -> Option<Regex> {
+    let mut written = String::new();
+    let mut class = false;
+    let mut chars = pattern.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match (chars.next()?, class) {
+                ('d', _) => written.push_str("[0-9]"),
+                ('D', _) => written.push_str("[^0-9]"),
+                ('w', _) => written.push_str("[0-9A-Za-z_]"),
+                ('W', _) => written.push_str("[^0-9A-Za-z_]"),
+                ('s', _) => written.push_str(r"[\s\x{FEFF}--\x{85}]"),
+                ('S', _) => written.push_str(r"[^\s\x{FEFF}--\x{85}]"),
+                ('b', false) => written.push_str(r"(?-u:\b)"),
+                ('B', false) => written.push_str(r"(?-u:\B)"),
+                // A backspace.
+                ('b', true) => written.push_str(r"\x08"),
+                (other, _) => written.extend(['\\', other]),
+            },
+            '[' if !class => {
+                class = true;
+                written.push('[');
+                if chars.next_if_eq(&'^').is_some() {
+                    written.push('^');
+                }
+                // Empty: nothing, or with `^` anything. Here the "]" would be one of its characters.
+                if chars.next_if_eq(&']').is_some() {
+                    class = false;
+                    let any = written.ends_with('^');
+                    written.truncate(written.len() - if any { 2 } else { 1 });
+                    written.push_str(if any { r"[\s\S]" } else { r"[^\s\S]" });
+                }
+            }
+            // An operator here, one end of a range there.
+            '-' if class && chars.peek() == Some(&'-') => return None,
+            '[' | '&' | '~' if class => written.extend(['\\', c]),
+            ']' if class => {
+                class = false;
+                written.push(']');
+            }
+            // Alone it isn't ECMAScript: likely the end of a class of another engine.
+            ']' => return None,
+            '.' if !class => written.push_str(r"[^\n\r\x{2028}\x{2029}]"),
+            _ => written.push(c),
+        }
+    }
+    Regex::new(&written).ok()
+}
+
+/// A number as it goes to the server: a whole one stays whole, with all its digits.
+fn number(text: &str) -> Option<Number> {
+    let text = text.strip_prefix('+').unwrap_or(text);
+    let whole = text.parse::<i64>().map(Number::from);
+    if let Ok(whole) = whole.or_else(|_| text.parse::<u64>().map(Number::from)) {
+        return Some(whole);
+    }
+    match text.parse::<f64>().ok()? {
+        round if round.fract() == 0.0 && round.abs() < 9.0e15 => Some((round as i64).into()),
+        number => Number::from_f64(number),
+    }
+}
+
+/// A default as the user would write it, with all its digits.
+fn written(number: &Number) -> String {
+    match number.as_f64() {
+        Some(float) if number.is_f64() => shown(float),
+        _ => number.to_string(),
+    }
+}
+
 /// A number as people write it: 5, not 5.0.
 fn shown(number: f64) -> String {
     if number.fract() == 0.0 && number.abs() < 9.0e15 {
@@ -750,6 +893,7 @@ mod tests {
         let form = form(json!({
             "properties": {
                 "name": { "type": "string", "title": "Name", "minLength": 2, "maxLength": 5, "pattern": "^[a-z]+$" },
+                "zip": { "type": "string", "pattern": r"^\d{5}$" },
                 "email": { "type": "string", "format": "email" },
                 "day": { "type": "string", "format": "date" },
                 "when": { "type": "string", "format": "date-time" },
@@ -778,12 +922,15 @@ mod tests {
                 "age": 30, "share": 0.5, "news": true, "color": "blue", "tags": ["a", "c"],
             })
         );
-        let wrong = |answer: Value| form.check(&map(answer)).unwrap_err();
+        let wrong = |answer: Value| form.check(&map(answer)).unwrap_err().error;
         assert_eq!(wrong(json!({})), "“Name” is required.");
         assert_eq!(wrong(json!({ "name": "" })), "“Name” is required.");
         assert!(wrong(json!({ "name": "a" })).contains("at least 2"));
         assert!(wrong(json!({ "name": "abcdef" })).contains("at most 5"));
         assert!(wrong(json!({ "name": "AB" })).contains("form the server expects"));
+        assert!(
+            wrong(json!({ "name": "ab", "zip": "１２３４５" })).contains("form the server expects")
+        );
         assert!(wrong(json!({ "name": "ab", "email": "no" })).contains("email"));
         assert!(wrong(json!({ "name": "ab", "day": "16/11/2026" })).contains("date"));
         assert!(
@@ -805,6 +952,139 @@ mod tests {
             ),
             json!({ "name": "ab" })
         );
+    }
+
+    #[test]
+    fn every_wrong_field_is_told_by_name_in_the_form_s_order() {
+        let form = form(json!({
+            "properties": {
+                "name": { "type": "string", "title": "Name" },
+                "age": { "type": "integer", "title": "Age", "minimum": 18 },
+                "city": { "type": "string", "title": "City" },
+                "email": { "type": "string", "title": "Email", "format": "email" },
+            },
+            "required": ["name", "email"],
+        }));
+        let refused = form
+            .check(&map(
+                json!({ "email": "no", "age": 3, "city": "Rome", "other": 1 }),
+            ))
+            .unwrap_err();
+        assert_eq!(
+            refused.to_json(),
+            json!({
+                "error": "“Name” is required. “Age” must be at least 18. “Email” must be an email address.",
+                "fields": [
+                    { "field": "name", "message": "“Name” is required." },
+                    { "field": "age", "message": "“Age” must be at least 18." },
+                    { "field": "email", "message": "“Email” must be an email address." },
+                ],
+            })
+        );
+        // Not about the fields.
+        assert_eq!(
+            Refused::from("Open the page first.").to_json(),
+            json!({ "error": "Open the page first.", "fields": [] })
+        );
+    }
+
+    #[test]
+    fn a_number_is_read_as_people_write_it() {
+        let form = form(json!({ "properties": {
+            "n": { "type": "number", "title": "N", "minimum": -0.5, "maximum": 1e19 },
+            "id": { "type": "integer", "title": "Id" },
+        }}));
+        let check = |field: usize, value: Value| form.fields[field].check(&value);
+        for (typed, goes) in [
+            ("36", json!(36)),
+            ("-0.5", json!(-0.5)),
+            (".5", json!(0.5)),
+            ("0.10", json!(0.1)),
+            ("1.5e3", json!(1500)),
+            ("+2", json!(2)),
+            ("9007199254740993", json!(9007199254740993_i64)),
+        ] {
+            assert_eq!(check(0, json!(typed)), Ok(goes), "{typed}");
+        }
+        assert_eq!(check(1, json!(30.0)), Ok(json!(30)));
+        for wrong in [
+            json!("inf"),
+            json!("NaN"),
+            json!("1x"),
+            json!("1e500"),
+            json!(true),
+        ] {
+            assert_eq!(check(0, wrong), Err("“N” must be a number.".into()));
+        }
+        assert_eq!(
+            check(1, json!("1.5")),
+            Err("“Id” must be a whole number.".into())
+        );
+        assert_eq!(
+            check(0, json!("-0.6")),
+            Err("“N” must be at least -0.5.".into())
+        );
+        assert!(check(0, json!("2e19")).unwrap_err().contains("at most"));
+    }
+
+    #[test]
+    fn a_numeric_default_reaches_the_page_with_all_its_digits() {
+        let form = form(json!({ "properties": {
+            "id": { "type": "integer", "default": 9007199254740993_i64 },
+            "share": { "type": "number", "default": 0.5 },
+            "round": { "type": "number", "default": 2.0 },
+        }}));
+        let fields = form.to_json()["fields"].clone();
+        assert_eq!(fields[0]["default"], "9007199254740993");
+        assert_eq!(fields[1]["default"], "0.5");
+        assert_eq!(fields[2]["default"], "2");
+        let back = form
+            .check(&map(json!({ "id": fields[0]["default"] })))
+            .unwrap();
+        assert_eq!(back["id"], json!(9007199254740993_i64));
+        // The hub checks once more what the interface gives it.
+        assert_eq!(form.check(&back).unwrap(), back);
+    }
+
+    #[test]
+    fn a_pattern_is_read_as_ecmascript() {
+        let takes = |pattern: &str, text: &str| ecmascript(pattern).unwrap().is_match(text);
+        for (pattern, yes, no) in [
+            (r"^\d{5}$", "12345", "１２３４５"),
+            (r"^\D$", "１", "1"),
+            (r"^\w+$", "o_1", "ö"),
+            (r"^\W$", "ö", "o"),
+            (r"^[\w.-]+$", "a-b.c", "a-ö"),
+            (r"^[^\d]$", "１", "1"),
+            // Beside "ö" ECMAScript sees a word's end.
+            (r"^caf\b", "cafö", "cafe"),
+            (r"^caf\B", "cafe", "cafö"),
+            (r"^\s$", "\u{feff}", "\u{85}"),
+            (r"^\S$", "\u{85}", "\u{a0}"),
+            (r"^.$", "é", "\u{2028}"),
+            (r"^[[&&a]$", "[", "b"),
+            (r"^[a~~b]$", "~", "c"),
+            (r"^[^]$", "\n", ""),
+            (r"^(x|[])$", "x", "]"),
+            (r"^\[a\]\/\.$", "[a]/.", "a]/."),
+            (r"^\\d$", r"\d", "1"),
+            (r"^\p{Lu}\u00e9\u{e9}$", "Ééé", "ééé"),
+        ] {
+            assert!(takes(pattern, yes), "{pattern} takes {yes:?}");
+            assert!(!takes(pattern, no), "{pattern} refuses {no:?}");
+        }
+        for unchecked in [
+            r"^(?=.*\d).+$",
+            r"(?<!a)b",
+            r"(a)\1",
+            r"\ud83d\ude00",
+            "[[:alpha:]]",
+            "[+--]",
+            "(",
+            "a\\",
+        ] {
+            assert!(ecmascript(unchecked).is_none(), "{unchecked}");
+        }
     }
 
     #[test]

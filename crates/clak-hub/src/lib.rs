@@ -33,7 +33,7 @@ pub use consent::{
     Scope, SettingsChange, Verdict,
 };
 pub use core::{AppConn, Asked, Broker, Core, Gone, Outbox, Progress, failure};
-pub use elicitation::{Form, Page};
+pub use elicitation::{Form, Page, Refused};
 pub use hub::{Hub, LogSink};
 pub use log::{About, LogKind, LogLine, keep as keep_log_line};
 pub use wire::{Malformed, ResourceDef, ToolDef};

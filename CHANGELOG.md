@@ -52,9 +52,39 @@ So the entries are grouped by `X.Y`:
 ### Changed
 
 - The web page of `clak-daemon` has the same colors as the app, light and dark.
+- The web page of `clak-daemon` marks **Read-only** and **Destructive** commands, and its questions warn
+  about destructive ones, in the same words as the app. A settings change there has **Cancel** instead
+  of **Deny**, and the choice of how far a yes goes has its title, **Allow for**.
+- When something you do on that page finds its session over, the reason stays on screen until you log
+  in again. While a login is going another one doesn't start, and a logout that fails says so.
+- In a server's form, a number or a date typed halfway is an error next to its field. Before, an
+  optional one was left out without a word.
+- A double click can't press two buttons: when the first click closes a question or a confirmation, the
+  second one does nothing on the button that comes under it. So in every window of the app, and on the web
+  page of `clak-daemon`.
+- The time left to answer counts down by itself, also when the server doesn't answer. Setting the
+  computer's clock back doesn't give more.
+- That page approves nothing on a list of commands that has changed since it was read: it reads the
+  list again and says so. **Turn off**, **Reset approvals**, and **Ask each time** for a command that
+  is on, still work.
+  After **Log out** the questions and the commands of the session don't come back on screen.
+- On that page **Continue** works as soon as the server knows that the page is open, also if the reply
+  to **Open in browser** never comes. The middle button of the mouse doesn't open it any more: the server
+  wouldn't know.
+- In a server's form, a long whole number keeps all its digits. A date and time you don't change goes back
+  as the server proposed it, if the field can show it and the computer's time zone stays the same.
+- **Run**, in the panel and on Android, runs a command only as you read it. If its program has changed it
+  since, Clak refuses and says so, and shows the new description and parameters.
+- Loading an OpenAPI document with another scheme, host or port, for the API or for its sign-in, clears
+  the credentials you typed.
+- In the panel and in the dialogs, what you are typing, the selection and the place in the page stay
+  while the hub sends news.
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some
   text is slightly larger.
 - Icons and notices look the same in every window.
+- With no agent connected, the tray's box shows the programs that are ready: select one to open it in the
+  panel. While a question waits, **Answer** is its only colored button. **Quit** is now an icon.
+- On the Mac the tray's box has round corners: a dark square no longer shows behind them.
 - With a Windows contrast theme, the app and the web page of `clak-daemon` keep warnings, states and
   what is selected visible, in the theme's colors.
 - **Programs** replaces the Applications, MCP and APIs tabs. It has one list with a filter:
