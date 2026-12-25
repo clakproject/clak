@@ -272,6 +272,13 @@ impl CommandCache {
         self.programs.get(key)
     }
 
+    pub fn is_off(&self, key: Option<&str>, name: Option<&str>) -> bool {
+        key.and_then(|key| self.programs.get(key))
+            .zip(name)
+            .and_then(|(program, name)| program.commands.get(name))
+            .is_some_and(|c| c.state == State::Off)
+    }
+
     pub fn all(&self) -> impl Iterator<Item = &Program> {
         self.programs.values()
     }

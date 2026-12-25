@@ -1867,6 +1867,51 @@ async fn a_yes_to_use_a_program_never_outlives_the_agent_s_process() {
     hub.stop().await;
 }
 
+#[tokio::test]
+async fn a_decision_on_a_list_that_has_changed_passes_only_if_it_takes_away() {
+    let hub = TestHub::start().await;
+    let broker = hub.hub().broker();
+    let tools = ["a", "b"].map(|name| clak_hub::ToolDef::new(name, "Does it.", json!({})));
+    broker.run(|c| {
+        c.commands.observe("app:x", "app", "X", None, &tools, &[]);
+        let mut decide = |mut message: Value, version: &Value| {
+            message["key"] = json!("app:x");
+            message["version"] = version.clone();
+            let (outbox, _replies) = clak_hub::Outbox::channel();
+            let message = message.as_object().unwrap();
+            let decided = clak_hub::control_channel::panel_step(c, message, &outbox, true);
+            let list = c.panel_commands(Some("app:x"));
+            let state = |at: usize| list["commands"][at]["state"].as_str().unwrap().to_owned();
+            (decided, state(0), state(1), list)
+        };
+        let is = |state: &str, name: &str| json!({ "type": "command_state", "name": name, "state": state });
+        let old = json!("old");
+        let list = decide(json!({ "type": "commands" }), &old).3;
+        let approve = |at: usize| {
+            let c = &list["commands"][at];
+            json!({ "type": "command_state", "name": c["name"], "state": "approved", "digest": c["digest"] })
+        };
+        let seen = |r: (bool, String, String, Value)| (r.0, r.1, r.2);
+        let said = |decided, a: &str, b: &str| (decided, a.to_owned(), b.to_owned());
+
+        let first = decide(approve(0), &list["version"]);
+        let version = first.3["version"].clone();
+        assert_eq!(seen(first), said(true, "approved", "ask"));
+        assert_eq!(seen(decide(approve(1), &old)), said(false, "approved", "ask"));
+        assert_eq!(seen(decide(approve(1), &version)), said(true, "approved", "approved"));
+        // What only takes away.
+        assert_eq!(seen(decide(is("ask", "a"), &old)), said(true, "ask", "approved"));
+        assert_eq!(seen(decide(is("off", "a"), &old)), said(true, "off", "approved"));
+        assert_eq!(seen(decide(json!({ "type": "reset_commands" }), &old)), said(true, "off", "ask"));
+        // It would turn it on.
+        assert_eq!(seen(decide(is("ask", "a"), &old)), said(false, "off", "ask"));
+        for kind in ["approve_all", "forget_missing"] {
+            assert!(!decide(json!({ "type": kind }), &old).0, "{kind}");
+        }
+    });
+    hub.stop().await;
+}
+
 fn trial_digest<'a>(shown: &'a Value, name: &str) -> &'a str {
     let tools = shown["tools"].as_array().unwrap();
     let tool = tools.iter().find(|t| t["name"] == name).unwrap();

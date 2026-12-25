@@ -133,9 +133,17 @@ pub fn panel_message(broker: &Broker, message: &Map<String, Value>, reply: &Outb
     broker.run(|c| panel_step(c, message, reply, inside));
 }
 
-/// [`panel_message`] as a part of one step of the hub: for who has to look, and then act on
-/// what it saw, before anything else changes.
-pub fn panel_step(c: &mut Core, message: &Map<String, Value>, reply: &Outbox, inside: bool) {
+/// [`panel_message`] as a part of one step of the hub. False if it was a decision on a list of
+/// commands that has changed since: nothing was done.
+pub fn panel_step(
+    c: &mut Core,
+    message: &Map<String, Value>,
+    reply: &Outbox,
+    inside: bool,
+) -> bool {
+    if outdated(c, message) {
+        return false;
+    }
     let text = |key: &str| message.get(key).and_then(Value::as_str);
     match text("type") {
         Some("revoke") => c.revoke(text("grant_id")),
@@ -168,15 +176,15 @@ pub fn panel_step(c: &mut Core, message: &Map<String, Value>, reply: &Outbox, in
         Some("forget_missing") => c.forget_missing_commands(text("key"), inside),
         Some("commands") => {
             reply.send(c.panel_commands(text("key")));
-            return;
+            return true;
         }
         Some("describe") => {
             reply.send(c.panel_tools(text("resource_id")));
-            return;
+            return true;
         }
         Some("history") => {
             reply.send(c.panel_history(text("grant_id")));
-            return;
+            return true;
         }
         Some("call") => {
             reply.send(if inside {
@@ -184,11 +192,32 @@ pub fn panel_step(c: &mut Core, message: &Map<String, Value>, reply: &Outbox, in
             } else {
                 json!({ "type": "call", "grant_id": text("grant_id"), "call_id": text("call_id"), "found": false, "remote": true })
             });
-            return;
+            return true;
         }
         _ => {}
     }
     c.touch();
+    true
+}
+
+/// Whether a decision about a program's commands is on another list than the one there is now:
+/// it names the `version` the user saw. What only takes away passes on any.
+fn outdated(c: &Core, message: &Map<String, Value>) -> bool {
+    let text = |key: &str| message.get(key).and_then(Value::as_str);
+    let Some(version) = message.get("version") else {
+        return false;
+    };
+    let gives = match text("type") {
+        Some("approve_all" | "forget_missing") => true,
+        Some("command_state") => match text("state") {
+            Some("off") => false,
+            // One that is off would be turned on.
+            Some("ask") => c.commands.is_off(text("key"), text("name")),
+            _ => true,
+        },
+        _ => false,
+    };
+    gives && c.panel_commands(text("key")).get("version") != Some(version)
 }
 
 /// The next message, or nothing if the channel is closed. An empty or non-JSON line is

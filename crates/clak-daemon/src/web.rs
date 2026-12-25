@@ -597,38 +597,20 @@ async fn commands(
         Some("forget_missing") => Some(json!({ "type": "forget_missing", "key": key })),
         Some(_) => return refuse(StatusCode::BAD_REQUEST, "Nothing to do of that kind."),
     };
-    let Some(Value::Object(message)) = message else {
+    let Some(Value::Object(mut message)) = message else {
         return Json(page.broker.run(|c| c.panel_commands(key))).into_response();
     };
-    // One step: between the look and the change nothing else is decided.
+    message.insert("version".into(), json!(body.get("version")));
     let reply = page.broker.run(|c| {
-        let mut list = c.panel_commands(key);
-        if body.get("version") != list.get("version") && !takes_away(&message, &list) {
-            list["refused"] = json!(true);
-            return list;
-        }
         let (outbox, _replies) = Outbox::channel();
-        clak_hub::control_channel::panel_step(c, &message, &outbox, true);
-        c.panel_commands(key)
+        let decided = clak_hub::control_channel::panel_step(c, &message, &outbox, true);
+        let mut list = c.panel_commands(key);
+        if !decided {
+            list["refused"] = json!(true);
+        }
+        list
     });
     Json(reply).into_response()
-}
-
-/// Whether a decision can only take away: all the approvals, or a command, off or asking if it
-/// isn't off (then it would turn it on).
-fn takes_away(message: &Map<String, Value>, list: &Value) -> bool {
-    if message["type"] == "reset_commands" {
-        return true;
-    }
-    match message.get("state").and_then(Value::as_str) {
-        Some("off") => true,
-        Some("ask") => list["commands"].as_array().is_some_and(|commands| {
-            commands
-                .iter()
-                .any(|c| Some(&c["name"]) == message.get("name") && c["state"] != "off")
-        }),
-        _ => false,
-    }
 }
 
 /// What can be taken away, as the panel does: a permission, a connected agent, an "Always
@@ -749,7 +731,6 @@ mod tests {
 
     struct Served {
         base: String,
-        page: Arc<Page>,
         host: String,
         prompt: WebPrompt,
         hub: Option<Hub>,
@@ -777,9 +758,8 @@ mod tests {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let host = listener.local_addr().unwrap().to_string();
             let stop = CancellationToken::new();
-            tokio::spawn(serve(listener, page.clone(), stop.clone()));
+            tokio::spawn(serve(listener, page, stop.clone()));
             Served {
-                page,
                 base: format!("http://{host}"),
                 host,
                 prompt,
@@ -1248,113 +1228,6 @@ mod tests {
         let body: Value = serde_json::from_str(&late.text().await.unwrap()).unwrap();
         assert_eq!(body["refused"], true);
         assert!(served.state(&cookie).await["commands"].is_array());
-        served.stop().await;
-    }
-
-    /// What the page asks about the commands of `app:x`, straight to the handler.
-    fn decide(page: &Arc<Page>, cookie: &str, mut body: Value) -> Value {
-        let mut headers = HeaderMap::new();
-        headers.insert("x-clak", HeaderValue::from_static("1"));
-        headers.insert(header::COOKIE, HeaderValue::from_str(cookie).unwrap());
-        body["key"] = json!("app:x");
-        let Value::Object(body) = body else { panic!() };
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .build()
-            .unwrap();
-        runtime.block_on(async {
-            let response = commands(State(page.clone()), headers, Json(body)).await;
-            let bytes = axum::body::to_bytes(response.into_body(), usize::MAX);
-            serde_json::from_slice(&bytes.await.unwrap()).unwrap()
-        })
-    }
-
-    /// The program `app:x` offers `count` commands, nothing decided yet.
-    fn offer(page: &Page, count: usize) {
-        let tools: Vec<_> = (0..count)
-            .map(|i| clak_hub::ToolDef::new(&format!("c{i}"), "Does it.", json!({})))
-            .collect();
-        page.broker.run(|c| {
-            c.commands.forget("app:x");
-            c.commands.observe("app:x", "app", "X", None, &tools, &[]);
-        });
-    }
-
-    #[tokio::test]
-    async fn a_command_turned_off_while_it_is_approved_stays_off() {
-        let served = Served::start().await;
-        let cookie = served.session().await;
-        let page = served.page.clone();
-        let race = move || {
-            for _ in 0..200 {
-                offer(&page, 60);
-                let list = decide(&page, &cookie, json!({}));
-                let version = &list["version"];
-                let start = std::sync::Barrier::new(2);
-                let ask = |body: Value| {
-                    start.wait();
-                    decide(&page, &cookie, body)
-                };
-                std::thread::scope(|threads| {
-                    threads.spawn(|| {
-                        ask(json!({ "action": "off", "name": "c0", "version": version }))
-                    });
-                    threads.spawn(|| {
-                        let digest = &list["commands"][0]["digest"];
-                        ask(json!({ "action": "approve", "name": "c0", "digest": digest, "version": version }))
-                    });
-                });
-                let after = decide(&page, &cookie, json!({}));
-                assert_eq!(after["commands"][0]["state"], "off");
-            }
-        };
-        tokio::task::spawn_blocking(race).await.unwrap();
-        served.stop().await;
-    }
-
-    #[tokio::test]
-    async fn what_only_takes_away_passes_on_a_list_that_has_changed() {
-        let served = Served::start().await;
-        let cookie = served.session().await;
-        let page = served.page.clone();
-        let check = move || {
-            offer(&page, 2);
-            let decide = |body: Value| decide(&page, &cookie, body);
-            let state = |list: &Value| list["commands"][0]["state"].clone();
-            let list = decide(json!({}));
-            let digest = &list["commands"][0]["digest"];
-            let approve = json!({ "action": "approve", "name": "c0", "digest": digest, "version": list["version"] });
-            assert_eq!(state(&decide(approve.clone())), "approved");
-            // Every "old" is a version the list no longer has.
-            assert_eq!(decide(approve)["refused"], true);
-            let ask = json!({ "action": "ask", "name": "c0", "version": "old" });
-            let asks = decide(ask.clone());
-            assert_eq!(
-                (state(&asks), &asks["refused"]),
-                (json!("ask"), &Value::Null)
-            );
-            let off = decide(json!({ "action": "off", "name": "c0", "version": "old" }));
-            assert_eq!((state(&off), &off["refused"]), (json!("off"), &Value::Null));
-            // Now it would turn it on.
-            let on = decide(ask);
-            assert_eq!((state(&on), &on["refused"]), (json!("off"), &json!(true)));
-            for action in ["forget_missing", "approve_all"] {
-                let reply = decide(json!({ "action": action, "version": "old" }));
-                assert_eq!(reply["refused"], true, "{action}");
-            }
-            // It revokes the approvals there are, and the one turned off stays off.
-            let list = decide(json!({}));
-            let digest = &list["commands"][1]["digest"];
-            decide(
-                json!({ "action": "approve", "name": "c1", "digest": digest, "version": list["version"] }),
-            );
-            let reset = decide(json!({ "action": "reset", "version": "old" }));
-            assert_eq!(reset["refused"], Value::Null);
-            assert_eq!(
-                (state(&reset), &reset["commands"][1]["state"]),
-                (json!("off"), &json!("ask"))
-            );
-        };
-        tokio::task::spawn_blocking(check).await.unwrap();
         served.stop().await;
     }
 
