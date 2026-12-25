@@ -10,13 +10,13 @@
   import { Check } from "../dialog/check.svelte.ts";
   import Footer from "../dialog/Footer.svelte";
   import { oneLine, submits } from "../dialog/form.ts";
+  import { Saving } from "../dialog/saving.svelte.ts";
   import type { ApiDraft, ApiEndpoint, ApiForm, ApiImport } from "../lib/app-data.ts";
   import { errorText, invoke, listenHere } from "../lib/backend.ts";
   import Icon from "../lib/components/Icon.svelte";
   import Segmented from "../lib/components/Segmented.svelte";
-  import type { AuthKind } from "../lib/hub-data.ts";
   import { plural } from "../lib/names.ts";
-  import { changesOrigin, matches, reread, row, saveLabel, type Row } from "./api.ts";
+  import { describedBy, KINDS, matches, reread, row, saveLabel, serviceOf, type Row } from "./api.ts";
   import EndpointRow from "./EndpointRow.svelte";
 
   let { draft }: { draft: ApiDraft } = $props();
@@ -26,30 +26,8 @@
   const initial = draft;
   const target = initial.target;
 
-  const KINDS: [AuthKind, string][] = [
-    ["none", "None"],
-    ["bearer", "Bearer token"],
-    ["header", "API key in a header"],
-    ["query", "API key in the query"],
-    ["basic", "Basic (user and password)"],
-    ["oauth", "OAuth with browser sign-in"],
-    ["oauth-app", "OAuth, app only (client credentials)"],
-  ];
-  const known = (kind: AuthKind) => (KINDS.some(([value]) => value === kind) ? kind : "none");
-
-  let name = $state(oneLine(target?.name ?? ""));
-  let command = $state(oneLine(target?.command || ""));
-  let url = $state(oneLine(target?.base_url ?? ""));
-  let kind = $state(target ? known(target.auth.kind) : "none");
-  let authName = $state(oneLine(target?.auth.name || ""));
-  let authorizeUrl = $state(oneLine(target?.auth.authorization_url || ""));
-  let tokenUrl = $state(oneLine(target?.auth.token_url || ""));
-  let scope = $state(oneLine(target?.auth.scope || ""));
-  let clientId = $state(oneLine(target?.auth.client_id || ""));
-  let secret = $state("");
-  let clientSecret = $state("");
-  let drop = $state(false);
-  let reauth = $state(initial.sign_in);
+  let service = $state(serviceOf(initial));
+  const kind = $derived(service.auth.kind);
 
   /// What the OpenAPI field holds, and the document the endpoints were read from.
   let address = $state(oneLine(target?.source || ""));
@@ -57,9 +35,8 @@
   let fromOpenApi = $state(!target || !!target.source);
   let result = $state.raw<{ text: string; failed: boolean } | null>(null);
   let skipped = $state.raw<string[]>([]);
-  // What an import wrote: another one may write over it.
-  let importedName: string | null = null;
-  let importedUrl: string | null = null;
+  /// The last document read: another one may write over what it wrote.
+  let imported: ApiImport | undefined;
 
   let rows = $state.raw<Row[]>(target ? target.endpoints.map((e) => row(e, true)) : []);
   let filter = $state("");
@@ -69,28 +46,16 @@
   const mark = () => (marked = focused);
 
   let loading = $state(false);
-  let saving = $state(false);
-  let signing = $state(false);
-  let step = $state("");
-  let error = $state("");
+  const saving = new Saving();
 
   const isOAuth = $derived(kind === "oauth" || kind === "oauth-app");
-  const busy = $derived(loading || saving);
+  const busy = $derived(loading || saving.busy);
   const filterText = $derived(filter.trim().toLowerCase());
   const shown = $derived(rows.filter((r) => matches(r, filterText)));
   const included = $derived(rows.filter((r) => r.include).length);
 
   const form = (): ApiForm => ({
-    name,
-    command,
-    base_url: url,
-    auth: {
-      kind, name: authName, authorization_url: authorizeUrl, token_url: tokenUrl, scope, client_id: clientId,
-    },
-    secret,
-    drop_secret: drop,
-    client_secret: clientSecret,
-    reauth,
+    ...$state.snapshot(service),
     endpoints: rows.filter((r) => r.include).map((r) => r.endpoint),
     source: fromOpenApi || target ? source : null,
   });
@@ -104,7 +69,7 @@
   let list: HTMLDivElement;
 
   const changed = () => {
-    error = "";
+    saving.error = "";
     check.change();
   };
 
@@ -128,7 +93,7 @@
   const edit = (r: Row | null) => {
     const taken = rows.filter((x) => x.id !== r?.id).map((x) => x.endpoint.name);
     invoke("endpoint_open", { endpoint: r ? r.endpoint : null, taken, tag: r ? r.id : 0 })
-      .catch((e) => (error = errorText(e)));
+      .catch((e) => (saving.error = errorText(e)));
   };
   const take = async (tag: number, endpoint: ApiEndpoint) => {
     if (rows.some((r) => r.id === tag)) {
@@ -147,41 +112,18 @@
 
   // --- the OpenAPI document ------------------------------------------------------
 
-  /// The last addresses there were: a field emptied before an import doesn't free what was typed for it.
-  const last = { base: "", token: "", authorize: "" };
-  $effect(() => {
-    last.base = url.trim() || last.base;
-    last.token = tokenUrl.trim() || last.token;
-    last.authorize = authorizeUrl.trim() || last.authorize;
-  });
-
-  /// The document that was read fills the window. When adding, everything; when re-reading
-  /// an existing API, only the endpoints.
+  /// When adding, the document fills the window. When re-reading an existing API's, only the
+  /// endpoints.
   const apply = (doc: ApiImport, from: string) => {
     source = from;
-    const current = url.trim();
-    const { base, token, authorize } = last;
     if (!target) {
-      if (!name.trim() || name === importedName) name = oneLine(importedName = doc.name);
-      if (doc.base_url && (!current || current === importedUrl)) url = oneLine(importedUrl = doc.base_url);
-      kind = known(doc.auth.kind);
-      authName = oneLine(doc.auth.name || "");
-      authorizeUrl = oneLine(doc.auth.authorization_url || "");
-      tokenUrl = oneLine(doc.auth.token_url || "");
-      scope = oneLine(doc.auth.scope || "");
+      service = describedBy(doc, service, imported);
       rows = doc.endpoints.map((e) => row(e, true));
     } else {
-      if (!current && doc.base_url) url = oneLine(doc.base_url);
+      if (!service.base_url.trim() && doc.base_url) service.base_url = oneLine(doc.base_url);
       rows = reread(rows, doc.endpoints);
     }
-    // Compare the addresses the form actually took. A hand-written base URL can stay.
-    const moved = changesOrigin(base, url.trim());
-    if (moved) secret = "";
-    if (moved || changesOrigin(token, tokenUrl.trim()) || changesOrigin(authorize, authorizeUrl.trim())) {
-      clientId = "";
-      clientSecret = "";
-    }
-    if (!target && doc.auth.client_id) clientId = oneLine(doc.auth.client_id);
+    imported = doc;
     result = {
       text: `${doc.version} · ${plural(doc.endpoints.length, "endpoint", "endpoints")}`
         + (doc.base_url ? "" : " · no base URL: write it below"),
@@ -214,29 +156,17 @@
 
   // --- saving --------------------------------------------------------------------
 
-  const save = async () => {
-    if (disabled) return;
-    error = "";
-    signing = !!checked.needs_sign_in;
-    step = "Starting…";
-    saving = true;
-    try {
-      await invoke("api_save", { form: form() });
-      return; // saved: the window closes by itself
-    } catch (e) {
-      error = errorText(e);
-    }
-    saving = false;
-    signing = false;
+  const save = () => {
+    if (!disabled) void saving.run(() => invoke("api_save", { form: form() }), !!checked.needs_sign_in);
   };
 
-  const cancel = () => void invoke(busy ? "editor_stop" : "editor_close");
+  const cancel = () => saving.cancel(loading);
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape") cancel();
     // Save is the default button.
     else if (submits(e) && (e.target as Element).id !== "filter") {
       e.preventDefault();
-      void save();
+      save();
     }
   };
 
@@ -244,16 +174,14 @@
     void listenHere("endpoint-result", ({ tag, endpoint }) => {
       if (endpoint) void take(tag, endpoint);
     });
-    void listenHere("api-status", (text) => {
-      if (signing) step = text;
-    });
+    saving.start("api-status");
     void (async () => {
       await check.refresh();
       await tick();
       void invoke("editor_fit", {});
       (target ? nameInput : addressInput).focus();
       // Opened to sign in again: the sign-in starts right away.
-      if (initial.sign_in && target) void save();
+      if (initial.sign_in && target) save();
     })();
   });
 </script>
@@ -264,7 +192,7 @@
 <main class="ed-main">
   <div class="ed-api">
     <!-- ============================================ the service -->
-    <fieldset id="inputs" class="ed-left" disabled={saving}>
+    <fieldset id="inputs" class="ed-left" disabled={saving.busy}>
       <h1 id="heading">{target ? `Edit “${target.name}”` : "Add a REST API"}</h1>
       <p id="intro" class="ed-intro">{checked.permissions_restart ? "Agents will have to ask permission again" : ""}</p>
 
@@ -294,17 +222,17 @@
       </div>
 
       <label class="ed-label first" for="name">Name</label>
-      <input bind:this={nameInput} id="name" placeholder="Weather" type="text" maxlength="40" spellcheck="false" bind:value={name} oninput={changed}>
+      <input bind:this={nameInput} id="name" placeholder="Weather" type="text" maxlength="40" spellcheck="false" bind:value={service.name} oninput={changed}>
 
       <label class="ed-label" for="command" title="What agents type: clak &lt;command&gt; &lt;endpoint&gt;. Empty: made from the name.">Command name<span class="ed-optional">{" · optional"}</span></label>
-      <div class="ed-prefix"><span>clak</span><input id="command" type="text" class="mono" maxlength="24" spellcheck="false" placeholder={checked.auto || "Generated from the name"} bind:value={command} oninput={changed}></div>
+      <div class="ed-prefix"><span>clak</span><input id="command" type="text" class="mono" maxlength="24" spellcheck="false" placeholder={checked.auto || "Generated from the name"} bind:value={service.command} oninput={changed}></div>
 
       <label class="ed-label" for="url">Base URL</label>
-      <input id="url" type="text" class="mono" maxlength="2048" spellcheck="false" placeholder="https://api.example.com/v1" bind:value={url} oninput={changed}>
+      <input id="url" type="text" class="mono" maxlength="2048" spellcheck="false" placeholder="https://api.example.com/v1" bind:value={service.base_url} oninput={changed}>
       <Banner tone="warn" class="ed-gap" shown={!!checked.unencrypted} text="HTTP sends the key without encryption." />
 
       <label class="ed-label first" for="auth">Authentication</label>
-      <select id="auth" bind:value={kind} onchange={changed}>
+      <select id="auth" bind:value={service.auth.kind} onchange={changed}>
         {#each KINDS as [value, text] (value)}
           <option {value}>{text}</option>
         {/each}
@@ -313,32 +241,32 @@
       <div id="oauth-panel" class={{ hidden: !isOAuth }}>
         <div id="authorize-panel" class={{ hidden: kind !== "oauth" }}>
           <label class="ed-label" for="authorize-url">Sign-in address</label>
-          <input id="authorize-url" type="text" class="mono" maxlength="2048" spellcheck="false" placeholder="https://…/oauth/authorize" bind:value={authorizeUrl} oninput={changed}>
+          <input id="authorize-url" type="text" class="mono" maxlength="2048" spellcheck="false" placeholder="https://…/oauth/authorize" bind:value={service.auth.authorization_url} oninput={changed}>
         </div>
         <label class="ed-label" for="token-url">Token address</label>
-        <input id="token-url" type="text" class="mono" maxlength="2048" spellcheck="false" placeholder="https://…/oauth/token" bind:value={tokenUrl} oninput={changed}>
+        <input id="token-url" type="text" class="mono" maxlength="2048" spellcheck="false" placeholder="https://…/oauth/token" bind:value={service.auth.token_url} oninput={changed}>
         <label class="ed-label" for="scope" title="Separated by spaces, as the service names them">Scopes<span class="ed-optional">{" · optional"}</span></label>
-        <input id="scope" type="text" class="mono" maxlength="2048" spellcheck="false" bind:value={scope} oninput={changed}>
+        <input id="scope" type="text" class="mono" maxlength="2048" spellcheck="false" bind:value={service.auth.scope} oninput={changed}>
         <label class="ed-label" for="client-id" title="Of the OAuth app you created in the service's developer settings">Client ID</label>
-        <input id="client-id" type="text" class="mono" maxlength="512" spellcheck="false" bind:value={clientId} oninput={changed}>
+        <input id="client-id" type="text" class="mono" maxlength="512" spellcheck="false" bind:value={service.auth.client_id} oninput={changed}>
         <label id="client-secret-label" class="ed-label" for="client-secret">{kind === "oauth-app" ? "Client secret" : "Client secret (if it has one)"}</label>
-        <input id="client-secret" type="password" autocomplete="off" placeholder={checked.has_client_secret ? "Stored · type to replace" : ""} bind:value={clientSecret} oninput={changed}>
+        <input id="client-secret" type="password" autocomplete="off" placeholder={checked.has_client_secret ? "Stored · type to replace" : ""} bind:value={service.client_secret} oninput={changed}>
         <div id="redirect" class={["quiet ed-hint", { hidden: kind !== "oauth" }]}>Redirect URI <span class="mono">http://127.0.0.1/callback</span> (any port)</div>
         <label id="reauth-row" class={["ed-check", { hidden: !checked.show_reauth }]} title="Opens the sign-in page again: for another account, or after a revoked access">
-          <input id="reauth" type="checkbox" bind:checked={reauth} onchange={changed}> Sign in again
+          <input id="reauth" type="checkbox" bind:checked={service.reauth} onchange={changed}> Sign in again
         </label>
-        <Banner tone="info" role="status" class="ed-gap" shown={signing} text={step} />
+        <Banner tone="info" role="status" class="ed-gap" shown={saving.signing} text={saving.step} />
       </div>
 
       <div id="auth-name-panel" class={{ hidden: !(kind === "header" || kind === "query" || kind === "basic") }}>
         <label id="auth-name-label" class="ed-label" for="auth-name">{kind === "header" ? "Header" : kind === "query" ? "Parameter" : "User"}</label>
-        <input id="auth-name" type="text" class="mono" maxlength="128" spellcheck="false" placeholder={kind === "header" ? "X-API-Key" : kind === "query" ? "api_key" : ""} bind:value={authName} oninput={changed}>
+        <input id="auth-name" type="text" class="mono" maxlength="128" spellcheck="false" placeholder={kind === "header" ? "X-API-Key" : kind === "query" ? "api_key" : ""} bind:value={service.auth.name} oninput={changed}>
       </div>
       <div id="secret-panel" class={{ hidden: kind === "none" || isOAuth }}>
         <label id="secret-label" class="ed-label" for="secret">{kind === "bearer" ? "Token" : kind === "basic" ? "Password" : "Key"}</label>
-        <input id="secret" type="password" autocomplete="off" disabled={drop && !!checked.keeps_secret} placeholder={checked.keeps_secret ? "Stored · type to replace" : ""} bind:value={secret} oninput={changed}>
+        <input id="secret" type="password" autocomplete="off" disabled={service.drop_secret && !!checked.keeps_secret} placeholder={checked.keeps_secret ? "Stored · type to replace" : ""} bind:value={service.secret} oninput={changed}>
         <div id="secret-note" class="quiet ed-hint">{checked.keeps_secret ? "Empty keeps the stored one" : "Stored encrypted"}</div>
-        <label id="drop-row" class={["ed-check", { hidden: !checked.keeps_secret }]}><input id="drop" type="checkbox" bind:checked={drop} onchange={changed}> Remove the stored one</label>
+        <label id="drop-row" class={["ed-check", { hidden: !checked.keeps_secret }]}><input id="drop" type="checkbox" bind:checked={service.drop_secret} onchange={changed}> Remove the stored one</label>
       </div>
     </fieldset>
 
@@ -378,8 +306,8 @@
   </div>
 </main>
 <Footer
-  problem={checked.problem} cancel={signing ? "Stop" : "Cancel"} save={saveLabel(!target, kind, checked)}
+  problem={checked.problem} cancel={saving.signing ? "Stop" : "Cancel"} save={saveLabel(!target, kind, checked)}
   {disabled} oncancel={cancel} onsave={save}
 >
-  <Banner tone="err" role="alert" text={error} />
+  <Banner tone="err" role="alert" text={saving.error} />
 </Footer>

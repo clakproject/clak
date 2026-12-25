@@ -13,8 +13,9 @@
   import { oneLine } from "../dialog/form.ts";
   import { latest } from "../dialog/latest.ts";
   import { fitToContent } from "../dialog/open.ts";
+  import { Saving } from "../dialog/saving.svelte.ts";
   import type { ConnectorDraft, ConnectorForm } from "../lib/app-data.ts";
-  import { errorText, invoke, listenHere } from "../lib/backend.ts";
+  import { errorText, invoke } from "../lib/backend.ts";
   import Icon from "../lib/components/Icon.svelte";
   import Segmented from "../lib/components/Segmented.svelte";
   import { heading, saveLabel } from "./words.ts";
@@ -42,13 +43,9 @@
   /// The token box is still the link's one (the token stays in the app).
   let linkToken = $state(initial.link_token);
   let armed = $state(initial.armed_in === 0);
-  let busy = $state(false);
   let testing = $state(false);
   let probe = $state.raw<{ tone: "" | "ok" | "failed"; text: string }>({ tone: "", text: "" });
-  let error = $state("");
-  /// The step of the sign-in.
-  let step = $state("");
-  let signing = $state(false);
+  const saving = new Saving();
   const probes = latest();
 
   const form = (): ConnectorForm => ({
@@ -58,7 +55,7 @@
   const check = new Check(() => invoke("connector_check", { form: form() }));
   const checked = $derived(check.result);
   const hasToken = () => token.trim().length > 0 || linkToken;
-  const disabled = $derived(!armed || busy || !!checked.problem || checked.problem === undefined);
+  const disabled = $derived(!armed || saving.busy || !!checked.problem || checked.problem === undefined);
   // Only what changes the decision: an existing connector, and permissions starting over.
   const intro = $derived(initial.restricted ? "Already added: the link only updates its sign-in"
     : checked.permissions_restart ? "Agents will have to ask permission again" : "");
@@ -74,7 +71,7 @@
     probes.skip();
     testing = false;
     probe = { tone: probe.tone, text: "" };
-    error = "";
+    saving.error = "";
     check.change({ can_probe: false });
   };
   const kind = (value: "url" | "stdio") => {
@@ -103,28 +100,13 @@
 
   const save = async () => {
     if (disabled) return;
-    error = "";
-    step = "";
-    signing = !stdio && !!checked.needs_sign_in;
-    busy = true;
-    try {
-      await invoke("connector_save", { form: form() });
-      return; // saved: the window closes by itself
-    } catch (e) {
-      error = errorText(e);
-    }
-    busy = false;
-    signing = false;
-    void check.refresh();
+    await saving.run(() => invoke("connector_save", { form: form() }), !stdio && !!checked.needs_sign_in);
+    if (saving.error) void check.refresh();
   };
-
-  // During sign-in, the first click stops the sign-in; the window stays.
-  const cancel = () => void invoke(busy ? "editor_stop" : "editor_close");
+  const cancel = () => saving.cancel();
 
   onMount(() => {
-    void listenHere("connector-status", (text) => {
-      if (busy) step = text;
-    });
+    saving.start("connector-status");
     let timer: ReturnType<typeof setTimeout> | undefined;
     void (async () => {
       await check.refresh();
@@ -159,7 +141,7 @@
 
   <Banner tone="info" class="ed-gap" title="Anyone can write a link. Nothing connects until you confirm." shown={initial.from_link} text="Check the name and address from this clak:// link before you connect." />
 
-  <fieldset id="inputs" disabled={busy}>
+  <fieldset id="inputs" disabled={saving.busy}>
     <Segmented
       class={initial.can_choose ? "ed-segmented ed-kind" : "ed-segmented ed-kind hidden"} label="Connection type"
       value={stdio ? "stdio" : "url"} onchange={kind}
@@ -239,15 +221,15 @@
     </div>
 
     <div class="ed-probe">
-      <button id="probe" title="Connects to the server and asks for its list of commands, without saving anything." disabled={busy || testing || !checked.can_probe} onclick={test}><Icon name="test" />Test connection</button>
+      <button id="probe" title="Connects to the server and asks for its list of commands, without saving anything." disabled={saving.busy || testing || !checked.can_probe} onclick={test}><Icon name="test" />Test connection</button>
       <span id="probe-result" role="status" class={probe.tone}>{probe.text}</span>
     </div>
   </fieldset>
 
-  <Banner tone="info" role="status" class="ed-gap" shown={signing} text={step} />
-  <Banner tone="err" role="alert" class="ed-gap" text={error} />
+  <Banner tone="info" role="status" class="ed-gap" shown={saving.signing} text={saving.step} />
+  <Banner tone="err" role="alert" class="ed-gap" text={saving.error} />
 </main>
 <Footer
-  bind:this={footer} problem={checked.problem} cancel={busy ? "Stop" : "Cancel"}
+  bind:this={footer} problem={checked.problem} cancel={saving.busy ? "Stop" : "Cancel"}
   save={saveLabel(initial, checked, stdio, hasToken())} {disabled} oncancel={cancel} onsave={save}
 />

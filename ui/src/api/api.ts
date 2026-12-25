@@ -1,6 +1,62 @@
 // The REST API's rows and sentences.
-import type { ApiCheck, ApiEndpoint } from "../lib/app-data.ts";
+import { oneLine } from "../dialog/form.ts";
+import type { ApiCheck, ApiDraft, ApiEndpoint, ApiForm, ApiImport } from "../lib/app-data.ts";
 import type { AuthKind } from "../lib/hub-data.ts";
+
+export const KINDS: [AuthKind, string][] = [
+  ["none", "None"],
+  ["bearer", "Bearer token"],
+  ["header", "API key in a header"],
+  ["query", "API key in the query"],
+  ["basic", "Basic (user and password)"],
+  ["oauth", "OAuth with browser sign-in"],
+  ["oauth-app", "OAuth, app only (client credentials)"],
+];
+
+/// The left side of the window: the service, without its endpoints.
+export type Service = Omit<ApiForm, "endpoints" | "source">;
+
+type Described = Pick<ApiImport, "name" | "base_url" | "auth">;
+const authOf = ({ auth }: Described): Service["auth"] => ({
+  kind: KINDS.some(([kind]) => kind === auth.kind) ? auth.kind : "none",
+  name: oneLine(auth.name || ""),
+  authorization_url: oneLine(auth.authorization_url || ""),
+  token_url: oneLine(auth.token_url || ""),
+  scope: oneLine(auth.scope || ""),
+  client_id: oneLine(auth.client_id || ""),
+});
+
+/// The one to edit, or an empty one.
+export function serviceOf({ target, sign_in }: ApiDraft): Service {
+  return {
+    name: oneLine(target?.name ?? ""),
+    command: oneLine(target?.command || ""),
+    base_url: oneLine(target?.base_url ?? ""),
+    auth: authOf(target ?? { name: "", base_url: null, auth: { kind: "none", name: null, authorization_url: null, token_url: null, scope: null, client_id: null } }),
+    secret: "",
+    drop_secret: false,
+    client_secret: "",
+    reauth: sign_in,
+  };
+}
+
+/// A new service as a document describes it. The name and the address the user wrote stay, unless
+/// they are those of the document `before`. What was typed to sign in stays with its address.
+export function describedBy(doc: Described, service: Service, before?: Described): Service {
+  const [name, url] = [service.name.trim(), service.base_url.trim()];
+  const next: Service = {
+    ...service,
+    name: !name || name === before?.name ? oneLine(doc.name) : service.name,
+    base_url: doc.base_url && (!url || url === before?.base_url) ? oneLine(doc.base_url) : service.base_url,
+    auth: authOf(doc),
+  };
+  const moved = changesOrigin(url, next.base_url);
+  if (moved) next.secret = "";
+  if (moved || changesOrigin(service.auth.authorization_url, next.auth.authorization_url) || changesOrigin(service.auth.token_url, next.auth.token_url)) {
+    next.client_secret = "";
+  } else next.auth.client_id ||= service.auth.client_id;
+  return next;
+}
 
 /// Like a stored secret, a typed one stays only with the same scheme, host and port.
 /// With no address before, it wasn't meant for another one.
