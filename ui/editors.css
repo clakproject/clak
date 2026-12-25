@@ -3,7 +3,8 @@
    menu, fields with the focus ring). The base variables are those of clak.css. */
 
 /* ============================================================ the tab */
-/* The rest (cards, tiles, pills, bars, switches) belongs to panel.css. */
+/* The shared parts (cards, tiles, badges, notices) are in clak.css; the switch and the panel's
+   layout in panel.css. */
 
 .ed-card.off .tile { filter: grayscale(1); opacity: .6; }
 .ed-card.off .ed-name { color: var(--quiet); }

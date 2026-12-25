@@ -389,6 +389,8 @@ select option { background: var(--menu); color: var(--text); }
   display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif;
   background: var(--notice-ink, var(--quiet)); color: var(--solid);
 }
+/* The mark is only a drawing: not read aloud, where the browser can be told so. */
+@supports (content: "i" / "") { .notice::before { content: var(--notice-mark, "i") / ""; } }
 .notice.info { --notice-bg: var(--accent-bg); --notice-ink: var(--accent-ink); }
 .notice.warn { --notice-bg: var(--caution-bg); --notice-ink: var(--caution); --notice-mark: "!"; }
 .notice.err { --notice-bg: var(--danger-bg); --notice-ink: var(--danger); --notice-mark: "\00d7"; }
@@ -444,4 +446,5 @@ html.mac .titlebar { display: block; position: fixed; top: 0; left: 0; right: 0;
   :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus { outline: 2px solid Highlight; outline-offset: -1px; }
   /* Whatever color the state has of its own, it must read on the highlight. */
   .segmented button:is(.on, .selected) { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  .segmented button:is(.on, .selected) .count { color: inherit; }
 }
