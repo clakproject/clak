@@ -71,9 +71,8 @@ So the entries are grouped by `X.Y`:
 - On that page **Continue** works as soon as the server knows that the page is open, also if the reply
   to **Open in browser** never comes. The middle button of the mouse doesn't open it any more: the server
   wouldn't know.
-- In a server's form, a number goes with all its digits, or is an error if it can't. A date and time
-  you don't change goes back as the server proposed it, if the field can show it and the computer's
-  time zone stays the same.
+- In a server's form, a long whole number keeps all its digits. A date and time you don't change goes back
+  as the server proposed it, if the field can show it and the computer's time zone stays the same.
 - **Run**, in the panel and on Android, runs a command only as you read it. If its program has changed it
   since, Clak refuses and says so, and shows the new description and parameters.
 - Loading an OpenAPI document with another scheme, host or port, for the API or for its sign-in, clears
