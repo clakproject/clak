@@ -8,8 +8,10 @@ let frames: (() => void)[] = [];
 let timers: { at: number; run: () => void }[] = [];
 let moved: () => void;
 const page = new EventTarget();
+class Scroller extends EventTarget {}
 Object.assign(globalThis, {
   window: page,
+  Element: Scroller,
   document: { getAnimations: () => [] },
   addEventListener: page.addEventListener.bind(page),
   requestAnimationFrame: (run: () => void) => frames.push(run),
@@ -158,14 +160,43 @@ test("a button that moves counts where it already was, and everywhere for the ke
   assert.equal(counted(() => press(it, { clientY: 25 })), 1);
 });
 
-test("the user who scrolls knows where the button went", () => {
+test("the user who scrolls knows where the button went; not when the page got shorter", () => {
+  const list = Object.assign(new Scroller(), { scrollLeft: 0, scrollTop: 0, scrollHeight: 900, clientHeight: 400, isConnected: true, contains: () => true });
+  const it = button("a", {}, 600);
+  say("scroll", list);
+  moved();
+  wait(20);
+  wait(SETTLE);
+  list.scrollTop = 500;
+  it.node.box = { left: 0, top: 100, right: 100, bottom: 120 };
+  assert.equal(counted(() => press(it, { clientY: 110 })), 1);
+  wait(20);
+  // The browser takes it to the new end.
+  Object.assign(list, { scrollTop: 300, scrollHeight: 700 });
+  it.at(300);
+  wait(20);
+  assert.equal(counted(() => press(it, { clientY: 310 })), 0);
+  wait(SETTLE);
+  assert.equal(counted(() => press(it, { clientY: 310 })), 1);
+  list.isConnected = false;
+  moved();
+});
+
+test("a place never painted leaves no trace: the browser scrolls to keep the page still", () => {
   const it = button("a", {}, 0);
   moved();
   wait(20);
   wait(SETTLE);
-  it.node.box = { left: 0, top: 300, right: 100, bottom: 320 };
-  say("scroll", page);
-  assert.equal(counted(() => press(it, { clientY: 310 })), 1);
+  it.at(40);
+  it.at(0);
+  wait(20);
+  assert.equal(counted(() => press(it)), 1);
+  // Painted there: it did move.
+  it.at(40);
+  wait(20);
+  it.at(0);
+  wait(20);
+  assert.equal(counted(() => press(it)), 0);
 });
 
 test("a focus moved by code doesn't take the Enter meant for another button; one moved by the user does", () => {

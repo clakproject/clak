@@ -62,7 +62,40 @@ function painted(): Moment {
 interface Point { x: number; y: number }
 interface Box { left: number; top: number; right: number; bottom: number }
 const holds = (box: Box, { x, y }: Point) => x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1;
+/// Less than a pixel apart is the same place.
+const same = (a: Box, b: Box) => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1;
 const empty = (box: Box) => box.right <= box.left || box.bottom <= box.top;
+const shift = ({ left, top, right, bottom }: Box, { x, y }: Point): Box => ({ left: left - x, top: top - y, right: right - x, bottom: bottom - y });
+
+/// What scrolls, and how far the user took it in all. Read when the buttons are looked at: a scroll
+/// by itself costs nothing, however many they are.
+const scrolled = new Map<Element, { at: Point; end: number; byHand: Point }>();
+function readScrolls(): void {
+  for (const [node, was] of scrolled) {
+    if (!node.isConnected) {
+      scrolled.delete(node);
+      continue;
+    }
+    const at = { x: node.scrollLeft, y: node.scrollTop };
+    const end = node.scrollHeight - node.clientHeight;
+    // The page got shorter than where it was: the browser took it to the end, not the user.
+    const pushed = at.y < was.at.y && end < was.end && at.y >= end - 1;
+    if (!pushed) was.byHand = { x: was.byHand.x + at.x - was.at.x, y: was.byHand.y + at.y - was.at.y };
+    Object.assign(was, { at, end });
+  }
+}
+const scrolls = (node: Element | null) => {
+  if (node && !scrolled.has(node)) scrolled.set(node, { at: { x: 0, y: 0 }, end: 0, byHand: { x: 0, y: 0 } });
+};
+function scrolledFor(button: Element): Point {
+  const sum = { x: 0, y: 0 };
+  for (const [node, { byHand }] of scrolled) {
+    if (!node.contains(button)) continue;
+    sum.x += byHand.x;
+    sum.y += byHand.y;
+  }
+  return sum;
+}
 
 class Button {
   readonly node: HTMLElement;
@@ -72,7 +105,10 @@ class Button {
   /// Since when it says this, and since when it works.
   private said = LONG_AGO;
   private worked = LONG_AGO;
+  /// Where it is, since when, and how far it had been scrolled.
   private box: Box | undefined;
+  private there = LONG_AGO;
+  private scroll: Point = { x: 0, y: 0 };
   /// Where it was, and until when.
   private was: { box: Box; until: Moment }[] = [];
 
@@ -87,24 +123,37 @@ class Button {
     Object.assign(this, { says, works, settle });
   }
 
-  /// Where it is now. `byHand`: the user scrolled, and what was on screen went along.
+  /// Where it is now. `byHand`: the user moved it, and knows where it went.
   look(byHand: boolean): void {
     const { left, top, right, bottom } = this.node.getBoundingClientRect();
-    const [old, box] = [this.box, { left, top, right, bottom }];
+    const box = { left, top, right, bottom };
+    const now = performance.now();
+    // A place never painted wasn't one: from the one before.
+    if (this.there.at > now && this.was.at(-1)?.until === this.there) {
+      this.box = this.was.pop()!.box;
+      this.there = LONG_AGO;
+    }
+    const old = this.box;
+    const scroll = scrolledFor(this.node);
+    // Where it was goes along with what the user did.
+    const by = byHand && old ? { x: old.left - left, y: old.top - top } : { x: scroll.x - this.scroll.x, y: scroll.y - this.scroll.y };
+    this.scroll = scroll;
+    // The browser may scroll a page to keep it still, when something comes above.
+    if (old && same(old, box)) return;
     this.box = box;
-    if (!old || (old.left === left && old.top === top && old.right === right && old.bottom === bottom)) return;
+    if (!old) return;
     if (empty(old)) {
       // It was hidden.
       this.said = painted();
       this.was = [];
-    } else if (byHand) {
-      const [x, y] = [left - old.left, top - old.top];
-      for (const { box: b } of this.was) Object.assign(b, { left: b.left + x, right: b.right + x, top: b.top + y, bottom: b.bottom + y });
-    } else {
-      // Older than any press still to come.
-      const now = performance.now();
-      this.was = [...this.was.filter(({ until }) => until.at > now - 10_000), { box: old, until: painted() }];
+      return;
     }
+    const from = shift(old, by);
+    // None older than any press still to come.
+    this.was = this.was.filter(({ until }) => until.at > now - 10_000).map((w) => ({ ...w, box: shift(w.box, by) }));
+    if (same(from, box)) return;
+    this.there = painted();
+    this.was = [...this.was.filter((w) => !same(w.box, from)), { box: from, until: this.there }];
   }
 
   /// Whether what happened at `at`, at that point or with that focus, was for this choice.
@@ -113,7 +162,7 @@ class Button {
     if (!this.works || this.worked.at > at || this.said.at > before) return false;
     if (on.focused && on.focused.at > before) return false;
     const { point } = on;
-    return !point || (!!this.box && holds(this.box, point) && this.was.every(({ box, until }) => until.at <= before || holds(box, point)));
+    return !point || !!this.box && holds(this.box, point) && this.was.every(({ box, until }) => until.at <= before || holds(box, point));
   }
 
   readonly clicked = (click: MouseEvent): void => {
@@ -165,7 +214,9 @@ function follow(): void {
 
   let byHand = false;
   let moving = false;
+  /// At each change of the page: about a millisecond with 900 buttons.
   const look = () => {
+    readScrolls();
     for (const button of buttons) button.look(byHand);
     if (moving) return;
     // What slides into place moves without a change in the page: once there, again.
@@ -183,7 +234,8 @@ function follow(): void {
     byHand = false;
   };
   new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
-  on("scroll", lookByHand);
+  scrolls(document.scrollingElement);
+  on("scroll", ({ target }) => scrolls(target instanceof Element ? target : null));
   on("resize", lookByHand);
   // An error that goes away as the user types makes the page shorter: they know. The change comes
   // before any timer.
