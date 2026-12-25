@@ -567,7 +567,9 @@ async fn answer(
 /// A program's commands as Clak keeps them (`{key}`), or what the user decides about them
 /// (`{key, action, name, digest}`: approve, ask, off, approve_all with `commands`, reset,
 /// forget_missing). The page is the user's, behind the password: it may approve, as the app
-/// hosting the hub may; an approval names the version on screen.
+/// hosting the hub may; an approval names the version on screen. So does every decision, with
+/// the list's `version`: if the commands changed since, nothing is decided, and the reply says
+/// `refused`.
 async fn commands(
     State(page): State<Arc<Page>>,
     headers: HeaderMap,
@@ -594,11 +596,17 @@ async fn commands(
         Some("forget_missing") => Some(json!({ "type": "forget_missing", "key": key })),
         Some(_) => return refuse(StatusCode::BAD_REQUEST, "Nothing to do of that kind."),
     };
-    if let Some(Value::Object(message)) = message {
+    let on_screen = page.broker.run(|c| c.panel_commands(key));
+    let refused = message.is_some() && body.get("version") != on_screen.get("version");
+    if !refused && let Some(Value::Object(message)) = message {
         let (outbox, _replies) = Outbox::channel();
         clak_hub::control_channel::panel_message(&page.broker, &message, &outbox, true);
     }
-    Json(page.broker.run(|c| c.panel_commands(key))).into_response()
+    let mut reply = page.broker.run(|c| c.panel_commands(key));
+    if refused {
+        reply["refused"] = json!(true);
+    }
+    Json(reply).into_response()
 }
 
 /// What can be taken away, as the panel does: a permission, a connected agent, an "Always
@@ -1203,6 +1211,18 @@ mod tests {
                 .unwrap();
             assert_eq!(response.status(), status, "{action}");
         }
+        // Decided on a list that has changed since: nothing, and the page is told.
+        let late = served
+            .post(
+                "/api/commands",
+                json!({ "key": "app:x", "action": "reset", "version": "before" }),
+            )
+            .header("cookie", &cookie)
+            .send()
+            .await
+            .unwrap();
+        let body: Value = serde_json::from_str(&late.text().await.unwrap()).unwrap();
+        assert_eq!(body["refused"], true);
         assert!(served.state(&cookie).await["commands"].is_array());
         served.stop().await;
     }

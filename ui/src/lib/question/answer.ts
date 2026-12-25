@@ -65,7 +65,8 @@ function start(field: FormField): Value {
     case "boolean": return value === true;
     case "choice": return typeof value === "string" ? value : null;
     case "choices": return Array.isArray(value) ? value : [];
-    case "number": return typeof value === "number" ? String(value) : "";
+    // As text, for the hub too: a number of JavaScript would round it.
+    case "number": return typeof value === "string" ? value : "";
     case "text": return typeof value !== "string" ? "" : field.format === "date-time" ? toLocal(value) : value;
   }
 }
@@ -79,8 +80,10 @@ function sent({ field, value }: Row): unknown {
   if (typeof value === "boolean") return value;
   if (Array.isArray(value)) return value.length ? value : undefined;
   if (!value) return undefined;
-  if (field.kind === "number") return Number(value);
-  return field.kind === "text" && field.format === "date-time" ? withOffset(value) : value;
+  if (field.kind !== "text" || field.format !== "date-time") return value;
+  // The control shows neither the seconds nor the offset: a default that nobody changed goes back
+  // as it came, or it could be another moment.
+  return typeof field.default === "string" && value === toLocal(field.default) ? field.default : withOffset(value);
 }
 
 /// What is wrong with a field typed halfway ("1e", a date without its year): the control has no

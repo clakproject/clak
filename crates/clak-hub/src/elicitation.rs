@@ -300,9 +300,24 @@ impl Field {
                 }
                 Ok(Value::String(text.to_owned()))
             }
+            // From a page it comes as the text typed: a number of JavaScript would round it.
             Kind::Number { integer, min, max } => {
-                let Some(number) = value.as_f64().filter(|n| n.is_finite()) else {
+                let text = match value {
+                    Value::Number(number) => number.to_string(),
+                    Value::String(text) => text.trim().to_owned(),
+                    _ => String::new(),
+                };
+                let Some(number) = text
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|_| decimal(&text).is_some())
+                else {
                     return Err(format!("“{title}” must be a number."));
+                };
+                let Some(exact) = exact(&text, number) else {
+                    return Err(format!(
+                        "“{title}” can't be sent exactly as it is written: use fewer digits."
+                    ));
                 };
                 if *integer && number.fract() != 0.0 {
                     return Err(format!("“{title}” must be a whole number."));
@@ -317,11 +332,7 @@ impl Field {
                 {
                     return Err(format!("“{title}” must be at most {}.", shown(*max)));
                 }
-                Ok(if *integer && number.abs() < 9.0e15 {
-                    json!(number as i64)
-                } else {
-                    value.clone()
-                })
+                Ok(exact)
             }
             Kind::Boolean => value
                 .as_bool()
@@ -369,7 +380,10 @@ impl Field {
             "title": self.title,
             "description": self.description,
             "required": self.required,
-            "default": self.default,
+            "default": match &self.default {
+                Some(Value::Number(number)) => json!(written(number)),
+                default => json!(default),
+            },
         });
         let more = match &self.kind {
             Kind::Text {
@@ -718,6 +732,62 @@ fn ecmascript(pattern: &str) -> Option<Regex> {
     Regex::new(&written).ok()
 }
 
+/// A number written in decimal ("-1.50e3"): its sign, its digits without the zeros at the ends,
+/// and the power of ten of the last one. The same for two texts that are the same number.
+fn decimal(text: &str) -> Option<(bool, String, i64)> {
+    let (negative, text) = match text.strip_prefix('-') {
+        Some(text) => (true, text),
+        None => (false, text),
+    };
+    let (digits, power) = match text.split_once(['e', 'E']) {
+        Some((digits, power)) => (digits, power.parse::<i64>().ok()?),
+        None => (text, 0),
+    };
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    let digits = format!("{whole}{fraction}");
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let kept = digits.trim_end_matches('0');
+    let zeros = (digits.len() - kept.len()) as i64;
+    let kept = kept.trim_start_matches('0');
+    if kept.is_empty() {
+        return Some((false, String::new(), 0));
+    }
+    let power = power
+        .checked_sub(fraction.len() as i64)?
+        .checked_add(zeros)?;
+    Some((negative, kept.to_owned(), power))
+}
+
+/// The number that goes to the server: whole when it is and fits, otherwise `number`, the nearest
+/// there is to `text`. `None` if that one isn't written with the same digits: it would be another
+/// number, and nobody would know.
+fn exact(text: &str, number: f64) -> Option<Value> {
+    if let Ok(whole) = text.parse::<i64>() {
+        return Some(json!(whole));
+    }
+    if let Ok(whole) = text.parse::<u64>() {
+        return Some(json!(whole));
+    }
+    if !number.is_finite() || decimal(text) != decimal(&format!("{number:e}")) {
+        return None;
+    }
+    Some(if number.fract() == 0.0 && number.abs() < 9.0e15 {
+        json!(number as i64)
+    } else {
+        json!(number)
+    })
+}
+
+/// A default as the user would write it, with all its digits.
+fn written(number: &serde_json::Number) -> String {
+    match number.as_f64() {
+        Some(float) if number.is_f64() => shown(float),
+        _ => number.to_string(),
+    }
+}
+
 /// A number as people write it: 5, not 5.0.
 fn shown(number: f64) -> String {
     if number.fract() == 0.0 && number.abs() < 9.0e15 {
@@ -958,6 +1028,74 @@ mod tests {
             Refused::from("Open the page first.").to_json(),
             json!({ "error": "Open the page first.", "fields": [] })
         );
+    }
+
+    #[test]
+    fn a_number_goes_exact_or_not_at_all() {
+        let form = form(json!({ "properties": {
+            "n": { "type": "number", "title": "N" },
+            "id": { "type": "integer", "title": "Id" },
+        }}));
+        let check = |field: usize, value: Value| form.fields[field].check(&value);
+        for (typed, goes) in [
+            ("36", json!(36)),
+            ("-0.5", json!(-0.5)),
+            (".5", json!(0.5)),
+            ("0.10", json!(0.1)),
+            ("1.5e3", json!(1500)),
+            ("1e21", json!(1e21)),
+            ("0.000", json!(0)),
+            ("-0", json!(0)),
+            ("9007199254740993", json!(9007199254740993_i64)),
+            ("18446744073709551615", json!(u64::MAX)),
+        ] {
+            assert_eq!(check(0, json!(typed)), Ok(goes), "{typed}");
+        }
+        assert_eq!(check(1, json!("3e1")), Ok(json!(30)));
+        assert_eq!(check(1, json!(30.0)), Ok(json!(30)));
+        for lost in [
+            "1e-500",
+            "1e500",
+            "123456789012345678901",
+            "0.1234567890123456789",
+            "9007199254740993.5",
+        ] {
+            let problem = check(0, json!(lost)).unwrap_err();
+            assert!(problem.contains("exactly"), "{lost}: {problem}");
+        }
+        for wrong in [
+            json!("inf"),
+            json!("NaN"),
+            json!("1x"),
+            json!("."),
+            json!("1e"),
+            json!(true),
+        ] {
+            assert_eq!(check(0, wrong), Err("“N” must be a number.".into()));
+        }
+        assert_eq!(
+            check(1, json!("1.5")),
+            Err("“Id” must be a whole number.".into())
+        );
+    }
+
+    #[test]
+    fn a_numeric_default_reaches_the_page_with_all_its_digits() {
+        let form = form(json!({ "properties": {
+            "id": { "type": "integer", "default": 9007199254740993_i64 },
+            "share": { "type": "number", "default": 0.5 },
+            "round": { "type": "number", "default": 2.0 },
+        }}));
+        let fields = form.to_json()["fields"].clone();
+        assert_eq!(fields[0]["default"], "9007199254740993");
+        assert_eq!(fields[1]["default"], "0.5");
+        assert_eq!(fields[2]["default"], "2");
+        let back = form
+            .check(&map(json!({ "id": fields[0]["default"] })))
+            .unwrap();
+        assert_eq!(back["id"], json!(9007199254740993_i64));
+        // The hub checks once more what the interface gives it.
+        assert_eq!(form.check(&back).unwrap(), back);
     }
 
     #[test]

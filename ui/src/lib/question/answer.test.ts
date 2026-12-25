@@ -14,13 +14,13 @@ const question: QuestionData = {
 test("the server's defaults go back as they came", () => {
   const fields: FormField[] = [
     { ...about, ...text, name: "text", default: "x" },
-    { ...about, name: "number", kind: "number", integer: false, minimum: null, maximum: null, default: 0.5 },
-    { ...about, name: "zero", kind: "number", integer: true, minimum: null, maximum: null, default: 0 },
+    { ...about, name: "number", kind: "number", integer: false, minimum: null, maximum: null, default: "0.5" },
+    { ...about, name: "id", kind: "number", integer: true, minimum: null, maximum: null, default: "9007199254740993" },
     { ...about, name: "boolean", kind: "boolean", default: true },
     { ...about, name: "choice", kind: "choice", options, default: "b" },
     { ...about, name: "choices", kind: "choices", options, min_items: null, max_items: null, default: ["a", "b"] },
   ];
-  assert.deepEqual(contentOf(fields.map(rowOf)), { text: "x", number: 0.5, zero: 0, boolean: true, choice: "b", choices: ["a", "b"] });
+  assert.deepEqual(contentOf(fields.map(rowOf)), { text: "x", number: "0.5", id: "9007199254740993", boolean: true, choice: "b", choices: ["a", "b"] });
 });
 
 test("an empty field is left out, but a box says no", () => {
@@ -53,6 +53,15 @@ test("a local date and time goes with this computer's offset, and is the same mo
   assert.equal(toLocal(sent), "2026-11-16T10:30");
   assert.equal(withOffset("later"), "later");
   assert.equal(toLocal("later"), "");
+});
+
+test("a date and time that nobody changed goes back as it came", () => {
+  // The hour that comes twice when summer time ends, and what the control doesn't show.
+  for (const value of ["2026-10-25T01:15:00Z", "2026-02-01T22:33:44.567Z", "2026-11-16T10:30:00+09:00"]) {
+    const row = rowOf({ ...about, ...text, name: "when", format: "date-time", default: value });
+    assert.deepEqual(contentOf([row]), { when: value });
+    assert.deepEqual(contentOf([{ ...row, value: "2027-01-02T03:04" }]), { when: withOffset("2027-01-02T03:04") });
+  }
 });
 
 test("the buttons say what they do", () => {

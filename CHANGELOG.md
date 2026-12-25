@@ -58,6 +58,15 @@ So the entries are grouped by `X.Y`:
 - When the session on that page ends, the reason stays on screen until you log in again.
 - In a server's form, a number or a date typed halfway is an error next to its field. Before, an
   optional one was left out without a word.
+- Questions, in the app and on that page: a press that began before the buttons worked doesn't answer,
+  and no answer leaves once the time is over.
+- On the web page of `clak-daemon` a double click can't answer two questions: one that takes the place
+  of another waits a moment before its buttons work. The time left counts down by itself, also when the
+  server doesn't answer.
+- That page takes no decision on a list of commands that has changed since it was read: it reads the
+  list again and says so. After **Log out** nothing of the session comes back on screen.
+- In a server's form, a number goes with all its digits, or is an error if it can't. A date and time
+  you don't change goes back as the server proposed it.
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some
   text is slightly larger.
 - Icons and notices look the same in every window.

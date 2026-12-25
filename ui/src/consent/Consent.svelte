@@ -47,12 +47,7 @@
   const changes = kind === "change" && what.length > 0;
   const details = kind === "change" ? [] : what;
 
-  let now = $state(Date.now());
-  $effect(() => {
-    const timer = setInterval(() => (now = Date.now()), 250);
-    return () => clearInterval(timer);
-  });
-  const left = $derived(Math.max(0, Math.ceil(request.expires - now / 1000)));
+  const countdown = (left: number): string => (left ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Expired");
   const waiting = $derived((view.queue?.total ?? 0) - 1);
 
   let heading: HTMLElement;
@@ -99,7 +94,7 @@
 {#snippet facts(lines: Line[])}{#each lines as line}<dt>{line.label}</dt><dd class="selectable">{line.value}</dd>{/each}{/snippet}
 
 <div class="titlebar" data-tauri-drag-region></div>
-<Question question={request} seen={view.seen} {left} arming={kind === "call" ? CALL_ARMING : ARMING} {send}>
+<Question question={request} seen={view.seen} deadline={request.expires * 1000} arming={kind === "call" ? CALL_ARMING : ARMING} {send}>
   {#snippet layout(parts)}
     <main bind:this={main}>
       <div id="sheet" bind:this={sheet}>
@@ -187,7 +182,7 @@
     {/if}
     <footer bind:this={footer}>
       <div class="left">
-        <span class="quiet">{#if waiting > 0}<span class="queue">{`${waiting} more · `}</span>{/if}<span id="countdown" class={{ urgent: left <= 15 }}>{left ? `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Expired"}</span></span>
+        <span class="quiet">{#if waiting > 0}<span class="queue">{`${waiting} more · `}</span>{/if}<span id="countdown" class={{ urgent: parts.left <= 15 }}>{countdown(parts.left)}</span></span>
         {@render parts.block()}
       </div>
       <div class="buttons">

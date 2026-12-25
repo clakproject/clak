@@ -7,12 +7,13 @@
   import { destructive, type Answer, type Outcome } from "../lib/question/answer.ts";
   import Question from "../lib/question/Question.svelte";
   import Lines from "./Lines.svelte";
+  import { Place } from "./place.svelte.ts";
   import type { PageQuestion } from "./server.ts";
 
-  let { question, now, send, wanted }: {
+  let { question, deadline, send, wanted }: {
     question: PageQuestion;
-    /// The server's.
-    now: number;
+    /// By this computer's clock (`Date.now()`).
+    deadline: number;
     send: (question: PageQuestion, answer: Answer) => Promise<Outcome>;
     /// The one the page's address points to.
     wanted: boolean;
@@ -23,8 +24,10 @@
 
   // On screen from the start, unlike the app's windows.
   const seen = Date.now();
-  const left = $derived(Math.max(0, Math.round(question.expires - now)));
   const { page, form, choices } = untrack(() => question);
+  const arming = choices?.scopes.length ? CALL_ARMING : ARMING;
+  // The one above was answered, or a line came: this card waits again where it stopped.
+  const place = new Place(arming);
   const danger = untrack(() => destructive(question));
 
   const show = (card: HTMLElement) => {
@@ -32,11 +35,11 @@
   };
 </script>
 
-{#snippet time()}<p class="meta">{left ? `Expires in ${left} s` : "Expired"}</p>{/snippet}
+{#snippet time(left: number)}<p class="meta">{left ? `Expires in ${left} s` : "Expired"}</p>{/snippet}
 
-<div class={["card", wanted && "focus"]} id={`q-${question.id}`} {@attach show}>
+<div class={["card", wanted && "focus"]} id={`q-${question.id}`} {@attach show} {@attach place.watch}>
   <Question
-    {question} {seen} {left} arming={choices?.scopes.length ? CALL_ARMING : ARMING} opened={question.opened} link
+    {question} {seen} {deadline} moving={place.moving} {arming} opened={question.opened} link
     send={(answer) => send(question, answer)}
   >
     {#snippet layout(parts)}
@@ -58,7 +61,7 @@
         {/if}
         <p class="field-error" role="alert">{parts.problem}</p>
         {#if question.note}<p class="note">{question.note}</p>{/if}
-        <div class="row"><div class="actions">{@render parts.allow()}{@render parts.deny()}</div>{@render time()}</div>
+        <div class="row"><div class="actions">{@render parts.allow()}{@render parts.deny()}</div>{@render time(parts.left)}</div>
       {:else}
         <p class="title">{question.question || question.title}</p>
         {#if question.warning}<p class="notice warn">{question.warning}</p>{/if}
@@ -76,7 +79,7 @@
         {#if question.note}<p class="note">{question.note}</p>{/if}
         {#if choices?.scopes.length}<fieldset class="scopes"><legend>Allow for</legend>{@render parts.scopes()}</fieldset>{/if}
         {@render parts.always()}
-        <div class="row"><div class="actions">{@render parts.allow()}{@render parts.deny()}</div>{@render time()}</div>
+        <div class="row"><div class="actions">{@render parts.allow()}{@render parts.deny()}</div>{@render time(parts.left)}</div>
         {#if choices?.block}<div class="block-row">{@render parts.block()}</div>{/if}
       {/if}
     {/snippet}

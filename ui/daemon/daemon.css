@@ -90,7 +90,7 @@ button {
 button.accent { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 button.deny { color: var(--danger); }
 button.quiet { border-color: transparent; background: transparent; color: var(--quiet); }
-button:disabled { opacity: .45; cursor: default; }
+:is(button:disabled, [aria-disabled="true"]) { opacity: .45; cursor: default; }
 
 form { display: flex; gap: var(--space-2-half); flex-wrap: wrap; }
 input[type=password] {
@@ -114,7 +114,7 @@ code { font-size: var(--text-small); }
 
 .block-row { margin-top: var(--space-2); }
 .link.danger { background: none; border: none; padding: 0; color: var(--danger); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--text-small); }
-.link.danger:disabled { opacity: .5; cursor: default; }
+.link.danger:is(:disabled, [aria-disabled="true"]) { opacity: .5; cursor: default; }
 
 /* A server's question (ui/form.css): the button to its page, and its fields. */
 a.button { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 40px; text-decoration: none; padding: var(--space-2) var(--space-4); border-radius: var(--radius); border: 1px solid var(--accent); font: inherit; }

@@ -6,16 +6,22 @@
   import Approve from "./Approve.svelte";
   import Lines from "./Lines.svelte";
 
-  let { program, open, onopen, onclose, decide }: {
+  let { program, open, off, onopen, onclose, decide }: {
     program: ProgramCommands;
     /// Its commands, while it is open.
-    open: CommandsReply | null | undefined;
+    open: CommandsReply | undefined;
+    /// They changed meanwhile: nothing to decide until they are read again.
+    off: boolean;
     onopen: () => void;
     onclose: () => void;
     decide: (what: object) => void;
   } = $props();
 
   const STATUS = { approved: "approved", changed: "changed", new: "new", ask: "asks every time", off: "off" };
+
+  const act = (what: object) => {
+    if (!off) decide(what);
+  };
 
   const commands = $derived(open?.commands ?? []);
   const offered = $derived(commands.filter((c) => !c.missing_since));
@@ -30,13 +36,13 @@
       <div class="actions">
         {#if c.status !== "approved" && c.state !== "off"}
           <Approve
-            text={c.status === "changed" ? "Approve the change" : "Approve"} version={c.digest}
+            text={c.status === "changed" ? "Approve the change" : "Approve"} version={c.digest} {off}
             onclick={() => decide({ action: "approve", name: c.name, digest: c.digest })} />
         {/if}
         {#if c.state !== "ask" && c.status !== "new"}
-          <button onclick={() => decide({ action: "ask", name: c.name })}>{c.state === "off" ? "Turn on" : "Ask each time"}</button>
+          <button aria-disabled={off || undefined} onclick={() => act({ action: "ask", name: c.name })}>{c.state === "off" ? "Turn on" : "Ask each time"}</button>
         {/if}
-        {#if c.state !== "off"}<button class="deny" onclick={() => decide({ action: "off", name: c.name })}>Turn off</button>{/if}
+        {#if c.state !== "off"}<button class="deny" aria-disabled={off || undefined} onclick={() => act({ action: "off", name: c.name })}>Turn off</button>{/if}
       </div>
     {/if}
   </div>
@@ -48,10 +54,10 @@
     {#each commands as c (c.name)}{@render command(c)}{/each}
     <div class="actions">
       {#if program.to_review}
-        <Approve text="Approve the new and changed" version={JSON.stringify(fresh)} onclick={() => decide({ action: "approve_all", commands: fresh })} />
+        <Approve text="Approve the new and changed" version={JSON.stringify(fresh)} {off} onclick={() => decide({ action: "approve_all", commands: fresh })} />
       {/if}
-      {#if program.approved}<button onclick={() => decide({ action: "reset" })}>Reset approvals</button>{/if}
-      {#if commands.length > offered.length}<button onclick={() => decide({ action: "forget_missing" })}>Forget the ones no longer offered</button>{/if}
+      {#if program.approved}<button aria-disabled={off || undefined} onclick={() => act({ action: "reset" })}>Reset approvals</button>{/if}
+      {#if commands.length > offered.length}<button aria-disabled={off || undefined} onclick={() => act({ action: "forget_missing" })}>Forget the ones no longer offered</button>{/if}
       <button onclick={onclose}>Close</button>
     </div>
   {:else}

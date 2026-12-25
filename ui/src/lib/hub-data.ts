@@ -272,6 +272,8 @@ export interface CommandsReply {
   kind?: "app" | "mcp" | "api" | "conn";
   label?: string;
   first_seen?: number;
+  /// The one of `ProgramCommands`: another there, and these have changed.
+  version?: string;
   commands: KeptCommand[];
 }
 
