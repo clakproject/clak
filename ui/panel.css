@@ -6,7 +6,7 @@ body { --panel-top: 20px; display: grid; grid-template-columns: 220px minmax(0, 
 html.mac body { grid-template-columns: 202px minmax(0, 1fr); }
 
 nav {
-  display: flex; flex-direction: column; padding: var(--panel-top) 12px 14px;
+  display: flex; flex-direction: column; padding: var(--panel-top) var(--space-3) 14px;
   overflow-y: auto; overflow-x: hidden; border-right: 1px solid var(--stroke);
 }
 html.win nav { background: color-mix(in srgb, var(--quiet) 4%, transparent); }
@@ -15,9 +15,9 @@ html.win nav .drag { display: none; }
 html.mac nav .drag { position: fixed; top: 0; left: 0; right: 0; height: 34px; z-index: 1000; }
 nav .brand { display: flex; align-items: center; gap: 7px; margin-inline: 6px; font-size: 16px; font-weight: 650; letter-spacing: -.015em; }
 nav .brand svg { display: block; width: 26px; height: 26px; }
-html.mac nav .brand { gap: 9px; margin: 0 8px 16px; }
+html.mac nav .brand { gap: 9px; margin: 0 var(--space-2) var(--space-4); }
 html.mac nav .brand svg { width: 27px; height: 27px; }
-html.win nav .item + .item { margin-top: 4px; }
+html.win nav .item + .item { margin-top: var(--space-1); }
 nav button.item, html.mac nav button.item {
   display: flex; align-items: center; gap: 11px; flex: none; padding: 0 10px;
   border: none; box-shadow: none; text-align: left; font-weight: 500;
@@ -32,41 +32,41 @@ nav .selected .icon { color: currentColor; }
 nav .icon svg { width: 17px; height: 17px; }
 nav .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* How many there are is plain text; only what needs the user is a pill. */
-nav .badge { font-size: 12px; font-weight: 500; background: none; padding: 0 2px; min-width: 20px; justify-content: center; font-variant-numeric: tabular-nums; color: var(--faint); }
+nav .badge { font-size: var(--text-small); font-weight: 500; background: none; padding: 0 2px; min-width: 20px; justify-content: center; font-variant-numeric: tabular-nums; color: var(--faint); }
 nav .item.selected .badge { color: inherit; }
 nav .item .badge.accent, nav .item .badge.alert { font-size: 11px; font-weight: 600; padding: 0 6px; color: var(--accent-text); background: var(--accent); }
 nav .item .badge.alert { background: var(--danger); color: var(--solid); }
 
 /* At the bottom: whether the hub is there, and since when. */
-.hub-footer, html.mac .hub-footer { margin-top: auto; display: flex; text-align: left; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 7px; background: none; flex: none; border: 0; box-shadow: none; }
+.hub-footer, html.mac .hub-footer { margin-top: auto; display: flex; text-align: left; align-items: center; gap: 11px; padding: var(--space-2) 10px; border-radius: 7px; background: none; flex: none; border: 0; box-shadow: none; }
 .hub-footer:hover:not(:disabled) { background: var(--subtle-hover); }
 .hub-footer > :first-child { flex: none; width: 18px; display: grid; place-items: center; }
 .hub-footer > .dot { width: 8px; margin: 0 5px; }
 .hub-footer strong { font-weight: 550; }
 nav .hub-footer.bypass { background: var(--caution-bg); color: var(--caution); }
-.permissions .bar { flex-wrap: wrap; margin: 12px 0 0; }
+.permissions .bar { flex-wrap: wrap; margin: var(--space-3) 0 0; }
 .permissions .bar .text { flex-basis: 210px; }
 .permissions .bar .actions { margin-left: auto; }
-.bypass-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; margin-top: 12px; }
-.bypass-form .field > span { display: block; margin-bottom: 4px; font-size: 12px; color: var(--quiet); }
+.bypass-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; margin-top: var(--space-3); }
+.bypass-form .field > span { display: block; margin-bottom: var(--space-1); font-size: var(--text-small); color: var(--quiet); }
 .hub-footer .lines { gap: 0; }
 
 /* The narrow NavigationView: icons only, the small count in a corner. */
 @media (max-width: 760px) {
   html.win body { grid-template-columns: 54px minmax(0, 1fr); }
-  html.win nav { padding-inline: 6px; padding-bottom: 12px; }
+  html.win nav { padding-inline: 6px; padding-bottom: var(--space-3); }
   html.win nav .brand { justify-content: center; margin-inline: 0; }
   html.win nav .brand > span:last-child { display: none; }
   html.win nav .item { padding: 0; justify-content: center; }
   html.win nav .label { display: none; }
   html.win nav .badge { position: absolute; top: 1px; right: 1px; min-width: 14px; font-size: 9px; line-height: 14px; padding: 0 3px; }
   html.win nav .badge:not(.accent, .alert) { display: none; }
-  html.win .hub-footer { justify-content: center; padding: 12px 0; }
+  html.win .hub-footer { justify-content: center; padding: var(--space-3) 0; }
   html.win .hub-footer .lines { display: none; }
   html.mac body { grid-template-columns: 166px minmax(0, 1fr); }
-  html.mac nav { padding-inline: 8px; }
-  html.mac nav button.item { gap: 7px; padding-inline: 8px; }
-  html.mac .hub-footer { padding-inline: 8px; gap: 7px; }
+  html.mac nav { padding-inline: var(--space-2); }
+  html.mac nav button.item { gap: 7px; padding-inline: var(--space-2); }
+  html.mac .hub-footer { padding-inline: var(--space-2); gap: 7px; }
 }
 
 /* --- the pages ------------------------------------------------------------------------ */
@@ -89,21 +89,21 @@ html.mac .page { --bottom: 28px; --side: 26px; padding: 6px 0 var(--bottom); scr
 .page.fill > * { width: 100%; }
 .page.fill > .card { flex: 1; min-height: 0; }
 
-.readonly { position: fixed; bottom: 12px; right: 16px; font-size: 12px; color: var(--quiet); background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius); padding: 4px 10px; }
+.readonly { position: fixed; bottom: 12px; right: 16px; font-size: var(--text-small); color: var(--quiet); background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius); padding: var(--space-1) 10px; }
 
 /* On Windows the sidebar and page share a header row. */
-html.win nav .brand, header.title { min-height: 40px; margin-bottom: 16px; }
-header.title { display: flex; align-items: center; gap: 12px; }
+html.win nav .brand, header.title { min-height: 40px; margin-bottom: var(--space-4); }
+header.title { display: flex; align-items: center; gap: var(--space-3); }
 header.title h1 { flex: 1; font-size: 28px; font-weight: 600; line-height: 1.25; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.mac header.title { min-height: 32px; margin-bottom: 18px; }
 html.mac header.title h1 { font-size: 22px; font-weight: 650; }
 .intro { margin: 0 0 14px 1px; color: var(--quiet); }
 /* What the list shows, above it. */
-.filter { margin-bottom: 12px; }
+.filter { margin-bottom: var(--space-3); }
 .filter .count { margin-left: 6px; font-weight: 400; }
-@media (max-width: 760px) { .filter .segmented button, html.mac .filter .segmented button { padding: 0 8px; } }
+@media (max-width: 760px) { .filter .segmented button, html.mac .filter .segmented button { padding: 0 var(--space-2); } }
 header.title h1.mono { font-family: var(--mono); }
-header.title .actions { display: flex; align-items: center; gap: 8px; flex: none; }
+header.title .actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 
 /* The breadcrumbs: "Status › Revit — Project". */
 header.crumbs { gap: 0; }
@@ -114,7 +114,7 @@ header.crumbs .crumb:first-child { flex: none; }
 .crumb { font-size: 28px; font-weight: 600; line-height: 1.25; color: var(--quiet); background: none; border: none; box-shadow: none; padding: 0; min-height: 0; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
 .crumb:hover:not(:disabled) { background: none; color: var(--text); }
 header.crumbs .sep { font-size: 14px; margin: 6px 14px 0; color: var(--quiet); flex: none; }
-.back, html.mac .back { display: inline-flex; align-items: center; gap: 4px; border: none; box-shadow: none; padding: 2px 8px 2px 4px; margin: 0 0 4px -5px; min-height: 24px; background: none; color: var(--accent-ink); font-weight: 500; max-width: 100%; }
+.back, html.mac .back { display: inline-flex; align-items: center; gap: var(--space-1); border: none; box-shadow: none; padding: 2px var(--space-2) 2px var(--space-1); margin: 0 0 var(--space-1) -5px; min-height: 24px; background: none; color: var(--accent-ink); font-weight: 500; max-width: 100%; }
 .back:hover:not(:disabled) { background: var(--subtle-hover); }
 .back span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back .glyph svg { width: 11px; height: 11px; stroke-width: 2.2; }
@@ -126,19 +126,19 @@ header.crumbs .sep { font-size: 14px; margin: 6px 14px 0; color: var(--quiet); f
 .strong { font-weight: 600; }
 .right { text-align: right; }
 
-.section { display: flex; align-items: center; gap: 7px; margin: 24px 0 8px 1px; min-height: 20px; }
+.section { display: flex; align-items: center; gap: 7px; margin: var(--space-6) 0 var(--space-2) 1px; min-height: 20px; }
 .page > header + div > .section:first-child, .page > header + .section { margin-top: 0; }
 html.win [role="tabpanel"] .section:first-child { margin-top: 0; }
 .section h2 { margin: 0; }
-.section .actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
-.count { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.section .actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-1); }
+.count { font-size: var(--text-small); color: var(--faint); font-variant-numeric: tabular-nums; }
 
 
 /* The programs on this computer, or at one domain, when there are more than one: a card with
    the name on top, that opens and closes what is under it. The chevron points right
    when closed, down when open. */
 .group-head, html.mac .group-head {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; margin: 0;
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 38px; margin: 0;
   padding: 0 14px; border: none; border-radius: 0; background: none; box-shadow: none; text-align: left;
 }
 .group-head:hover:not(:disabled) { background: var(--subtle-hover); }
@@ -154,7 +154,7 @@ h2.group-heading { margin: 0; font: inherit; }
 /* Clak's own settings, after the user's programs. */
 .own .click-row, html.mac .own .click-row { padding: 6px 10px; border-radius: 7px; }
 
-.card { margin-bottom: 10px; padding: 14px 16px; }
+.card { margin-bottom: 10px; padding: 14px var(--space-4); }
 .card.group, html.mac .card.group { padding: 0; overflow: hidden; }
 .card.group > * + * { border-top: 1px solid var(--stroke); }
 /* On the Mac the divider starts where the text does, as in the System Settings groups:
@@ -165,7 +165,7 @@ html.mac .card.group > * + *::before { content: ""; position: absolute; top: 0; 
 .card.group.settings { --text-at: 48px; }
 
 /* Nothing here yet: what it is for and the way to start. */
-.empty { display: flex; align-items: center; gap: 14px; padding: 16px; margin-bottom: 10px; border: 1px solid var(--stroke); border-radius: var(--radius-card); background: var(--card); }
+.empty { display: flex; align-items: center; gap: 14px; padding: var(--space-4); margin-bottom: 10px; border: 1px solid var(--stroke); border-radius: var(--radius-card); background: var(--card); }
 .empty > .lines > .quiet { max-width: 62ch; }
 .empty > .glyph { width: 36px; height: 36px; border-radius: 9px; background: var(--subtle); color: var(--quiet); }
 .empty > .glyph svg { width: 19px; height: 19px; }
@@ -174,14 +174,14 @@ html.mac .card.group > * + *::before { content: ""; position: absolute; top: 0; 
 .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; font-size: 11px; line-height: 16px; padding: 1px 6px; border-radius: 5px; color: var(--quiet); background: var(--subtle); white-space: nowrap; }
 .tag.mono { color: var(--text); }
 .tag.caution { background: var(--caution-bg); color: var(--caution); }
-.tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 8px 0 4px; }
+.tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) 6px; margin: var(--space-2) 0 var(--space-1); }
 .tags > .icon-button, html.mac .tags > .icon-button { min-height: 22px; min-width: 22px; margin-left: -2px; }
 
-.bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--subtle); }
+.bar { display: flex; align-items: center; gap: var(--space-3); padding: 10px 14px; margin-bottom: 10px; border-radius: 8px; background: var(--subtle); }
 .bar > button { flex-shrink: 0; }
 .bar > .glyph { align-self: flex-start; margin-top: 2px; }
 .bar .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.bar > .actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.bar > .actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .bar.info > .glyph { color: var(--accent-ink); }
 .bar.warn { background: var(--caution-bg); }
 .bar.warn > .glyph { color: var(--caution); }
@@ -191,12 +191,12 @@ html.mac .card.group > * + *::before { content: ""; position: absolute; top: 0; 
 .bar.info { background: var(--accent-bg); }
 .bar.ok { background: var(--ok-bg); }
 
-button.small { min-height: 28px; padding: 3px 10px 4px; }
-html.mac button.small { min-height: 26px; padding: 1px 10px 2px; font-size: 12px; }
-button.small .glyph { font-size: 12px; margin-right: 6px; vertical-align: -1px; }
+button.small { min-height: 28px; padding: 3px 10px var(--space-1); }
+html.mac button.small { min-height: 26px; padding: 1px 10px 2px; font-size: var(--text-small); }
+button.small .glyph { font-size: var(--text-small); margin-right: 6px; vertical-align: -1px; }
 button.small .glyph svg { width: 12px; height: 12px; }
-.icon-button { background: none; border: none; box-shadow: none; min-height: 32px; min-width: 32px; padding: 0; display: inline-grid; place-items: center; color: var(--text); }
-html.mac .icon-button { min-height: 28px; min-width: 28px; padding: 0; color: var(--quiet); }
+.icon-button { background: none; border: none; box-shadow: none; min-height: var(--target); min-width: var(--target); padding: 0; display: inline-grid; place-items: center; color: var(--text); }
+html.mac .icon-button { min-height: var(--target); min-width: var(--target); padding: 0; color: var(--quiet); }
 .icon-button .glyph { font-size: 14px; }
 .icon-button .glyph svg { width: 14px; height: 14px; }
 .icon-button:hover:not(:disabled) { background: var(--subtle-hover); }
@@ -211,14 +211,14 @@ button.link .glyph svg { width: 13px; height: 13px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* A row that opens on click, with the arrow on the right. */
-.click-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: none; border: none; box-shadow: none; padding: 8px 8px 8px 12px; min-height: 0; border-radius: 4px; color: inherit; font: inherit; }
+.click-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; text-align: left; background: none; border: none; box-shadow: none; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); min-height: 0; border-radius: var(--radius-small); color: inherit; font: inherit; }
 .click-row:hover:not(:disabled) { background: var(--subtle-hover); }
 /* AppKit buttons have a shadow: these don't, they are rows and icons. */
 html.mac .click-row, html.mac .icon-button, html.mac .crumb { box-shadow: none; border: none; }
-html.mac .click-row { padding: 9px 6px 9px 12px; min-height: 0; }
-.click-row > .chevron { font-size: 12px; color: var(--quiet); margin: 0 4px 0 16px; }
+html.mac .click-row { padding: 9px 6px 9px var(--space-3); min-height: 0; }
+.click-row > .chevron { font-size: var(--text-small); color: var(--quiet); margin: 0 var(--space-1) 0 var(--space-4); }
 .click-row > .chevron svg { width: 11px; height: 11px; }
-.row-body { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
+.row-body { display: flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; }
 .row-body.top { align-items: flex-start; }
 /* A program's name, and what is open in it next to it. */
 .program-name .what { color: var(--quiet); font-weight: 400; margin-left: 7px; }
@@ -226,24 +226,24 @@ html.mac .click-row { padding: 9px 6px 9px 12px; min-height: 0; }
 
 /* --- Status --------------------------------------------------------------------------- */
 
-.hero { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.hero { display: flex; align-items: center; gap: 14px; padding: var(--space-4); }
 .hero > .lines { gap: 3px; }
 .hero > button { flex: none; align-self: flex-start; }
 .hero .quiet { font-size: 13px; }
-.hero > .actions { flex: none; align-self: flex-start; display: flex; gap: 8px; }
+.hero > .actions { flex: none; align-self: flex-start; display: flex; gap: var(--space-2); }
 @media (max-width: 760px) { .hero { flex-wrap: wrap; } .hero > .lines { flex-basis: 200px; } }
 
 .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0; }
-.stat { padding: 12px 16px; }
+.stat { padding: var(--space-3) var(--space-4); }
 .stat + .stat { border-left: 1px solid var(--stroke); }
 .stat .value { font-size: 20px; font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .stat .value.err { color: var(--danger); }
 
 /* The first steps: a number, or a tick once done. */
 .steps { list-style: none; margin-top: 0; --text-at: 48px; }
-.step { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; }
+.step { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) 14px; }
 .step > .mark { flex: none; width: 22px; height: 22px; display: grid; place-items: center; }
-.step > span.mark:not(.glyph) { border-radius: 50%; background: var(--accent-bg); color: var(--accent-ink); font-size: 12px; font-weight: 600; }
+.step > span.mark:not(.glyph) { border-radius: 50%; background: var(--accent-bg); color: var(--accent-ink); font-size: var(--text-small); font-weight: 600; }
 .step > .mark svg { width: 22px; height: 22px; }
 .step.done > .mark { color: var(--ok); }
 .step.done { align-items: center; }
@@ -253,7 +253,7 @@ html.mac .click-row { padding: 9px 6px 9px 12px; min-height: 0; }
 .step .code > .selectable { flex: 1; align-self: center; }
 
 /* What waits for the user, in one card: a mark, what it is, the button that settles it. */
-.needs .need { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.needs .need { display: flex; align-items: center; gap: var(--space-3); padding: 10px 14px; }
 .needs { --text-at: 44px; border-color: color-mix(in srgb, var(--caution) 35%, var(--stroke)); }
 .needs .need > .glyph.warn { color: var(--caution); }
 .needs .need > .glyph.err { color: var(--danger); }
@@ -262,8 +262,8 @@ html.mac .click-row { padding: 9px 6px 9px 12px; min-height: 0; }
 .needs .need > button { flex: none; }
 
 /* The agent's tile is 36 px, 14 px from the card's edge. */
-.agent { --axis: 18px; --drop: 42px; padding: 14px 14px 12px; }
-.agent .head { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 8px; }
+.agent { --axis: 18px; --drop: 42px; padding: 14px 14px var(--space-3); }
+.agent .head { display: flex; align-items: flex-start; gap: var(--space-3); padding-bottom: var(--space-2); }
 .agent .name { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
 .agent .big { font-size: 14px; font-weight: 600; }
 .agent .folder { display: flex; align-items: center; gap: 6px; }
@@ -273,8 +273,8 @@ html.mac .click-row { padding: 9px 6px 9px 12px; min-height: 0; }
 .wires .grant { padding-right: 0; }
 .grant { display: flex; align-items: center; gap: 2px; }
 .grant .row-body { gap: 10px; }
-.grant > .row-body { flex: 1; min-width: 0; gap: 10px; padding: 7px 8px; border-radius: 7px; }
-.grant > .click-row, html.mac .grant > .click-row { padding: 7px 8px; min-width: 0; }
+.grant > .row-body { flex: 1; min-width: 0; gap: 10px; padding: 7px var(--space-2); border-radius: 7px; }
+.grant > .click-row, html.mac .grant > .click-row { padding: 7px var(--space-2); min-width: 0; }
 .grant > .click-row:hover:not(:disabled) { background: var(--subtle-hover); }
 .grant > .icon-button { color: var(--quiet); }
 .grant > .icon-button:hover:not(:disabled) { color: var(--text); }
@@ -287,52 +287,52 @@ button.failed, button.failed:hover:not(:disabled) { color: var(--danger); }
 .users .glyph { font-size: 13px; margin-top: 2px; }
 .users .glyph svg { width: 13px; height: 13px; }
 
-.commands .click-row, html.mac .commands .click-row { padding: 9px 8px 9px 16px; }
+.commands .click-row, html.mac .commands .click-row { padding: 9px var(--space-2) 9px var(--space-4); }
 /* What the user decided about each one, next to its arrow. */
 .commands .decided { flex: none; margin-left: auto; }
 .commands .effect { flex: none; margin-left: auto; }
 .commands .effect + .decided { margin-left: 0; }
-.effect-line { display: flex; align-items: center; gap: 8px; margin: 0 0 10px 1px; }
-.section + .effect-note { margin: -2px 0 8px 1px; }
+.effect-line { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 10px 1px; }
+.section + .effect-note { margin: -2px 0 var(--space-2) 1px; }
 .commands .decided.off { color: var(--danger); }
 .commands .decided.ask { color: var(--caution); }
 .commands .decided.approved { color: var(--ok); }
-.commands .click-row > .chevron { margin-left: 8px; }
+.commands .click-row > .chevron { margin-left: var(--space-2); }
 .card.group > .click-row { border-radius: 0; }
 /* A long name gives way after its description, and never pushes out the marks. */
-.commands .cmd { min-width: 160px; margin-right: 20px; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.commands .cmd { min-width: 160px; margin-right: var(--space-5); flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .commands .cmd + .ellipsis { flex-shrink: 1000; }
-.description { white-space: pre-wrap; margin: 0 0 4px 1px; }
+.description { white-space: pre-wrap; margin: 0 0 var(--space-1) 1px; }
 .code { background: var(--inset); border-radius: 8px; display: flex; align-items: flex-start; gap: 6px; padding: 10px 6px 10px 14px; }
 .code .mono { flex: 1; overflow-wrap: anywhere; align-self: center; }
-.parameter { padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; }
+.parameter { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
 .parameter .name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.parameter .name .mono { margin-right: 4px; }
-.expander { margin-top: 16px; border: 1px solid var(--stroke); border-radius: 6px; background: var(--card); }
-.expander summary { padding: 12px 16px; cursor: default; font-weight: 600; list-style: none; display: flex; align-items: center; }
+.parameter .name .mono { margin-right: var(--space-1); }
+.expander { margin-top: var(--space-4); border: 1px solid var(--stroke); border-radius: var(--radius); background: var(--card); }
+.expander summary { padding: var(--space-3) var(--space-4); cursor: default; font-weight: 600; list-style: none; display: flex; align-items: center; }
 .expander summary::-webkit-details-marker { display: none; }
-.expander summary::after { content: ""; width: 7px; height: 7px; margin: 0 4px 0 auto; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--normal) var(--ease); }
+.expander summary::after { content: ""; width: 7px; height: 7px; margin: 0 var(--space-1) 0 auto; border: solid var(--quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--normal) var(--ease); }
 .expander[open] summary::after { transform: rotate(-135deg); }
-.expander > :not(summary) { padding: 0 16px 14px; margin: 0; }
-.expander pre { white-space: pre-wrap; font-size: 12px; overflow-wrap: anywhere; }
-.status { margin: 12px 0 0 1px; }
+.expander > :not(summary) { padding: 0 var(--space-4) 14px; margin: 0; }
+.expander pre { white-space: pre-wrap; font-size: var(--text-small); overflow-wrap: anywhere; }
+.status { margin: var(--space-3) 0 0 1px; }
 
-.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
-.usage { padding: 4px 0; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-2); }
+.usage { padding: var(--space-1) 0; }
 /* The counts go under the command's name when both don't fit. */
-.usage .line { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; }
+.usage .line { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); align-items: baseline; }
 .usage .line .mono { flex: 1 1 auto; }
 .usage.failing .line .quiet { color: var(--danger); }
 .meter { height: 4px; border-radius: 2px; background: var(--subtle); margin-top: 6px; overflow: hidden; }
 .meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .usage.failing .meter span { background: var(--danger); }
-.no-errors { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.no-errors { display: flex; align-items: center; gap: 10px; padding: var(--space-1) 0; }
 .no-errors .glyph { color: var(--ok); }
 
 table.calls { width: 100%; border-collapse: collapse; }
-table.calls th { text-align: left; font-size: 12px; font-weight: 600; color: var(--quiet); padding: 10px 20px 8px 0; white-space: nowrap; }
-table.calls td { padding: 7px 20px 7px 0; border-top: 1px solid var(--stroke); white-space: nowrap; }
-table.calls th:first-child, table.calls td:first-child { padding-left: 16px; padding-right: 12px; width: 1px; }
+table.calls th { text-align: left; font-size: var(--text-small); font-weight: 600; color: var(--quiet); padding: 10px var(--space-5) var(--space-2) 0; white-space: nowrap; }
+table.calls td { padding: 7px var(--space-5) 7px 0; border-top: 1px solid var(--stroke); white-space: nowrap; }
+table.calls th:first-child, table.calls td:first-child { padding-left: var(--space-4); padding-right: var(--space-3); width: 1px; }
 table.calls td:last-child { white-space: normal; width: 100%; }
 table.calls .right { text-align: right; }
 table.calls .tone .glyph { font-size: 14px; }
@@ -343,13 +343,13 @@ table.calls .tone .glyph svg { width: 14px; height: 14px; }
 
 /* --- Settings › Integration --------------------------------------------------------- */
 
-.setup { display: flex; align-items: center; gap: 12px; padding: 11px 14px; }
+.setup { display: flex; align-items: center; gap: var(--space-3); padding: 11px 14px; }
 .setup > .lines { min-width: 0; }
 .setup .name { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
-.setup .actions { display: flex; align-items: center; gap: 4px; flex: none; margin-left: 8px; }
+.setup .actions { display: flex; align-items: center; gap: var(--space-1); flex: none; margin-left: var(--space-2); }
 .setup .mono.quiet { font-size: 11.5px; }
-.setup button.link { align-self: flex-start; font-size: 12px; }
-.message { margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; }
+.setup button.link { align-self: flex-start; font-size: var(--text-small); }
+.message { margin-top: var(--space-1); font-size: var(--text-small); overflow-wrap: anywhere; }
 .shim { margin: 0 0 0 1px; color: var(--faint); }
 
 /* --- Log -------------------------------------------------------------------------------- */
@@ -393,15 +393,15 @@ html.win .log-row.selected { background: var(--subtle); }
 .setting > .lead { width: 20px; color: var(--quiet); }
 .setting > .lead svg { width: 18px; height: 18px; }
 .setting .lines > div:first-child { font-weight: 550; }
-.setting .actions { flex: none; display: flex; align-items: center; gap: 12px; margin-left: 16px; }
+.setting .actions { flex: none; display: flex; align-items: center; gap: var(--space-3); margin-left: var(--space-4); }
 .setting .lines > button.link { align-self: flex-start; }
 /* A long path breaks anywhere rather than run under the buttons. */
 .setting .lines .mono { overflow-wrap: anywhere; }
 .setting select { width: auto; }
-.card > .setting + .bar { margin: 12px 0 0; }
+.card > .setting + .bar { margin: var(--space-3) 0 0; }
 
 /* The switch: "On"/"Off" and the WinUI track; on the Mac the AppKit one. */
-.switch { display: inline-flex; align-items: center; gap: 12px; position: relative; }
+.switch { display: inline-flex; align-items: center; gap: var(--space-3); position: relative; }
 .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
 .switch .state { min-width: 22px; text-align: right; }
 .switch .track { width: 40px; height: 20px; border-radius: 10px; border: 1px solid var(--quiet); position: relative; transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease); flex: none; }
@@ -418,9 +418,9 @@ html.mac .switch input:checked + .track { background: var(--accent); }
 html.mac .switch .track::after, html.mac .switch:hover .track::after { top: 2px; left: 2px; width: 15px; height: 15px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
 html.mac .switch input:checked + .track::after, html.mac .switch:hover input:checked + .track::after { left: 15px; background: #fff; }
 
-.about-card { display: flex; flex-direction: column; gap: 12px; }
-.about { display: flex; align-items: center; gap: 16px; }
-.about .actions { flex: none; display: flex; align-items: center; gap: 12px; }
+.about-card { display: flex; flex-direction: column; gap: var(--space-3); }
+.about { display: flex; align-items: center; gap: var(--space-4); }
+.about .actions { flex: none; display: flex; align-items: center; gap: var(--space-3); }
 .about .logo svg { width: 40px; height: 40px; display: block; }
 
 /* --- one call: the history row that opens it, what was sent, what came back --------- */
@@ -437,69 +437,69 @@ table.calls td:last-child { width: 1px; }
 .call-hero > .outcome svg { width: 28px; height: 28px; }
 .call-hero strong { font-size: 15px; }
 
-.args .arg { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 4px 16px; align-items: start; padding: 10px 14px; }
-.args .arg-name { color: var(--quiet); font-size: 12px; padding-top: 2px; }
+.args .arg { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: var(--space-1) var(--space-4); align-items: start; padding: 10px 14px; }
+.args .arg-name { color: var(--quiet); font-size: var(--text-small); padding-top: 2px; }
 .args .value { overflow-wrap: anywhere; }
 
-.payload { position: relative; background: var(--inset); border: 1px solid var(--stroke); border-radius: 6px; min-width: 0; }
+.payload { position: relative; background: var(--inset); border: 1px solid var(--stroke); border-radius: var(--radius); min-width: 0; }
 .payload pre {
-  margin: 0; padding: 10px 40px 10px 12px; max-height: 420px; overflow: auto;
+  margin: 0; padding: 10px 40px 10px var(--space-3); max-height: 420px; overflow: auto;
   white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.5;
 }
-.payload.mono pre { font-family: var(--mono); font-size: 12px; }
+.payload.mono pre { font-family: var(--mono); font-size: var(--text-small); }
 .payload > .icon-button { position: absolute; top: 4px; right: 4px; opacity: .6; }
 .payload:hover > .icon-button { opacity: 1; }
-.payload.media { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
-.reply { display: flex; flex-direction: column; gap: 8px; }
+.payload.media { display: flex; align-items: center; gap: var(--space-2); padding: 10px var(--space-3); }
+.reply { display: flex; flex-direction: column; gap: var(--space-2); }
 .reply.failed .payload { border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: var(--danger-bg); }
 
 /* --- an editor that opens in the page: an application, the backup, a restore ------------ */
 
 .inline-editor .folder-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.command-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.command-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .command-line input { flex: 1; min-width: 0; }
 /* A program's name for the agents, edited in its page: under its tags. */
-.naming { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
-.naming .hint { font-size: 12px; }
+.naming { display: flex; flex-direction: column; gap: 6px; margin: var(--space-1) 0 var(--space-2); }
+.naming .hint { font-size: var(--text-small); }
 .app-editor .folder-line .ellipsis { flex: 1; min-width: 0; }
-.inline-editor { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding: 14px 16px; }
-.inline-editor .field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 12px; }
+.inline-editor { display: flex; flex-direction: column; gap: 10px; margin-top: var(--space-2); padding: 14px var(--space-4); }
+.inline-editor .field { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: var(--space-3); }
 .inline-editor .field > span:first-child { color: var(--quiet); }
-.inline-editor .pick { display: flex; align-items: center; gap: 8px; }
-.inline-editor .buttons { display: flex; justify-content: flex-end; gap: 8px; }
-.inline-editor .hint { font-size: 12px; }
+.inline-editor .pick { display: flex; align-items: center; gap: var(--space-2); }
+.inline-editor .buttons { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.inline-editor .hint { font-size: var(--text-small); }
 /* The application being edited, in its card: under its texts, not under its tile. */
-.app-editor { padding: 4px 0 0 48px; }
+.app-editor { padding: var(--space-1) 0 0 48px; }
 
 /* The import of MCP servers from other apps: a row to tick per server, under its app. */
-.import-card { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px 16px; }
+.import-card { display: flex; flex-direction: column; gap: 10px; margin-bottom: var(--space-4); padding: 14px var(--space-4); }
 .import-card .import-source .section { margin: 6px 0 2px 1px; }
 .import-card .import-row { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; }
 .import-card .import-row input { margin-top: 2px; }
 html.mac .import-card .import-row input { margin-top: 3px; }
 .import-card .import-row .lines { min-width: 0; flex: 1; }
-.import-card .import-row .danger { font-size: 12px; }
-.import-card .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+.import-card .import-row .danger { font-size: var(--text-small); }
+.import-card .buttons { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
 .discovery .editor-title h2, .discovery h3 { margin: 0; }
-.discovery h3 { color: var(--quiet); font-size: 12px; }
-.discovery .editor-title p { margin: 4px 0 0; }
-.discovery .local-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px; background: var(--subtle); border-radius: var(--radius); }
+.discovery h3 { color: var(--quiet); font-size: var(--text-small); }
+.discovery .editor-title p { margin: var(--space-1) 0 0; }
+.discovery .local-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) 14px; padding: var(--space-3); background: var(--subtle); border-radius: var(--radius); }
 .discovery .local-check .lines { flex: 1 1 230px; }
 .discovery .import-row .lines { overflow-wrap: anywhere; }
 .discovery .import-row .mono { white-space: pre-wrap; user-select: text; }
-.discovery .import-row .ed-title { gap: 4px 7px; }
+.discovery .import-row .ed-title { gap: var(--space-1) 7px; }
 .discovery label.import-row:has(:enabled) { cursor: pointer; }
-.import-row button.link { align-self: flex-start; font-size: 12px; }
-.discovery .import-row { padding: 8px; border-radius: var(--radius); }
+.import-row button.link { align-self: flex-start; font-size: var(--text-small); }
+.discovery .import-row { padding: var(--space-2); border-radius: var(--radius); }
 .discovery .import-row:has(:checked) { background: var(--accent-bg); }
 .discovery .import-row:hover:has(:enabled) { background: var(--subtle-hover); }
 .discovery .buttons { position: sticky; bottom: calc(-1 * var(--bottom)); flex-wrap: wrap; padding: 10px; background: var(--solid); border: 1px solid var(--stroke); border-radius: var(--radius); }
 .discovery .buttons .link { margin-right: auto; }
-.discovery .caution { color: var(--caution); font-size: 12px; }
+.discovery .caution { color: var(--caution); font-size: var(--text-small); }
 
 /* The parts of a tab (Settings): a pivot on Windows, a segmented control on the Mac. */
-.pivot { display: flex; gap: 4px; flex: none; }
+.pivot { display: flex; gap: var(--space-1); flex: none; }
 .pivot button { border: none; box-shadow: none; background: none; min-height: 32px; padding: 0 10px; color: var(--quiet); position: relative; }
 .pivot button:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
 .pivot button.selected { color: var(--text); font-weight: 600; }
@@ -510,22 +510,22 @@ html.mac .pivot button.selected { background: var(--segment-on); color: var(--te
 html.mac .pivot button.selected::after { display: none; }
 
 /* Trying a command from its page: the fields, the run, what came back. */
-.try { display: flex; flex-direction: column; gap: 12px; }
-.try-fields { display: grid; grid-template-columns: max-content 1fr; gap: 8px 12px; align-items: center; }
+.try { display: flex; flex-direction: column; gap: var(--space-3); }
+.try-fields { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); align-items: center; }
 .try-field { display: contents; }
 .try-run { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
-.try-run .quiet { margin-right: auto; font-size: 12px; }
-.try-result { display: flex; flex-direction: column; gap: 8px; }
-.try-result pre { margin: 0; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; padding: 10px; border-radius: 6px; background: var(--subtle); }
+.try-run .quiet { margin-right: auto; font-size: var(--text-small); }
+.try-result { display: flex; flex-direction: column; gap: var(--space-2); }
+.try-result pre { margin: 0; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: var(--text-small); padding: 10px; border-radius: var(--radius); background: var(--subtle); }
 /* Settings › Backup, the transfer: the warning before exporting, what an import did. */
-.caution-text { color: var(--caution); font-size: 12px; }
-.transfer-results { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 12px; max-height: 200px; overflow: auto; }
+.caution-text { color: var(--caution); font-size: var(--text-small); }
+.transfer-results { display: flex; flex-direction: column; gap: 2px; margin-top: var(--space-1); font-size: var(--text-small); max-height: 200px; overflow: auto; }
 
 /* The form and the restore open above the rows, 8 px apart as the cards
    of a list; in the restore the link to point to an
    application sits under its lines, and what happened to each item has its mark where the
    tick was. */
-.backup > .card:is(.inline-editor, .import-card) { margin: 0 0 8px; }
+.backup > .card:is(.inline-editor, .import-card) { margin: 0 0 var(--space-2); }
 /* The rows' controls in one column, as wide as the widest: the texts wrap on the same line
    and the buttons and the select start on it; the switch stays on the right. */
 .backup .settings .setting > .actions { width: 136px; justify-content: flex-end; }
@@ -540,15 +540,15 @@ html.mac .backup .result-row > .glyph svg { width: 14px; height: 14px; }
 
 /* --- a program's commands, as the user decides about them ------------------------- */
 
-.commands-summary { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.commands-summary { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-3); }
 .approve-question { display: flex; flex-direction: column; gap: 6px; }
 .approve-question .tags { max-height: 160px; overflow-y: auto; margin: 0; }
-.approve-question .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-.commands-summary .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.approve-question .buttons { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-1); }
+.commands-summary .buttons { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: 6px; }
 /* One row per command: the name, which opens what it does, and its three states. */
-.command-head { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 4px; }
+.command-head { display: flex; align-items: center; gap: var(--space-3); padding: 0 var(--space-3) 0 var(--space-1); }
 html.mac .command-head { padding: 0 10px 0 2px; }
-.command-name, html.mac .command-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 8px; border: none; box-shadow: none; background: none; text-align: left; }
+.command-name, html.mac .command-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-2); min-height: 40px; padding: 0 var(--space-2); border: none; box-shadow: none; background: none; text-align: left; }
 html.mac .command-name { min-height: 34px; }
 .command-name:hover:not(:disabled) { background: none; }
 .command-name:hover .mono { color: var(--accent-ink); }
@@ -556,10 +556,10 @@ html.mac .command-name { min-height: 34px; }
 .command-chevron { flex: none; width: 14px; font-size: 10px; text-align: center; color: var(--quiet); transition: transform var(--normal) var(--ease); }
 .command-chevron svg { width: 10px; height: 10px; }
 .command-row.open .command-chevron { transform: rotate(90deg); }
-.command-more { display: none; flex-direction: column; gap: 4px; padding: 0 16px 12px 34px; }
+.command-more { display: none; flex-direction: column; gap: var(--space-1); padding: 0 var(--space-4) var(--space-3) 34px; }
 .command-row.open .command-more { display: flex; }
-.command-more .caption { font-size: 12px; font-weight: 600; margin-top: 6px; }
-.command-more .changes { display: grid; gap: 2px 8px; margin: 0; font-size: 12px; grid-template-columns: minmax(90px, max-content) 1fr; }
+.command-more .caption { font-size: var(--text-small); font-weight: 600; margin-top: 6px; }
+.command-more .changes { display: grid; gap: 2px var(--space-2); margin: 0; font-size: var(--text-small); grid-template-columns: minmax(90px, max-content) 1fr; }
 .command-more .changes dt { color: var(--quiet); }
 .command-more .changes dd { margin: 0; overflow-wrap: anywhere; }
 /* The three states, icons only: the one in force in its color. */
@@ -571,3 +571,14 @@ html.mac .command-name { min-height: 34px; }
 .segmented.states button.on.ask { color: var(--caution); }
 .segmented.states button.on.approved { color: var(--ok); }
 .segmented.states button:disabled { opacity: .35; }
+
+/* --- Windows' contrast themes (clak.css) ------------------------------------------- */
+
+@media (forced-colors: active) {
+  nav button.item.selected, nav button.item.selected:hover:not(:disabled) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  nav .item.selected .badge { outline-color: HighlightText; }
+  nav .item .badge:is(.accent, .alert) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .bar, .tag, .code, .hub-footer.bypass, .meter, .log-row.selected { outline: 1px solid; outline-offset: -1px; }
+  .usage.failing .meter span { background: CanvasText; }
+  .switch .track::after { background: ButtonText; }
+}

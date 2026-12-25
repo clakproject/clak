@@ -24,7 +24,8 @@ crates/
   clak-android     the hub as a library for the Android app, a prototype (docs/android.md)
   clak-app         the Tauri app: tray, notifications, consent, panel
 android/           the Android app, a prototype, in Kotlin; `android/mcp` is a library for any app
-ui/                the app's pages (plain HTML, CSS and JS, no bundler)
+ui/                the app's pages (plain HTML, CSS and JS, no bundler); colors and sizes in
+                   `clak.css` (docs/design-system.md)
 docs/              the extension guide, the protocol, Linux, this page; the README's screenshots
 examples/          the same minimal extension in Python, JavaScript and C#
 scripts/           packaging, release notes and the version; the git hook
@@ -74,7 +75,7 @@ documentation changes.
 | Edits to release scripts, with or without UI edits | The same checks plus dependency notices for all four release targets |
 | Other changes | All checks, with Rust tests on Windows, macOS and Linux |
 
-Two edits always need all checks. The daemon embeds `ui/form.js`. The Windows and macOS
+Three edits always need all checks. The daemon embeds `ui/form.js` and `ui/clak.css`. The Windows and macOS
 jobs exercise `scripts/install-tauri.mjs` on each system. A move out of the source tree
 also counts as a deletion.
 

@@ -42,8 +42,8 @@ jobs:
             while IFS= read -r -d '' status && IFS= read -r -d '' file; do
               case "$file" in
                 *.md|docs/*|examples/*|scripts/hooks/*|.github/CODEOWNERS|.gitignore) continue ;;
-                # The daemon embeds form.js. The Tauri installer must run on Windows and macOS.
-                ui/form.js|scripts/install-tauri.mjs) scope=full; break ;;
+                # The daemon embeds form.js and clak.css. The Tauri installer must run on Windows and macOS.
+                ui/form.js|ui/clak.css|scripts/install-tauri.mjs) scope=full; break ;;
               esac
               case "$status:$file" in
                 M:ui/*.js|M:ui/*.html|M:ui/*.css)
