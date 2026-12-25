@@ -97,6 +97,16 @@ function scrolledFor(button: Element): Point {
   return sum;
 }
 
+/// Whether it is in a bar that stays in sight while the page scrolls, until its place comes.
+function sticks(button: Element): boolean {
+  for (let node: Element | null = button; node; node = node.parentElement) {
+    if (getComputedStyle(node).position === "sticky") return true;
+  }
+  return false;
+}
+/// How much of a movement a scroll explains: the same way, and no further.
+const explained = (moved: number, scroll: number) => Math.max(Math.min(scroll, 0), Math.min(Math.max(scroll, 0), moved));
+
 class Button {
   readonly node: HTMLElement;
   says = "";
@@ -134,9 +144,7 @@ class Button {
       this.there = LONG_AGO;
     }
     const old = this.box;
-    const scroll = scrolledFor(this.node);
-    // Where it was goes along with what the user did.
-    const by = byHand && old ? { x: old.left - left, y: old.top - top } : { x: scroll.x - this.scroll.x, y: scroll.y - this.scroll.y };
+    const [before, scroll] = [this.scroll, scrolledFor(this.node)];
     this.scroll = scroll;
     // The browser may scroll a page to keep it still, when something comes above.
     if (old && same(old, box)) return;
@@ -148,6 +156,10 @@ class Button {
       this.was = [];
       return;
     }
+    // Where it was goes along with what the user did.
+    const moved = { x: old.left - left, y: old.top - top };
+    let by = byHand ? moved : { x: scroll.x - before.x, y: scroll.y - before.y };
+    if (!same(shift(old, by), box) && sticks(this.node)) by = { x: explained(moved.x, by.x), y: explained(moved.y, by.y) };
     const from = shift(old, by);
     // None older than any press still to come.
     this.was = this.was.filter(({ until }) => until.at > now - 10_000).map((w) => ({ ...w, box: shift(w.box, by) }));

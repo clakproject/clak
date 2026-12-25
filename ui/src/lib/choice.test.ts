@@ -13,6 +13,7 @@ Object.assign(globalThis, {
   window: page,
   Element: Scroller,
   document: { getAnimations: () => [] },
+  getComputedStyle: ({ position = "static" }: { position?: string }) => ({ position }),
   addEventListener: page.addEventListener.bind(page),
   requestAnimationFrame: (run: () => void) => frames.push(run),
   setTimeout: (run: () => void, wait = 0) => timers.push({ at: now + wait, run }),
@@ -178,6 +179,54 @@ test("the user who scrolls knows where the button went; not when the page got sh
   assert.equal(counted(() => press(it, { clientY: 310 })), 0);
   wait(SETTLE);
   assert.equal(counted(() => press(it, { clientY: 310 })), 1);
+  list.isConnected = false;
+  moved();
+});
+
+test("a sticky bar may follow a scroll only in part; another button can't", () => {
+  const list = Object.assign(new Scroller(), { scrollLeft: 0, scrollTop: 0, scrollHeight: 2000, clientHeight: 400, isConnected: true, contains: () => true });
+  const [bar, row] = [button("a", {}, 380), button("b", {}, 380)];
+  Object.assign(bar.node, { position: "sticky" });
+  say("scroll", list);
+  const to = (top: number, scrollTop = list.scrollTop) => {
+    list.scrollTop = scrollTop;
+    for (const { node } of [bar, row]) node.box = { left: 0, top, right: 100, bottom: top + 20 };
+  };
+  const both = (clientY: number) => [bar, row].map((it) => {
+    wait(1);
+    return counted(() => press(it, { clientY }));
+  });
+  const settles = () => {
+    moved();
+    wait(20);
+    wait(SETTLE);
+  };
+  settles();
+  // It let go of the edge half way.
+  to(330, 100);
+  assert.deepEqual(both(340), [1, 0]);
+  settles();
+  // Back at the edge, before the whole scroll.
+  to(380, 0);
+  assert.deepEqual(both(390), [1, 0]);
+  settles();
+  // The other way, or further: something else moved it.
+  to(420, 100);
+  assert.deepEqual(both(430), [0, 0]);
+  settles();
+  to(300, 200);
+  settles();
+  to(150, 250);
+  assert.deepEqual(both(160), [0, 0]);
+  settles();
+  // Without a scroll.
+  to(190);
+  assert.deepEqual(both(200), [0, 0]);
+  // The page got shorter, and the browser took it to the end.
+  settles();
+  Object.assign(list, { scrollHeight: 600 });
+  to(230, 200);
+  assert.deepEqual(both(240), [0, 0]);
   list.isConnected = false;
   moved();
 });
