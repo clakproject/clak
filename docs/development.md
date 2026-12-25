@@ -87,20 +87,19 @@ folder of its own (`ui/src/command/`). What the windows share is in `ui/src/lib/
 | `describe.ts`, `names.ts`, `effects.ts` | The sentences, the initials, what a command's effect says |
 | `icons.ts`, `app-icons.svelte.ts` | The drawn icons, and the programs' real ones |
 | `motion.ts`, `scrollbars.ts`, `clipboard.ts` | What works on the page's elements directly |
+| `press.ts` | Whether a click belongs to the button its press began on: for what grants something |
 | `window.ts` | What every window does at its start |
 | `components/` | The parts that more than one place draws |
 | `question/` | A question and its answer, for the app's window and the page of `clak-daemon` |
 
-To add a window, or to migrate one:
+To add a window:
 
 1. Write `ui/<name>.html` like `ui/command.html`: its style sheets, `clak.css` first, and its
    module. The build finds it by itself.
 2. Write `ui/src/<name>/main.ts`, which asks for the data and calls `openWindow`, and the
    component next to it.
-3. Delete the scripts that no page loads any more.
 
-A page without a module (`<script type="module">`) isn't migrated yet: the build copies it, with
-the scripts and style sheets it loads.
+What the three dialogs for servers and APIs share is in `ui/src/dialog/`.
 
 The page of `clak-daemon` (`--web`) isn't a window: its HTML and style are in `ui/daemon/`, its
 components in `ui/src/daemon/`, and `vite.daemon.config.ts` builds it into `ui/dist-daemon`, with the

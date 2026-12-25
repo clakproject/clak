@@ -160,7 +160,7 @@ impl LogLine {
 
 /// Adds a line to a log of at most `max`. A full one loses its oldest line, but the oldest
 /// call while calls are more than half: an agent that calls in a loop can't push out what
-/// was allowed or denied. The panel's pages do the same (`Describe.logToDrop`).
+/// was allowed or denied. The panel's pages do the same (`logToDrop` in ui/src/lib/describe.ts).
 pub fn keep(log: &mut VecDeque<Value>, item: Value, max: usize) {
     log.push_back(item);
     while log.len() > max {

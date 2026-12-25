@@ -50,7 +50,7 @@ jobs:
                 scripts/install-tauri.mjs) scope=full; break ;;
               esac
               case "$status:$file" in
-                # The build fails if a page loads a file that was removed.
+                # The tests of the pages find one that loads a file that was removed.
                 *:ui/*)
                   if [[ "$scope" == docs ]]; then scope=ui; fi ;;
                 M:scripts/*.mjs) scope=scripts ;;
@@ -159,11 +159,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The pages not migrated to Svelte are copied as they are: only their syntax is checked.
       - name: Scripts
         shell: bash
         run: |
-          for script in scripts/*.mjs ui/*.js; do
+          for script in scripts/*.mjs; do
             node --check "$script"
           done
 

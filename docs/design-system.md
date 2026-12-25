@@ -39,9 +39,6 @@ The components choose classes and give data; they write no style, and have no `<
 is shared. The exception is a position that depends on the screen: the menu and the scroll bars.
 The app's policy (`csp` in `tauri.conf.json`) refuses a `style` attribute.
 
-The windows not migrated to Svelte yet draw the same parts with `ui/panel-kit.js`, `ui/clak.js` and
-`ui/icons.js`. Until they are gone, a change to an icon or to a part is made in both places.
-
 | Who | How it gets them |
 | --- | --- |
 | The app's pages (`ui/*.html`) | They load `clak.css` |

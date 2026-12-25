@@ -67,6 +67,8 @@ So the entries are grouped by `X.Y`:
   list again and says so. After **Log out** nothing of the session comes back on screen.
 - In a server's form, a number goes with all its digits, or is an error if it can't. A date and time
   you don't change goes back as the server proposed it.
+- In the panel and in the dialogs, what you are typing, the selection and the place in the page stay
+  while the hub sends news.
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some
   text is slightly larger.
 - Icons and notices look the same in every window.
