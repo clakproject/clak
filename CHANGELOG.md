@@ -65,9 +65,10 @@ So the entries are grouped by `X.Y`:
   or of a command, takes no click for about half a second: the usual double click doesn't reach it. What
   only takes away, as **Turn off**, works at once.
 - The time left to answer counts down by itself, also when the server doesn't answer. Setting the
-  computer's clock doesn't change it.
+  computer's clock back doesn't give more.
 - That page approves nothing on a list of commands that has changed since it was read: it reads the
-  list again and says so. **Turn off**, and **Ask each time** for a command that is on, still work.
+  list again and says so. **Turn off**, **Reset approvals**, and **Ask each time** for a command that
+  is on, still work.
   After **Log out** the questions and the commands of the session don't come back on screen.
 - On that page **Continue** works as soon as the server knows that the page is open, also if the reply
   to **Open in browser** never comes. The middle button of the mouse doesn't open it any more: the server
@@ -80,8 +81,8 @@ So the entries are grouped by `X.Y`:
   the panel waits for the new list before it approves. **Disabled** and **Reset approvals** still work at once.
 - **Run**, in the panel and on Android, runs a command only as you read it. If its program has changed it
   since, Clak refuses and says so, and shows the new description and parameters.
-- Loading an OpenAPI document that has another address, for the API or for its sign-in, clears the
-  credentials you typed.
+- Loading an OpenAPI document with another scheme, host or port, for the API or for its sign-in, clears
+  the credentials you typed.
 - In the panel and in the dialogs, what you are typing, the selection and the place in the page stay
   while the hub sends news.
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some

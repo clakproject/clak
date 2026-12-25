@@ -93,6 +93,8 @@
       hub = state;
       deadlines = Object.fromEntries(state.questions.map(({ id, left }) => [id, Math.max(asked + left * 1000, deadlines[id] ?? 0)]));
       view = "hub";
+      // Also what was typed while the login was going: it isn't left for the next one.
+      password = "";
       for (const { key, version } of state.commands) {
         const open = reviewing.get(key);
         if (!open || open.version === version || stale.has(key)) continue;

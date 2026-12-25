@@ -29,7 +29,7 @@
 {#snippet button(text: string, what: object, from: unknown, kind?: string, settle?: number, works = !off)}
   <button class={kind} aria-disabled={!works || undefined} {@attach choice({ is: [program.key, what, from], works, settle })} onclick={() => decide(what)}>{text}</button>
 {/snippet}
-<!-- It takes away from the command it names, whatever has changed: at once, on any list. -->
+<!-- It only takes away, whatever has changed: at once, on any list. -->
 {#snippet takeAway(text: string, what: object, kind?: string)}{@render button(text, what, null, kind, 0, true)}{/snippet}
 
 {#snippet command(c: KeptCommand)}
@@ -61,7 +61,7 @@
       {#if program.to_review}
         {@render button("Approve the new and changed", { action: "approve_all", commands: fresh }, null, "accent")}
       {/if}
-      {#if program.approved}{@render button("Reset approvals", { action: "reset" }, null, undefined, 0)}{/if}
+      {#if program.approved}{@render takeAway("Reset approvals", { action: "reset" })}{/if}
       {#if commands.length > offered.length}{@render button("Forget the ones no longer offered", { action: "forget_missing" }, commands.filter((c) => c.missing_since).map((c) => c.name))}{/if}
       <button onclick={onclose}>Close</button>
     </div>

@@ -570,7 +570,7 @@ async fn answer(
 /// forget_missing). The page is the user's, behind the password: it may approve, as the app
 /// hosting the hub may; an approval names the version on screen. So does every decision, with
 /// the list's `version`: if the commands changed since, nothing is decided, and the reply says
-/// `refused`. Only what takes away from a command it names passes on any version.
+/// `refused`. Only what takes away passes on any version.
 async fn commands(
     State(page): State<Arc<Page>>,
     headers: HeaderMap,
@@ -614,9 +614,12 @@ async fn commands(
     Json(reply).into_response()
 }
 
-/// Whether a decision can only take away, from the command it names: off, or ask for one that
+/// Whether a decision can only take away: all the approvals, or a command, off or asking if it
 /// isn't off (then it would turn it on).
 fn takes_away(message: &Map<String, Value>, list: &Value) -> bool {
+    if message["type"] == "reset_commands" {
+        return true;
+    }
     match message.get("state").and_then(Value::as_str) {
         Some("off") => true,
         Some("ask") => list["commands"].as_array().is_some_and(|commands| {
@@ -1236,7 +1239,7 @@ mod tests {
         let late = served
             .post(
                 "/api/commands",
-                json!({ "key": "app:x", "action": "reset", "version": "before" }),
+                json!({ "key": "app:x", "action": "forget_missing", "version": "before" }),
             )
             .header("cookie", &cookie)
             .send()
@@ -1334,11 +1337,22 @@ mod tests {
             // Now it would turn it on.
             let on = decide(ask);
             assert_eq!((state(&on), &on["refused"]), (json!("off"), &json!(true)));
-            // They don't name the commands.
-            for action in ["reset", "forget_missing", "approve_all"] {
+            for action in ["forget_missing", "approve_all"] {
                 let reply = decide(json!({ "action": action, "version": "old" }));
                 assert_eq!(reply["refused"], true, "{action}");
             }
+            // It revokes the approvals there are, and the one turned off stays off.
+            let list = decide(json!({}));
+            let digest = &list["commands"][1]["digest"];
+            decide(
+                json!({ "action": "approve", "name": "c1", "digest": digest, "version": list["version"] }),
+            );
+            let reset = decide(json!({ "action": "reset", "version": "old" }));
+            assert_eq!(reset["refused"], Value::Null);
+            assert_eq!(
+                (state(&reset), &reset["commands"][1]["state"]),
+                (json!("off"), &json!("ask"))
+            );
         };
         tokio::task::spawn_blocking(check).await.unwrap();
         served.stop().await;

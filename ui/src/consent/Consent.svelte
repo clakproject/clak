@@ -19,13 +19,15 @@
   import { named } from "./paths.ts";
   import type { QuestionWindow } from "./window.svelte.ts";
 
-  let { request, view }: { request: ConsentRequest; view: QuestionWindow } = $props();
+  let { request, view, deadline }: {
+    request: ConsentRequest;
+    view: QuestionWindow;
+    /// As `performance.now()` counts.
+    deadline: number;
+  } = $props();
 
   // A command asks often: the wait is shorter, still longer than a keypress.
   const ARMING = 800, CALL_ARMING = 400;
-
-  // The app read it just now, for this window: the time left counts from here.
-  const deadline = performance.now() + untrack(() => request.left) * 1000;
 
   const { id, kind, who, what, tools, page } = untrack(() => request);
   const fields = untrack(() => request.form?.fields.length ?? 0);
