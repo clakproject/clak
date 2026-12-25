@@ -307,19 +307,15 @@ impl Field {
                     Value::String(text) => text.trim().to_owned(),
                     _ => String::new(),
                 };
-                let Some(number) = text
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|_| decimal(&text).is_some())
-                else {
+                if decimal(&text).is_none() {
                     return Err(format!("“{title}” must be a number."));
-                };
-                let Some(exact) = exact(&text, number) else {
+                }
+                let Some(exact) = exact(&text) else {
                     return Err(format!(
                         "“{title}” can't be sent exactly as it is written: use fewer digits."
                     ));
                 };
-                if *integer && number.fract() != 0.0 {
+                if *integer && exact.is_f64() && exact.as_f64().is_some_and(|n| n.fract() != 0.0) {
                     return Err(format!("“{title}” must be a whole number."));
                 }
                 if let Some(min) = min
@@ -760,51 +756,53 @@ fn decimal(text: &str) -> Option<(bool, String, i64)> {
     Some((negative, kept.to_owned(), power))
 }
 
-/// The number that goes to the server: whole when it is and fits, otherwise `number`, the nearest
-/// there is to `text`. `None` if that one doesn't leave with the same digits: it would be another
-/// number, and nobody would know.
-fn exact(text: &str, number: f64) -> Option<Number> {
-    if let Ok(whole) = text.parse::<i64>() {
-        return Some(whole.into());
+/// The number that goes to the server: whole when it is and fits, however it is written, otherwise
+/// the nearest there is to `text`. `None` if that one doesn't leave with the same digits: it would be
+/// another number, and nobody would know.
+fn exact(text: &str) -> Option<Number> {
+    let (negative, digits, power) = decimal(text)?;
+    // With more zeros it wouldn't fit.
+    if (0..20).contains(&power) {
+        let sign = if negative { "-" } else { "" };
+        let whole = format!(
+            "{sign}{digits:0<width$}",
+            width = (digits.len() + power as usize).max(1)
+        );
+        if let Ok(whole) = whole.parse::<i64>() {
+            return Some(whole.into());
+        }
+        if let Ok(whole) = whole.parse::<u64>() {
+            return Some(whole.into());
+        }
     }
-    if let Ok(whole) = text.parse::<u64>() {
-        return Some(whole.into());
-    }
-    let sent = if number.fract() == 0.0 && number.abs() < 9.0e15 {
-        Number::from(number as i64)
-    } else {
-        Number::from_f64(number)?
-    };
+    let sent = Number::from_f64(text.parse().ok()?)?;
     (decimal(text) == decimal(&sent.to_string())).then_some(sent)
 }
 
-/// Whether `a < b`: two whole numbers digit by digit, where a float would round them.
+/// Whether `a < b`, by the digits they are written with: a float would round them.
 fn less(a: &Number, b: &Number) -> bool {
-    let whole = |n: &Number| {
-        let float = n.as_f64().filter(|f| f.fract() == 0.0 && f.abs() < 1e38);
-        n.as_i128().or(float.map(|f| f as i128))
+    // The sign, then where the first digit stands, then the digits.
+    let read = |n: &Number| {
+        let (negative, digits, power) = decimal(&n.to_string()).unwrap_or_default();
+        let sign = match (digits.is_empty(), negative) {
+            (true, _) => 0,
+            (_, true) => -1,
+            _ => 1,
+        };
+        (sign, digits.len() as i64 + power, digits)
     };
-    match (whole(a), whole(b)) {
-        (Some(a), Some(b)) => a < b,
-        _ => a.as_f64() < b.as_f64(),
-    }
-}
-
-/// A default as the user would write it, with all its digits.
-fn written(number: &Number) -> String {
-    match number.as_f64() {
-        Some(float) if number.is_f64() => shown(float),
-        _ => number.to_string(),
-    }
-}
-
-/// A number as people write it: 5, not 5.0.
-fn shown(number: f64) -> String {
-    if number.fract() == 0.0 && number.abs() < 9.0e15 {
-        format!("{}", number as i64)
+    let (a, b) = (read(a), read(b));
+    if a.0 < 0 && b.0 < 0 {
+        (b.1, b.2) < (a.1, a.2)
     } else {
-        format!("{number}")
+        a < b
     }
+}
+
+/// A number as people write it (5, not 5.0), with the digits it is checked and sent with.
+fn written(number: &Number) -> String {
+    let text = number.to_string();
+    exact(&text).map_or(text, |n| n.to_string())
 }
 
 /// A field that asks for a secret: by the hub's names for them, and a PIN, a card's
@@ -1130,6 +1128,68 @@ mod tests {
         assert!(check(1, "10000000000000000001").is_some());
         assert_eq!(check(2, "18446744073709551615"), None);
         assert!(check(2, "0.4").unwrap().contains("at least 0.5"));
+    }
+
+    #[test]
+    fn a_number_is_the_same_shown_checked_and_sent() {
+        for default in [
+            json!(123456789012345.62),
+            json!(123456789012345.63),
+            json!(1.152921504606847e18),
+            json!(1e21),
+            json!(-2.5e-9),
+            json!(5.0),
+            json!(u64::MAX),
+        ] {
+            let form =
+                form(json!({ "properties": { "n": { "type": "number", "default": default } }}));
+            let shown = form.to_json()["fields"][0]["default"].clone();
+            let sent = form.fields[0].check(&shown);
+            assert_eq!(
+                sent.as_ref().map(|n| n.as_f64()),
+                Ok(default.as_f64()),
+                "{shown}"
+            );
+            assert_eq!(
+                decimal(shown.as_str().unwrap()),
+                decimal(&sent.unwrap().to_string())
+            );
+        }
+        // However it is written: 2^60 is 1152921504606846976, and prints as …7000.
+        let form = form(json!({ "properties": {
+            "n": { "type": "integer", "title": "N", "maximum": 1152921504606846980_i64 },
+            "m": { "type": "number", "title": "M", "minimum": -0.1, "maximum": 1e21 },
+        }}));
+        let check = |field: usize, typed: &str| form.fields[field].check(&json!(typed));
+        for over in [
+            "1152921504606847000",
+            "1152921504606847000.0",
+            "1152921504606847e3",
+            "1.152921504606847e18",
+        ] {
+            assert_eq!(
+                check(0, over),
+                Err("“N” must be at most 1152921504606846980.".into()),
+                "{over}"
+            );
+        }
+        assert_eq!(
+            check(0, "1152921504606846979.0"),
+            Ok(json!(1152921504606846979_i64))
+        );
+        for (typed, fits) in [
+            ("-0.1", true),
+            ("-0.09", true),
+            ("-0.11", false),
+            ("-3", false),
+            ("0", true),
+            ("1e21", true),
+            ("1e22", false),
+            ("9.99e20", true),
+        ] {
+            assert_eq!(check(1, typed).is_ok(), fits, "{typed}");
+        }
+        assert!(check(1, "1e999999999999").unwrap_err().contains("exactly"));
     }
 
     #[test]
