@@ -24,8 +24,8 @@ crates/
   clak-android     the hub as a library for the Android app, a prototype (docs/android.md)
   clak-app         the Tauri app: tray, notifications, consent, panel
 android/           the Android app, a prototype, in Kotlin; `android/mcp` is a library for any app
-ui/                the app's pages (plain HTML, CSS and JS, no bundler); colors and sizes in
-                   `clak.css` (docs/design-system.md)
+ui/                the app's pages: Svelte 5 and TypeScript, built with Vite into `ui/dist`, which
+                   the app embeds; colors and sizes in `clak.css` (docs/design-system.md)
 docs/              the extension guide, the protocol, Linux, this page; the README's screenshots
 examples/          the same minimal extension in Python, JavaScript and C#
 scripts/           packaging, release notes and the version; the git hook
@@ -55,11 +55,62 @@ cargo build
 cargo test
 ```
 
-The app isn't among the default members, because it pulls in Tauri:
+The app isn't among the default members, because it pulls in Tauri. It embeds its pages, so
+build them first, with Node 22.18 or later, and again after each change in `ui/`:
+
+```bash
+cd ui
+npm ci
+npm run build
+```
 
 ```bash
 cargo build -p clak-app
 ```
+
+Without `ui/dist` the build of `clak-app` stops and says so. Clippy on the whole workspace and the
+git hook compile the app too.
+
+### The pages
+
+Each window is a page, at the address the app opens (`ui/command.html`), with its component in a
+folder of its own (`ui/src/command/`). What the windows share is in `ui/src/lib/`:
+
+| Module | What it has |
+|---|---|
+| `backend.ts` | The only door to the app: its commands and events, with their types |
+| `hub-data.ts`, `app-data.ts` | The types of the data, written from the Rust that sends it |
+| `hub.svelte.ts` | The hub's state, log and replies, kept up to date |
+| `describe.ts`, `names.ts`, `effects.ts` | The sentences, the initials, what a command's effect says |
+| `icons.ts`, `app-icons.svelte.ts` | The drawn icons, and the programs' real ones |
+| `motion.ts`, `scrollbars.ts`, `clipboard.ts` | What works on the page's elements directly |
+| `window.ts` | What every window does at its start |
+| `components/` | The parts that more than one place draws |
+
+To add a window, or to migrate one:
+
+1. Write `ui/<name>.html` like `ui/command.html`: its style sheets, `clak.css` first, and its
+   module. The build finds it by itself.
+2. Write `ui/src/<name>/main.ts`, which asks for the data and calls `openWindow`, and the
+   component next to it.
+3. Delete the scripts that no page loads any more.
+
+A page without a module (`<script type="module">`) isn't migrated yet: the build copies it, with
+the scripts and style sheets it loads.
+
+The app's policy refuses a `style` attribute: use a class, or the `style:` directive for a value
+known only at run time. The pages run in the system's WebView, on the oldest supported Mac the one
+of Safari 16: the build translates newer syntax, not newer functions such as `URL.canParse`.
+
+```bash
+npm run check
+```
+
+```bash
+npm test
+```
+
+The first checks the types, the second runs the tests next to the modules (`*.test.ts`).
 
 ### Pull request checks
 
@@ -71,13 +122,13 @@ documentation changes.
 | Changes | Checks |
 |---|---|
 | Documentation only | No build or tests |
-| Edits to existing HTML, CSS or JavaScript in `ui/` | JavaScript syntax, links to scripts and stylesheets, version and updater manifest |
-| Edits to release scripts, with or without UI edits | The same checks plus dependency notices for all four release targets |
+| Changes in `ui/` | The build of the pages, their types and tests, JavaScript syntax, version and updater manifest |
+| Edits to release scripts or to the npm packages, with or without UI changes | The same checks plus dependency notices for all four release targets |
 | Other changes | All checks, with Rust tests on Windows, macOS and Linux |
 
 Four edits always need all checks. The daemon embeds `ui/form.js`, `ui/form.css` and `ui/clak.css`. The Windows and macOS
-jobs exercise `scripts/install-tauri.mjs` on each system. A move out of the source tree
-also counts as a deletion.
+jobs exercise `scripts/install-tauri.mjs` on each system. They also build the pages, since they
+compile the app. A move out of the source tree also counts as a deletion.
 
 The full run checks the Rust format and treats Clippy warnings as errors.
 Linux excludes `clak-app`. The macOS tests measure line coverage against `COVERAGE_FLOOR`.
@@ -145,6 +196,9 @@ channel, read-only for connectors and APIs, and takes its place as soon as it go
 node scripts/bundle.mjs
 ```
 
+It builds the pages, the command line and the app, and writes the notices of the Rust crates and
+of the npm packages that ship.
+
 On Windows a per-user NSIS installer, without administrator rights, that calls
 `ClakApp --setup` after copying and `ClakApp --uninstall` before removal; on the Mac `.app` and
 `.dmg`. `clak` and `clak-shim` go next to the app.
@@ -177,7 +231,7 @@ updater files.
 
 ## The README's screenshots
 
-The pictures in `docs/images` are the app's real pages (`ui/`) with example data, never a
+The pictures in `docs/images` are the app's real pages (`ui/`, built by the script) with example data, never a
 real hub's: `docs/screenshots/demo.js` stands in for the app's backend, and Chrome without a
 window photographs them in the light and the dark appearance.
 
@@ -189,6 +243,6 @@ The terminal beside the panel in the first picture shows what `clak` prints for 
 data (`crates/clak-agent/src/render.rs`): it is written in `docs/screenshots/frame.html`, to
 update by hand when that output changes.
 
-Run it again when the pages change. It needs Google Chrome (`CHROME` for another path) and
-Node 22 or later; on the Mac the example programs' real icons are used when they are
+Run it again when the pages change. It needs Google Chrome (`CHROME` for another path),
+Node 22.18 or later and the packages of `ui/` (`npm ci`); on the Mac the example programs' real icons are used when they are
 installed.

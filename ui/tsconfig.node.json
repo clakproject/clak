@@ -1,0 +1,7 @@
+// What runs in Node and not in a page: the build and the tests.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["vite.config.ts", "src/**/*.test.ts"],
+  "exclude": []
+}

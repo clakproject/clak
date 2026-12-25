@@ -44,6 +44,10 @@ jobs:
         with:
           profile: ${{ runner.os == 'macOS' && 'coverage' || 'test' }}
 
+      # On Linux clak-app is excluded.
+      - uses: ./.github/actions/build-ui
+        if: steps.rust.outputs.cache-hit != 'true' && runner.os != 'Linux'
+
       - name: Build dependencies for Clippy and tests
         if: steps.rust.outputs.cache-hit != 'true'
         shell: bash

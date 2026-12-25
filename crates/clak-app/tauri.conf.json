@@ -4,7 +4,7 @@
   "mainBinaryName": "ClakApp",
   "identifier": "dev.clak.Clak",
   "build": {
-    "frontendDist": "../../ui"
+    "frontendDist": "../../ui/dist"
   },
   "app": {
     "withGlobalTauri": true,
