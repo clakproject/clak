@@ -10,24 +10,24 @@
 
 .ed-card.off .tile { filter: grayscale(1); opacity: .6; }
 .ed-card.off .ed-name { color: var(--quiet); }
-.ed-card .mono.quiet { font-size: 11.5px; }
-.ed-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; min-width: 0; }
+.ed-card .mono.quiet { font-size: var(--text-small); }
+.ed-title { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
 .ed-name { font-weight: 600; }
 .ed-card .ed-title > span { max-width: 100%; min-width: 0; }
-.ed-more { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-4); }
+.ed-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-half) var(--space-4); }
 .ed-more button.link { font-size: var(--text-small); }
 /* A connected program, the way to its page: its dot under the name's first letter, like the
    one of a program that isn't connected. */
-.opening, html.mac .opening { display: flex; align-items: center; gap: 7px; align-self: flex-start; max-width: calc(100% + 12px); min-height: 0; margin: 1px -6px; padding: 2px 6px; border: none; box-shadow: none; background: none; border-radius: 5px; font-size: var(--text-small); text-align: left; }
+.opening, html.mac .opening { display: flex; align-items: center; gap: var(--space-2); align-self: flex-start; max-width: calc(100% + 12px); min-height: 0; margin: 1px -6px; padding: var(--space-half) var(--space-1-half); border: none; box-shadow: none; background: none; border-radius: var(--radius); font-size: var(--text-small); text-align: left; }
 .opening:hover:not(:disabled) { background: var(--subtle-hover); }
 .opening > .ellipsis { flex: 0 1 auto; }
-.opening .users { flex: none; max-width: 45%; min-width: 0; align-items: center; margin: 0 0 0 5px; font-size: var(--text-small); color: var(--quiet); }
+.opening .users { flex: none; max-width: 45%; min-width: 0; align-items: center; margin: 0 0 0 var(--space-1); font-size: var(--text-small); color: var(--quiet); }
 .opening .users .glyph { margin: 0; }
 .opening > .chevron { color: var(--quiet); }
 .opening > .chevron svg { width: 9px; height: 9px; }
-.ed-card .idle { display: flex; gap: 7px; padding: 2px 0; }
+.ed-card .idle { display: flex; gap: var(--space-2); padding: var(--space-half) 0; }
 .ed-card .idle .dot { margin-top: 5px; }
-.ed-card .health { padding-left: 15px; }
+.ed-card .health { padding-left: var(--space-4); }
 .ed-actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
 .ed-bars { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0 0 48px; }
 @media (max-width: 760px) { .ed-bars { margin-left: 0; } }
@@ -38,24 +38,24 @@
 /* The menu: WinUI MenuFlyout, NSMenu on the Mac. */
 .ed-menu {
   position: fixed; z-index: 100; min-width: 160px; padding: var(--space-1);
-  background: var(--menu); border: 1px solid var(--stroke); border-radius: 8px;
+  background: var(--menu); border: 1px solid var(--stroke); border-radius: var(--radius-card);
   box-shadow: 0 8px 16px rgba(0, 0, 0, .14);
   display: flex; flex-direction: column;
 }
-html.mac .ed-menu { padding: 5px; border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, .2); }
+html.mac .ed-menu { padding: var(--space-1); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, .2); }
 .ed-item {
   text-align: left; background: none; border: none; box-shadow: none; border-radius: var(--radius-small);
   min-height: 32px; padding: 0 var(--space-3);
 }
 .ed-item:hover, .ed-item:focus-visible { background: var(--subtle-hover); outline: none; }
-html.mac .ed-item { min-height: 27px; padding: 0 10px; box-shadow: none; }
+html.mac .ed-item { min-height: 27px; padding: 0 var(--space-2-half); box-shadow: none; }
 html.mac .ed-item:hover, html.mac .ed-item:focus-visible { background: var(--accent); color: #fff; }
 .ed-sep { height: 1px; background: var(--stroke); margin: var(--space-1) 0; }
 
 /* The bars: WinUI InfoBar, AppKit callouts. */
 .ed-bar {
-  display: flex; align-items: center; gap: 10px;
-  border-radius: var(--radius); padding: var(--space-2) var(--space-3); min-height: 36px;
+  display: flex; align-items: center; gap: var(--space-2-half);
+  border-radius: var(--radius-card); padding: var(--space-2) var(--space-3); min-height: 36px;
   background: var(--subtle);
 }
 .ed-bar::before {
@@ -83,7 +83,7 @@ html.mac .ed-main { padding-top: 36px; background: transparent; border: none; }
 .tall .ed-main { flex: 1; min-height: 0; }
 .ed-foot {
   position: sticky; bottom: 0; display: flex; flex: none; align-items: center;
-  justify-content: flex-end; gap: var(--space-3); padding: 14px var(--space-6) var(--space-4);
+  justify-content: flex-end; gap: var(--space-3); padding: var(--space-3-half) var(--space-6) var(--space-4);
   background: var(--solid); border-top: 1px solid var(--stroke);
 }
 .ed-foot #validation { flex: 1; min-width: 0; line-height: 1.4; max-height: 5.6em; overflow-y: auto; overflow-wrap: anywhere; }
@@ -96,12 +96,12 @@ html.mac .ed-foot .ed-buttons button { min-width: 90px; min-height: 32px; }
 .ed-dialog h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-intro { color: var(--quiet); margin: var(--space-1) 0 0; }
 .ed-intro:empty { display: none; }
-.ed-label { display: block; margin: 14px 0 6px; font-weight: 600; }
+.ed-label { display: block; margin: var(--space-3-half) 0 var(--space-1-half); font-weight: 600; }
 .ed-label.first { margin-top: var(--space-4); }
 .ed-optional { color: var(--quiet); font-weight: 400; }
-.ed-hint { margin-top: 6px; overflow-wrap: anywhere; }
+.ed-hint { margin-top: var(--space-1-half); overflow-wrap: anywhere; }
 .ed-hint:empty { display: none; }
-.ed-gap { margin-top: 14px; }
+.ed-gap { margin-top: var(--space-3-half); }
 fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 
 .ed-kind { margin: 0 0 var(--space-4); }
@@ -119,14 +119,14 @@ html.mac button.ed-icon { width: var(--target); height: var(--target); min-heigh
 html.mac button.ed-icon:hover:not(:disabled) { color: var(--text); }
 
 /* "clak" in front of the command. */
-.ed-prefix { display: flex; align-items: center; gap: 10px; }
+.ed-prefix { display: flex; align-items: center; gap: var(--space-2-half); }
 .ed-prefix > span { font-family: var(--mono); color: var(--quiet); }
 
 /* The sign-in choice: two rows in a card, like the RadioButtons in a GroupCard. */
 .ed-group { background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius-card); }
 .ed-group > section { padding: var(--space-3) var(--space-4); }
 .ed-group > section + section { border-top: 1px solid var(--stroke); }
-.ed-group .ed-radio { display: flex; align-items: center; gap: 10px; }
+.ed-group .ed-radio { display: flex; align-items: center; gap: var(--space-2-half); }
 .ed-group .ed-sub { margin: var(--space-2) 0 0 28px; }
 html.mac .ed-group .ed-sub { margin-left: var(--space-6); }
 details.ed-expander { border: 1px solid var(--stroke); border-radius: var(--radius); background: var(--control); }
@@ -136,15 +136,15 @@ details.ed-expander > summary::after { content: ""; width: 6px; height: 6px; mar
 details.ed-expander[open] > summary::after { margin-top: 3px; transform: rotate(-135deg); }
 details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3); border-top: 1px solid var(--stroke); }
 .ed-redirect { margin-top: var(--space-2); }
-.ed-redirect .mono { font-size: 11px; }
+.ed-redirect .mono { font-size: var(--text-label); }
 
-.ed-probe { display: flex; align-items: center; gap: var(--space-3); margin-top: 14px; }
+.ed-probe { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3-half); }
 .ed-probe button { min-width: 96px; flex: none; }
 .ed-probe span { overflow-wrap: anywhere; }
 #probe-result { font-size: var(--text-small); color: var(--quiet); }
 #probe-result.ok { color: var(--ok); }
 #probe-result.failed { color: var(--caution); }
-.ed-status, .ed-error { margin-top: 14px; }
+.ed-status, .ed-error { margin-top: var(--space-3-half); }
 
 /* ============================================================ the APIs window */
 
@@ -154,64 +154,64 @@ details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3
 .ed-api > .ed-right { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 /* The look is the shared .segmented (clak.css): here only the place, the whole width. */
 .ed-segmented { display: grid; grid-template-columns: 1fr 1fr; margin-top: var(--space-4); }
-.ed-source { display: flex; gap: 6px; }
+.ed-source { display: flex; gap: var(--space-1-half); }
 .ed-source button { flex: none; }
 .ed-source .ed-browse { width: 34px; padding: 0; }
 .ed-source-result.err { color: var(--danger); }
 
-.ed-endpoints-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 var(--space-3); }
+.ed-endpoints-head { display: flex; align-items: center; justify-content: space-between; margin: var(--space-half) 0 var(--space-3); }
 .ed-endpoints-head h2 { margin: 0; }
 .ed-count { font-size: var(--text-small); font-weight: 400; color: var(--faint); margin-left: var(--space-1); font-variant-numeric: tabular-nums; }
 .ed-filter { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }
 .ed-filter input { flex: 1; }
 .ed-filter button { flex-shrink: 0; }
-.ed-endpoint-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; border-radius: var(--radius-card); background: var(--card); border: 1px solid var(--stroke); padding: 6px; }
+.ed-endpoint-list { flex: 1; min-height: 0; overflow-y: auto; position: relative; border-radius: var(--radius-card); background: var(--card); border: 1px solid var(--stroke); padding: var(--space-1-half); }
 .ed-ep {
-  display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2) 6px; border-radius: var(--radius); outline: none;
+  display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-1-half); border-radius: var(--radius); outline: none;
 }
 .ed-ep:hover { background: var(--subtle-hover); }
 .ed-ep:focus-visible, .ed-ep.selected { background: var(--accent-bg); box-shadow: inset 0 0 0 1px var(--stroke); }
 .ed-ep > input[type="checkbox"] { margin-right: var(--space-1); }
 /* The method, in the color of what it does: reading is quiet, removing is red. */
 .ed-method {
-  flex: none; width: 58px; margin-right: var(--space-2); text-align: center; font-family: var(--mono); font-size: 10.5px; font-weight: 600;
-  border-radius: 5px; padding: 3px 0; background: var(--accent-bg); color: var(--accent-ink);
+  flex: none; width: 58px; margin-right: var(--space-2); text-align: center; font-family: var(--mono); font-size: var(--text-label); font-weight: 600;
+  border-radius: var(--radius-small); padding: 3px 0; background: var(--accent-bg); color: var(--accent-ink);
 }
 .ed-method.get, .ed-method.head, .ed-method.options { background: var(--subtle); color: var(--quiet); }
 .ed-method.delete { background: var(--danger-bg); color: var(--danger); }
 .ed-ep-text { flex: 1; min-width: 0; }
 .ed-ep-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ed-ep-path { font-family: var(--mono); font-size: 13px; }
+.ed-ep-path { font-family: var(--mono); font-size: var(--text-body); }
 .ed-ep-name { font-family: var(--mono); }
 .ed-ep button.ed-icon { width: 28px; height: 28px; }
 .ed-none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: var(--accent-ink); padding: var(--space-5); text-align: center; }
-.ed-none strong { color: var(--text); font-size: 15px; }
+.ed-none strong { color: var(--text); font-size: var(--text-body); }
 .ed-none .quiet { max-width: 38ch; }
-.ed-skipped { margin-top: 10px; }
+.ed-skipped { margin-top: var(--space-2-half); }
 
 /* ============================================================ the endpoint */
 
 .ed-line { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
 .ed-line > div { min-width: 0; }
 .ed-line .ed-label { margin-top: 0; }
-.ed-line.wide { gap: var(--space-3); margin-top: 14px; }
+.ed-line.wide { gap: var(--space-3); margin-top: var(--space-3-half); }
 .ed-line .ed-grow { flex: 1; }
 .ed-method-col { width: 120px; flex: none; }
 .ed-name-col { width: 300px; flex: none; }
 .ed-params-head { display: flex; align-items: center; justify-content: space-between; margin: var(--space-5) 0 var(--space-2); }
 .ed-params-head h2 { margin: 0; }
-.ed-params { padding: 10px var(--space-3) 6px; }
-#no-params { padding: 6px 0 10px; }
-.ed-param { display: grid; grid-template-columns: 160px 100px 108px 84px 1fr 32px; gap: 0 var(--space-2); align-items: center; margin: 6px 0; }
+.ed-params { padding: var(--space-2-half) var(--space-3) var(--space-1-half); }
+#no-params { padding: var(--space-1-half) 0 var(--space-2-half); }
+.ed-param { display: grid; grid-template-columns: 160px 100px 108px 84px 1fr 32px; gap: 0 var(--space-2); align-items: center; margin: var(--space-1-half) 0; }
 html.mac .ed-param { grid-template-columns: 160px 96px 100px 70px 1fr 26px; }
-.ed-param.head { color: var(--quiet); font-size: var(--text-small); margin: 0 0 6px; }
+.ed-param.head { color: var(--quiet); font-size: var(--text-small); margin: 0 0 var(--space-1-half); }
 .ed-param input[type="checkbox"] { justify-self: start; }
 .ed-param button.ed-icon { justify-self: end; }
 .ed-body-row { display: flex; align-items: flex-end; gap: var(--space-3); margin-top: var(--space-4); }
 .ed-body-row > div:first-child { width: 160px; flex: none; }
 .ed-body-row .ed-label { margin-top: 0; }
 .ed-body-row .ed-check { margin: 0 0 var(--space-1); }
-.ed-body-note { padding-bottom: 6px; }
+.ed-body-note { padding-bottom: var(--space-1-half); }
 
 /* ============================================================ Windows' contrast themes (clak.css) */
 

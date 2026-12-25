@@ -52,6 +52,8 @@ So the entries are grouped by `X.Y`:
 ### Changed
 
 - The web page of `clak-daemon` has the same colors as the app, light and dark.
+- Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some
+  text is slightly larger.
 - With a Windows contrast theme, the app and the web page of `clak-daemon` keep warnings, states and
   what is selected visible, in the theme's colors.
 - **Programs** replaces the Applications, MCP and APIs tabs. It has one list with a filter:

@@ -17,7 +17,7 @@ h1 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 section h2 { margin: var(--space-5) 0 var(--space-2); }
 #changes { border-color: color-mix(in srgb, var(--caution) 30%, transparent); background: var(--caution-bg); }
 
-dl.card { margin: 0; font-size: var(--text-small); grid-template-columns: minmax(86px, 28%) minmax(0, 1fr); gap: 10px var(--space-3); line-height: 1.55; }
+dl.card { margin: 0; font-size: var(--text-small); grid-template-columns: minmax(86px, 28%) minmax(0, 1fr); gap: var(--space-2-half) var(--space-3); line-height: 1.55; }
 .code dt, .named dt { font-family: var(--mono); }
 .code dd { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 #description { margin: 0; white-space: pre-wrap; }

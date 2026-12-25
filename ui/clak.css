@@ -51,6 +51,12 @@
   --space-4: 16px;
   --space-5: 20px;
   --space-6: 24px;
+  /* Between two steps, for what is dense: rows, small buttons, labels. */
+  --space-half: 2px;
+  --space-1-half: 6px;
+  --space-2-half: 10px;
+  --space-3-half: 14px;
+  --text-label: 11px;
   --text-small: 12px;
   --text-body: 14px;
   --text-title: 20px;
@@ -166,21 +172,21 @@ html.solid body { background: var(--solid); }
 .hidden { display: none !important; }
 
 h1 { font-size: var(--text-title); font-weight: 600; margin: 0; }
-h2 { font-size: var(--text-body); font-weight: 600; margin: var(--space-4) 0 6px 1px; }
+h2 { font-size: var(--text-body); font-weight: 600; margin: var(--space-4) 0 var(--space-1-half) 1px; }
 html.mac h1 { letter-spacing: -.015em; }
 
 .card {
   background: var(--card);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-card);
-  padding: 10px 14px;
+  padding: var(--space-2-half) var(--space-3-half);
 }
 
 /* Lines of text, one under the other. */
-.lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+.lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: var(--space-half); }
 
 /* Labels and their values, in two columns. */
-.facts { display: grid; grid-template-columns: 92px 1fr; gap: 2px var(--space-2); }
+.facts { display: grid; grid-template-columns: 92px 1fr; gap: var(--space-half) var(--space-2); }
 .facts dt { color: var(--quiet); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 
@@ -222,7 +228,7 @@ button.link, html.mac button.link { background: none; border: none; color: var(-
 
 /* A choice among a few, side by side (a span of time, a kind of server): one look in every
    window, the Mac's segmented control. The chosen button has `selected` or `on`. */
-.segmented { display: inline-flex; padding: 2px; border-radius: calc(var(--radius) + 2px); background: var(--subtle); }
+.segmented { display: inline-flex; padding: var(--space-half); border-radius: calc(var(--radius) + 2px); background: var(--subtle); }
 .segmented button, html.mac .segmented button { border: none; box-shadow: none; background: none; min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius); color: var(--quiet); }
 .segmented button:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
 .segmented button:is(.on, .selected), html.mac .segmented button:is(.on, .selected), .segmented button:is(.on, .selected):hover:not(:disabled) {
@@ -233,12 +239,12 @@ button.link, html.mac button.link { background: none; border: none; color: var(-
    focus ring). Every window's, with no class to ask for. ------------------------------- */
 
 :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
-  font: inherit; color: var(--text); width: 100%; min-width: 0; height: 32px; padding: 0 10px;
+  font: inherit; color: var(--text); width: 100%; min-width: 0; height: 32px; padding: 0 var(--space-2-half);
   background-color: var(--field); border: 1px solid var(--stroke); border-bottom-color: var(--field-line);
   border-radius: var(--radius); outline: none; user-select: text; -webkit-user-select: text;
 }
-:where(textarea) { height: auto; padding: 6px 10px; resize: vertical; }
-:where(input, select, textarea):where(.mono) { font-family: var(--mono); font-size: 13px; }
+:where(textarea) { height: auto; padding: var(--space-1-half) var(--space-2-half); resize: vertical; }
+:where(input, select, textarea):where(.mono) { font-family: var(--mono); font-size: var(--text-body); }
 :where(input, textarea)::placeholder { color: var(--faint); opacity: 1; }
 :where(input:not([type="checkbox"], [type="radio"]), select, textarea):where(:focus) {
   background-color: var(--field-focus); border-bottom-color: var(--accent); box-shadow: inset 0 -1px 0 var(--accent);
@@ -280,7 +286,7 @@ select option { background: var(--menu); color: var(--text); }
 .dot.err { background: var(--danger); }
 
 /* The pill of a state. */
-.badge { display: inline-flex; align-items: center; font-size: 11px; font-weight: 550; line-height: 16px; padding: 1px var(--space-2); border-radius: 9px; background: var(--subtle); color: var(--quiet); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.badge { display: inline-flex; align-items: center; font-size: var(--text-label); font-weight: 550; line-height: 16px; padding: 1px var(--space-2); border-radius: 9px; background: var(--subtle); color: var(--quiet); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .badge.ok { background: var(--ok-bg); color: var(--ok); }
 .badge.warn { background: var(--caution-bg); color: var(--caution); }
 .badge.err { background: var(--danger-bg); color: var(--danger); }
@@ -302,12 +308,12 @@ select option { background: var(--menu); color: var(--text); }
 .wire.blocked::before { border-bottom: 1.5px dashed var(--danger); border-bottom-left-radius: 0; }
 
 .warning {
-  display: flex; gap: 10px; align-items: flex-start;
+  display: flex; gap: var(--space-2-half); align-items: flex-start;
   background: var(--caution-bg);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   padding: var(--space-2) var(--space-3);
 }
-.warning::before { content: "!"; flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif; background: var(--caution); color: var(--caution-bg); }
+.warning::before { content: "!"; flex: none; width: 16px; height: 16px; margin-top: var(--space-half); border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif; background: var(--caution); color: var(--caution-bg); }
 
 /* A command marked as destructive. */
 .warning.danger { background: var(--danger-bg); color: var(--text); }

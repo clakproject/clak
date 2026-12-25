@@ -19,22 +19,22 @@ footer { flex: none; }
 #sheet { display: flow-root; }
 html.win main { border-top: 1px solid var(--stroke); }
 /* On the Mac the title bar is over the content: leave room for the traffic lights. */
-html.mac main { padding: 34px 22px 14px; scroll-padding: 32px 0 10px; background: transparent; }
+html.mac main { padding: 34px 22px var(--space-3-half); scroll-padding: 32px 0 10px; background: transparent; }
 
 #heading { line-height: 1.3; }
 #heading:focus { outline: none; }
 #question { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 #question:empty { display: none; }
 #warning, #destructive { margin-top: var(--space-3); }
-#warning:not(.hidden) + #destructive { margin-top: 6px; }
+#warning:not(.hidden) + #destructive { margin-top: var(--space-1-half); }
 
 /* --- the parties: the agent, the program, and the wire between them ------------------- */
 
-.summary { margin-top: 14px; padding: 14px; }
+.summary { margin-top: var(--space-3-half); padding: var(--space-3-half); }
 .party { display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; }
 .party-lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; overflow-wrap: anywhere; }
-.party-lines strong { font-size: 14px; font-weight: 600; }
-.party-marks { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.party-lines strong { font-size: var(--text-body); font-weight: 600; }
+.party-marks { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
 /* Who signed is read whole: it wraps, it is never cut. */
 .party-marks .badge { white-space: normal; }
 /* Side by side: each under its icon, and from one icon to the other the wire, dashed as
@@ -42,37 +42,37 @@ html.mac main { padding: 34px 22px 14px; scroll-padding: 32px 0 10px; background
 .summary.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-5); }
 .pair .party { flex-direction: column; align-items: stretch; gap: var(--space-2); }
 .pair .party-icon { display: flex; align-items: center; }
-.pair .party:first-child .party-icon::after { content: ""; flex: 1; margin: 0 -10px 0 10px; border-top: 2px dashed var(--accent); opacity: .7; }
+.pair .party:first-child .party-icon::after { content: ""; flex: 1; margin: 0 -10px 0 var(--space-2-half); border-top: 2px dashed var(--accent); opacity: .7; }
 .facts.change { grid-template-columns: 100px 1fr; gap: var(--space-1) var(--space-2); max-height: 200px; margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--stroke); overflow-y: auto; }
 
 /* --- the commands: names, and the one a command's question is about ------------------ */
 
-#tools-block h2 { display: flex; align-items: center; gap: 6px; margin-top: var(--space-4); }
+#tools-block h2 { display: flex; align-items: center; gap: var(--space-1-half); margin-top: var(--space-4); }
 .count { font-weight: 400; color: var(--faint); }
 
 /* Four rows of names and half of the fifth, so that it shows there are more: they scroll. */
-.chips { display: flex; flex-wrap: wrap; gap: 6px; max-height: 136px; overflow-y: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-1-half); max-height: 136px; overflow-y: auto; }
 html button.chip {
-  display: inline-flex; align-items: baseline; gap: 6px;
+  display: inline-flex; align-items: baseline; gap: var(--space-1-half);
   font-family: var(--mono); font-size: var(--text-small);
-  min-height: 26px; padding: 3px 10px; border-radius: 8px; overflow-wrap: anywhere; max-width: 100%;
+  min-height: 26px; padding: 3px var(--space-2-half); border-radius: var(--radius); overflow-wrap: anywhere; max-width: 100%;
   background: var(--subtle); border: 1px solid transparent; box-shadow: none;
 }
 html button.chip:hover:not(:disabled) { background: var(--control-hover); border-color: var(--stroke); }
 html button.chip.on { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
-.chip-note { font-family: -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: 11px; color: var(--caution); }
+.chip-note { font-family: -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; font-size: var(--text-label); color: var(--caution); }
 .chip-note.read-only { color: var(--quiet); }
 .chip-note.destructive { color: var(--danger); }
 .chip-effect { margin-top: var(--space-1); }
-.chip-text { margin-top: var(--space-2); padding: var(--space-2) 10px; border-radius: 8px; background: var(--subtle); max-height: 120px; overflow-y: auto; }
-.chip-name { display: block; font-family: var(--mono); font-weight: 600; color: var(--text); margin-bottom: 2px; }
+.chip-text { margin-top: var(--space-2); padding: var(--space-2) var(--space-2-half); border-radius: var(--radius); background: var(--subtle); max-height: 120px; overflow-y: auto; }
+.chip-name { display: block; font-family: var(--mono); font-weight: 600; color: var(--text); margin-bottom: var(--space-half); }
 
 /* The full command opens from the row above the arguments. */
 .command-card { padding: 0; margin-top: var(--space-3); }
-.arguments, .no-args { margin: 0; padding: 9px var(--space-3); border-top: 1px solid var(--stroke); }
+.arguments, .no-args { margin: 0; padding: var(--space-2) var(--space-3); border-top: 1px solid var(--stroke); }
 .arguments {
   grid-template-columns: minmax(72px, 26%) minmax(0, 1fr);
-  gap: 6px var(--space-3); max-height: 135px; overflow-y: auto;
+  gap: var(--space-1-half) var(--space-3); max-height: 135px; overflow-y: auto;
   font: var(--text-small)/1.45 var(--mono); white-space: pre-wrap;
 }
 html button.command {
@@ -89,9 +89,9 @@ html button.command:hover:not(:disabled) { background: var(--subtle-hover); }
 /* Keep all choices accessible on a short screen. */
 #decide { flex: none; padding: var(--space-3) var(--space-6) 0; max-height: 42vh; overflow-y: auto; }
 html.mac #decide { padding: var(--space-3) 22px 0; }
-.scope { border: none; min-width: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.scope legend { padding: 0; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
-.scope label { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; padding: 5px var(--space-2); cursor: default; border-radius: var(--radius); }
+.scope { border: none; min-width: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-half); }
+.scope legend { padding: 0; margin-bottom: var(--space-1); font-size: var(--text-body); font-weight: 600; }
+.scope label { display: flex; gap: var(--space-2-half); align-items: flex-start; font-size: var(--text-body); padding: var(--space-1) var(--space-2); cursor: default; border-radius: var(--radius); }
 .scope label:hover { background: var(--subtle-hover); }
 .scope label:has(:checked) { background: var(--accent-bg); color: var(--accent-ink); font-weight: 550; }
 .scope input { margin: 3px 0 0; flex: none; }
@@ -99,7 +99,7 @@ html.mac #decide { padding: var(--space-3) 22px 0; }
 
 /* --- the details, folded ----------------------------------------------------------- */
 
-details { margin-top: 10px; }
+details { margin-top: var(--space-2-half); }
 summary { width: fit-content; color: var(--quiet); font-size: var(--text-small); cursor: default; user-select: none; }
 summary:hover { color: var(--text); }
 .details-body { max-height: 200px; overflow-y: auto; }
@@ -129,9 +129,9 @@ html.mac .buttons button { min-width: 88px; min-height: 32px; }
 
 /* --- "Always allow": a yes that holds from now on, never ticked from the start ------- */
 
-.always { display: flex; gap: var(--space-2); align-items: flex-start; font-size: 13px; cursor: default; }
-.scope:not(.hidden) + .always { margin-top: 10px; }
-.always input { margin-top: 2px; flex: none; }
+.always { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-body); cursor: default; }
+.scope:not(.hidden) + .always { margin-top: var(--space-2-half); }
+.always input { margin-top: var(--space-half); flex: none; }
 .queue { font-variant-numeric: tabular-nums; }
 
 /* --- a server's question: its form, its page --------------------------------------- */
@@ -139,17 +139,17 @@ html.mac .buttons button { min-width: 88px; min-height: 32px; }
 #form-block, #page-block { margin-top: var(--space-4); }
 #page-block h2 { margin-top: 0; }
 #page-state { margin: var(--space-2) 1px 0; }
-.form { display: flex; flex-direction: column; gap: 14px; }
-.field-label { display: block; margin: 0 0 6px; font-weight: 600; }
+.form { display: flex; flex-direction: column; gap: var(--space-3-half); }
+.field-label { display: block; margin: 0 0 var(--space-1-half); font-weight: 600; }
 .field-optional { font-weight: 400; color: var(--faint); }
-.field-hint { margin-top: 5px; }
-.field-error { margin: 5px 0 0; font-size: var(--text-small); color: var(--danger); }
+.field-hint { margin-top: var(--space-1); }
+.field-error { margin: var(--space-1) 0 0; font-size: var(--text-small); color: var(--danger); }
 .field-error:empty { display: none; }
 #form-error { margin-top: var(--space-3); }
-.field-options { display: flex; flex-direction: column; gap: 6px; }
-.field-options.many { max-height: 168px; overflow-y: auto; padding: 2px; }
+.field-options { display: flex; flex-direction: column; gap: var(--space-1-half); }
+.field-options.many { max-height: 168px; overflow-y: auto; padding: var(--space-half); }
 .field-check { display: flex; align-items: flex-start; gap: var(--space-2); cursor: default; }
-.field-check input { margin: 2px 0 0; }
+.field-check input { margin: var(--space-half) 0 0; }
 html .form .wrong :where(input, select, textarea) { border-color: var(--danger); }
 
 /* The address whole, the site in bold: what comes before an "@" is not the site. */

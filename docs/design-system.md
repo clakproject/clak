@@ -52,7 +52,9 @@ In px on the desktop, dp or sp on a phone.
 | Variable | Desktop | Phone |
 | --- | --- | --- |
 | `space-1` … `space-6` | 4, 8, 12, 16, 20, 24 | The same |
+| `space-half`, `space-1-half`, `space-2-half`, `space-3-half` | 2, 6, 10, 14 | The same |
 | `radius-small`, `radius`, `radius-card` | 4, 6, 10 | The same |
+| `text-label` | 11 | 12, scaled |
 | `text-small` | 12 | 14, scaled by the user's setting |
 | `text-body` | 14, Mac 13 | 16, scaled |
 | `text-title` | 20, Mac 19 | 28, scaled |
@@ -60,10 +62,15 @@ In px on the desktop, dp or sp on a phone.
 
 The page of `clak-daemon`, often read on a phone, has the phone's `text-small` and `text-body`.
 
-New rules use these variables. The style sheets still have plain values between two steps, such
-as 10 px or 13 px: they were kept so that the pages look the same. When you change such a rule,
-move it to the nearest step. What is drawn to the pixel (the wire, a tile, an icon) keeps
-numbers of its own.
+The half steps are for what is dense: rows, small buttons, labels. The three radii go by what
+they round: `radius-small` a label or what sits inside another box, `radius` a button, a field or
+a row, `radius-card` a card, a notice or a menu.
+
+New rules use these variables. A plain number stays only where the shape asks for it:
+
+- pills and round marks, whose radius is half their height;
+- icons, the wire, and what lines up with them to the pixel;
+- the few large titles, and the margins of a window.
 
 ## Windows' contrast themes
 
