@@ -134,28 +134,12 @@ html.mac .buttons button { min-width: 88px; min-height: 32px; }
 .always input { margin-top: var(--space-half); flex: none; }
 .queue { font-variant-numeric: tabular-nums; }
 
-/* --- a server's question: its form, its page --------------------------------------- */
+/* --- a server's question: its form, its page (form.css) ------------------------------ */
 
 #form-block, #page-block { margin-top: var(--space-4); }
 #page-block h2 { margin-top: 0; }
 #page-state { margin: var(--space-2) 1px 0; }
-.form { display: flex; flex-direction: column; gap: var(--space-3-half); }
-.field-label { display: block; margin: 0 0 var(--space-1-half); font-weight: 600; }
-.field-optional { font-weight: 400; color: var(--faint); }
-.field-hint { margin-top: var(--space-1); }
-.field-error { margin: var(--space-1) 0 0; font-size: var(--text-small); color: var(--danger); }
-.field-error:empty { display: none; }
 #form-error { margin-top: var(--space-3); }
-.field-options { display: flex; flex-direction: column; gap: var(--space-1-half); }
-.field-options.many { max-height: 168px; overflow-y: auto; padding: var(--space-half); }
-.field-check { display: flex; align-items: flex-start; gap: var(--space-2); cursor: default; }
-.field-check input { margin: var(--space-half) 0 0; }
-html .form .wrong :where(input, select, textarea) { border-color: var(--danger); }
-
-/* The address whole, the site in bold: what comes before an "@" is not the site. */
-.address { font-family: var(--mono); font-size: var(--text-small); overflow-wrap: anywhere; }
-.address-part { color: var(--quiet); }
-.address-host { color: var(--text); font-weight: 700; }
 
 /* --- Windows' contrast themes (clak.css) ------------------------------------------- */
 

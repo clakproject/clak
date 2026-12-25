@@ -50,7 +50,7 @@ const ClakForm = (() => {
   const field = (f, el) => {
     const id = `field-${++count}`;
     const problem = el("div", { id: `${id}-error`, class: "field-error" });
-    const describe = f.description ? el("div", { id: `${id}-hint`, class: "field-hint quiet" }, f.description) : null;
+    const describe = f.description ? el("div", { id: `${id}-hint`, class: "field-hint" }, f.description) : null;
     const optional = f.required ? null : el("span", { class: "field-optional" }, " (optional)");
     const label = () => el("label", { class: "field-label", for: id }, f.title, optional);
     let control;

@@ -75,7 +75,7 @@ documentation changes.
 | Edits to release scripts, with or without UI edits | The same checks plus dependency notices for all four release targets |
 | Other changes | All checks, with Rust tests on Windows, macOS and Linux |
 
-Three edits always need all checks. The daemon embeds `ui/form.js` and `ui/clak.css`. The Windows and macOS
+Four edits always need all checks. The daemon embeds `ui/form.js`, `ui/form.css` and `ui/clak.css`. The Windows and macOS
 jobs exercise `scripts/install-tauri.mjs` on each system. A move out of the source tree
 also counts as a deletion.
 

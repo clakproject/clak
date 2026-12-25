@@ -147,7 +147,7 @@ const serverCard = (q) => {
     lines(q.what),
     q.warning ? el("p", { class: "warning" }, q.warning) : null,
     el("p", { class: "question" }, q.question),
-    page ? [el("div", { class: "page" }, ClakForm.address(page, el)), state] : null,
+    page ? [ClakForm.address(page, el), state] : null,
     filled && !filled.empty ? filled.node : null,
     problem,
     q.note ? el("p", { class: "note" }, q.note) : null,
