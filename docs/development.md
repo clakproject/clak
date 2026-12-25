@@ -46,8 +46,8 @@ app writes `backup.json`, the settings of the automatic backup.
 
 ## Building
 
-The app and `clak-daemon` embed their pages, so build these first, with Node 22.18 or later, and
-again after each change in `ui/`:
+Use Node 22 (22.18 or newer) or Node 24 or later. The app and `clak-daemon` embed their pages,
+so build these first and again after each change in `ui/`.
 
 ```bash
 cd ui
@@ -259,5 +259,5 @@ data (`crates/clak-agent/src/render.rs`): it is written in `docs/screenshots/fra
 update by hand when that output changes.
 
 Run it again when the pages change. It needs Google Chrome (`CHROME` for another path),
-Node 22.18 or later and the packages of `ui/` (`npm ci`); on the Mac the example programs' real icons are used when they are
-installed.
+Node 22 (22.18 or newer) or Node 24 or later, and the packages of `ui/` (`npm ci`). On the Mac the
+example programs' real icons are used when they are installed.

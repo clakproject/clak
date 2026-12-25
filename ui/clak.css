@@ -6,8 +6,8 @@
    programs it may use. Solid is a permission, dashed a question, red a block. */
 
 /* The variables: colors, sizes and motion (docs/design-system.md). A color of Clak's is written
-   only here: Android's come from here (scripts/android-colors.mjs), and clak-daemon puts this
-   part, up to "the pages", before the style of its own page (web.rs). */
+   only here: Android's come from here (scripts/android-colors.mjs), and vite.daemon.config.ts
+   takes this part, up to "the pages", for the top of clak-daemon's style sheet. */
 
 :root {
   /* The system's accent, when there is one (look.rs); otherwise Clak's blue. */
