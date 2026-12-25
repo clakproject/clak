@@ -9,10 +9,12 @@
   import type { Answer, Outcome } from "../lib/question/answer.ts";
   import QuestionCard from "./QuestionCard.svelte";
   import Review from "./Review.svelte";
-  import { post, refusal, type PageQuestion, type PageState } from "./server.ts";
+  import { counter } from "./elapsed.ts";
+  import { patience, post, refusal, type PageQuestion, type PageState } from "./server.ts";
 
   const OVER = "The session is over: log in again.";
   const NOT_SENT = "The answer didn't go through.";
+  const NO_HUB = "The hub doesn't answer: is clak-daemon still running?";
 
   /// The question the link points to: `/q/<id>`. Looked for once.
   const wanted = decodeURIComponent(location.pathname.match(/^\/q\/([^/]+)$/)?.[1] ?? "");
@@ -21,18 +23,25 @@
   /// Null until the first state arrives. Kept behind the login when the session ends: what the
   /// user typed in a question stays.
   let hub = $state.raw<PageState | null>(null);
-  /// The server's clock when `hub` was asked for, against this computer's, in milliseconds. A
-  /// question expires here a moment early, never late, also with no more news from the server.
-  let ahead = $state(0);
+  const elapsed = counter();
+  /// Until when each question can be answered, as `elapsed` counts. The server's word is some time
+  /// old when it gets here, and how old isn't known: it counts from when it was asked for. That is
+  /// early, never late, and the more the slower the reply: of all replies the latest time holds.
+  let deadlines = $state.raw<Record<string, number>>({});
   let view = $state<"login" | "hub" | null>(null);
   let notice = $state("");
   let wrong = $state("");
   let password = $state("");
+  /// One login at a time: a reply that came later, after a logout, would bring its session.
+  let entering = $state(false);
   let field: HTMLInputElement;
-  /// The programs whose commands are open. Those of `stale` have changed since: nothing is decided
-  /// on them until they are read again.
+  /// The programs whose commands are open. Those of `stale` have changed since: until they are
+  /// read again, only what takes away is decided.
   const reviewing = new SvelteMap<string, CommandsReply>();
   const stale = new SvelteSet<string>();
+  /// The last request about each program's commands. An older reply isn't news, and none is once
+  /// the user has closed the list.
+  const reading = new Map<string, object>();
 
   const programs = $derived([...(hub?.commands ?? [])].sort((a, b) => Number(b.to_review > 0) - Number(a.to_review > 0)));
 
@@ -54,6 +63,7 @@
     session++;
     last++;
     reviewing.clear();
+    reading.clear();
     stale.clear();
     notice = "";
     view = "login";
@@ -69,9 +79,9 @@
   async function refresh(): Promise<void> {
     clearTimeout(timer);
     const mine = ++last;
-    const asked = Date.now();
+    const asked = elapsed();
     try {
-      const response = await fetch("/api/state", { credentials: "same-origin" });
+      const response = await fetch("/api/state", { credentials: "same-origin", signal: patience() });
       const state = response.ok ? ((await response.json()) as PageState) : null;
       if (mine !== last) return;
       if (response.status === 401) {
@@ -81,7 +91,7 @@
       }
       if (!state) throw new Error(String(response.status));
       hub = state;
-      ahead = state.now * 1000 - asked;
+      deadlines = Object.fromEntries(state.questions.map(({ id, left }) => [id, Math.max(asked + left * 1000, deadlines[id] ?? 0)]));
       view = "hub";
       for (const { key, version } of state.commands) {
         const open = reviewing.get(key);
@@ -97,7 +107,7 @@
       looked = true;
     } catch {
       if (mine !== last) return;
-      notice = "The hub doesn't answer: is clak-daemon still running?";
+      notice = NO_HUB;
     }
     timer = setTimeout(refresh, 2000);
   }
@@ -108,15 +118,27 @@
 
   async function login(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (entering) return;
+    entering = true;
     const given = password;
     password = "";
-    const response = await post("login", { password: given });
-    if (!response.ok) return showLogin((await refusal(response)).error || "It didn't work.");
-    await refresh();
+    try {
+      const response = await post("login", { password: given }, patience());
+      if (response.ok) await refresh();
+      else await showLogin((await refusal(response)).error || "It didn't work.");
+    } catch {
+      await showLogin(NO_HUB);
+    } finally {
+      entering = false;
+    }
   }
 
   async function logout(): Promise<void> {
-    await post("logout");
+    const response = await post("logout", {}, patience()).catch(() => null);
+    if (!response?.ok) {
+      if (view === "hub") notice = "The logout didn't go through: you may still be logged in.";
+      return;
+    }
     clearTimeout(timer);
     hub = null;
     await showLogin();
@@ -145,6 +167,8 @@
       void refresh();
       return "done";
     }
+    // The page did open, and the server has said so meanwhile.
+    if ("action" in answer && answer.action === "open" && hub?.questions.some((q) => q.id === question.id && q.opened)) return "waits";
     const { error = NOT_SENT, fields = [] } = response ? await refusal(response) : {};
     // The server's question stays, with what is wrong.
     if (response?.status === 400 && "action" in answer) return { error, fields };
@@ -165,21 +189,32 @@
   }
 
   /// A program's commands, read, or decided and read again. A decision names the version it is
-  /// about: the server takes none on another one.
+  /// about: on another one the server takes only what takes away.
   async function commands(key: string, what?: object): Promise<void> {
     const mine = session;
-    const about = what && { ...what, version: reviewing.get(key)?.version };
-    const response = await post("commands", { key, ...about }).catch(() => null);
+    const about = { key, ...(what && { ...what, version: reviewing.get(key)?.version }) };
+    reading.set(key, about);
+    const response = await post("commands", about).catch(() => null);
     if (mine !== session) return;
     if (response?.status === 401) return showLogin(OVER);
     const reply = response?.ok ? ((await response.json().catch(() => null)) as (CommandsReply & { refused?: true }) | null) : null;
     if (mine !== session) return;
-    stale.delete(key);
-    if (reply) reviewing.set(key, reply);
-    else reviewing.delete(key);
-    if (!reply) notice = "The commands couldn't be read.";
-    else if (reply.refused) notice = "The commands changed meanwhile: nothing was decided.";
+    const current = reading.get(key) === about;
+    if (current) {
+      stale.delete(key);
+      if (reply) reviewing.set(key, reply);
+      else reviewing.delete(key);
+    }
+    if (!reply && (current || what)) notice = "The commands couldn't be read.";
+    else if (reply?.refused) notice = "The commands changed meanwhile: nothing was decided.";
     await refresh();
+  }
+
+  function close(key: string): void {
+    reading.delete(key);
+    reviewing.delete(key);
+    stale.delete(key);
+    void refresh();
   }
 
   function ago(since: number): string {
@@ -203,6 +238,9 @@
 {/snippet}
 {#snippet empty(text: string)}<p class="empty">{text}</p>{/snippet}
 
+<!-- Back in sight, maybe after a sleep: what is on screen may be old. -->
+<svelte:document onvisibilitychange={() => { if (!document.hidden && view === "hub") void refresh(); }} />
+
 <header>
   <h1>Clak <span>Permissions</span></h1>
   <button class="quiet" hidden={view !== "hub"} onclick={logout}>Log out</button>
@@ -213,7 +251,7 @@
     <p class="hint">Use the password you set with <code>clak-daemon --set-password</code>.</p>
     <form id="login-form" onsubmit={login}>
       <input type="password" autocomplete="current-password" aria-label="Password" placeholder="Password" required bind:value={password} bind:this={field}>
-      <button type="submit">Log in</button>
+      <button type="submit" aria-disabled={entering || undefined}>Log in</button>
     </form>
     <p id="login-error" class="error" role="alert">{wrong}</p>
   </section>
@@ -223,7 +261,7 @@
       <section>
         <h2>Pending requests</h2>
         {#each hub.questions as question (question.id)}
-          <QuestionCard {question} deadline={question.expires * 1000 - ahead} {send} wanted={question.id === wanted} />
+          <QuestionCard {question} deadline={deadlines[question.id]!} clock={elapsed} {send} wanted={question.id === wanted} />
         {:else}{@render empty("No pending requests.")}{/each}
       </section>
       {#if programs.length}
@@ -232,7 +270,7 @@
           {#each programs as program (program.key)}
             <Review
               {program} open={reviewing.get(program.key)} off={stale.has(program.key)} onopen={() => commands(program.key)}
-              onclose={() => { reviewing.delete(program.key); void refresh(); }} decide={(what) => void commands(program.key, what)} />
+              onclose={() => close(program.key)} decide={(what) => void commands(program.key, what)} />
           {/each}
         </section>
       {/if}

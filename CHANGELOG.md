@@ -55,18 +55,26 @@ So the entries are grouped by `X.Y`:
 - The web page of `clak-daemon` marks **Read-only** and **Destructive** commands, and its questions warn
   about destructive ones, in the same words as the app. A settings change there has **Cancel** instead
   of **Deny**, and the choice of how far a yes goes has its title, **Allow for**.
-- When the session on that page ends, the reason stays on screen until you log in again.
+- When something you do on that page finds its session over, the reason stays on screen until you log
+  in again. A second login waits for the first, and a logout that fails says so.
 - In a server's form, a number or a date typed halfway is an error next to its field. Before, an
   optional one was left out without a word.
 - Questions, in the app and on that page: a press that began before the buttons worked doesn't answer,
   and no answer leaves once the time is over.
-- On the web page of `clak-daemon` a double click can't answer two questions: one that takes the place
-  of another waits a moment before its buttons work. The time left counts down by itself, also when the
-  server doesn't answer.
-- That page takes no decision on a list of commands that has changed since it was read: it reads the
-  list again and says so. After **Log out** nothing of the session comes back on screen.
+- On the web page of `clak-daemon` a button that has just come under the pointer, of the next question
+  or of a command, takes no click for about half a second: the usual double click doesn't reach it. What
+  only takes away, as **Turn off**, works at once.
+- The time left to answer counts down by itself, also when the server doesn't answer. Setting the
+  computer's clock doesn't change it.
+- That page approves nothing on a list of commands that has changed since it was read: it reads the
+  list again and says so. **Turn off**, and **Ask each time** for a command that is on, still work.
+  After **Log out** the questions and the commands of the session don't come back on screen.
+- On that page **Continue** works as soon as the server knows that the page is open, also if the reply
+  to **Open in browser** never comes. The middle button of the mouse doesn't open it any more: the server
+  wouldn't know.
 - In a server's form, a number goes with all its digits, or is an error if it can't. A date and time
-  you don't change goes back as the server proposed it.
+  you don't change goes back as the server proposed it, if the field can show it and the computer's
+  time zone stays the same.
 - In the panel and in the dialogs, what you are typing, the selection and the place in the page stay
   while the hub sends news.
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some

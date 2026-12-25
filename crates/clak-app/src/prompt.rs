@@ -18,7 +18,7 @@ use clak_hub::{Asks, Choices, ConsentPrompt, ConsentRequest, Elicited, Refused, 
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
@@ -42,7 +42,7 @@ struct Open {
     choices: Option<Choices>,
     /// A server's question: its form, or its page.
     asks: Option<Asks>,
-    expires: f64,
+    asked: Instant,
     answer: Option<Answer>,
     height: Option<f64>,
     shown: bool,
@@ -105,12 +105,14 @@ impl WindowPrompt {
         self.questions.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// The question the page shows, with its deadline: the page asks for it as soon as it opens.
+    /// The question the page shows, with the seconds left to answer: the page asks for it as
+    /// soon as it opens.
     pub fn request(&self, id: &str) -> Option<Value> {
         let questions = self.questions();
         let open = questions.open.get(id)?;
         let mut request = open.request.clone();
-        request["expires"] = json!(open.expires);
+        let left = self.timeout.saturating_sub(open.asked.elapsed());
+        request["left"] = json!(left.as_secs_f64());
         request["shown"] = json!(open.shown);
         request["queue"] = queue(&questions, id);
         Some(request)
@@ -519,7 +521,7 @@ impl WindowPrompt {
                     request: request.to_json(),
                     choices: request.choices.clone(),
                     asks: request.asks.clone(),
-                    expires: clak_wire::json::now() + self.timeout.as_secs_f64(),
+                    asked: Instant::now(),
                     answer: Some(answer),
                     height: None,
                     shown: false,

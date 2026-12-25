@@ -11,7 +11,7 @@
     program: ProgramCommands;
     /// Its commands, while it is open.
     open: CommandsReply | undefined;
-    /// They changed meanwhile: nothing to decide until they are read again.
+    /// They changed meanwhile: until they are read again, only what takes away.
     off: boolean;
     onopen: () => void;
     onclose: () => void;
@@ -25,10 +25,12 @@
   const fresh = $derived(offered.filter((c) => c.status === "new" || c.status === "changed").map((c) => ({ name: c.name, digest: c.digest })));
 </script>
 
-<!-- `from` is what it would change, besides what it does. `settle` 0: it only takes away. -->
-{#snippet button(text: string, what: object, from: unknown = null, kind = "", settle?: number)}
-  <button class={kind || undefined} aria-disabled={off || undefined} {@attach choice({ is: [program.key, what, from], works: !off, settle })} onclick={() => decide(what)}>{text}</button>
+<!-- `from` is what it would change, besides what it does. -->
+{#snippet button(text: string, what: object, from: unknown, kind?: string, settle?: number, works = !off)}
+  <button class={kind} aria-disabled={!works || undefined} {@attach choice({ is: [program.key, what, from], works, settle })} onclick={() => decide(what)}>{text}</button>
 {/snippet}
+<!-- It takes away from the command it names, whatever has changed: at once, on any list. -->
+{#snippet takeAway(text: string, what: object, kind?: string)}{@render button(text, what, null, kind, 0, true)}{/snippet}
 
 {#snippet command(c: KeptCommand)}
   {@const from = [c.state, c.status, c.digest]}
@@ -40,11 +42,12 @@
         {#if c.status !== "approved" && c.state !== "off"}
           {@render button(c.status === "changed" ? "Approve the change" : "Approve", { action: "approve", name: c.name, digest: c.digest }, from, "accent")}
         {/if}
-        {#if c.state !== "ask" && c.status !== "new"}
-          {@const on = c.state === "off"}
-          {@render button(on ? "Turn on" : "Ask each time", { action: "ask", name: c.name }, from, "", on ? undefined : 0)}
+        {#if c.state === "off"}
+          {@render button("Turn on", { action: "ask", name: c.name }, from)}
+        {:else}
+          {#if c.state !== "ask" && c.status !== "new"}{@render takeAway("Ask each time", { action: "ask", name: c.name })}{/if}
+          {@render takeAway("Turn off", { action: "off", name: c.name }, "deny")}
         {/if}
-        {#if c.state !== "off"}{@render button("Turn off", { action: "off", name: c.name }, null, "deny", 0)}{/if}
       </div>
     {/if}
   </div>
@@ -58,7 +61,7 @@
       {#if program.to_review}
         {@render button("Approve the new and changed", { action: "approve_all", commands: fresh }, null, "accent")}
       {/if}
-      {#if program.approved}{@render button("Reset approvals", { action: "reset" }, null, "", 0)}{/if}
+      {#if program.approved}{@render button("Reset approvals", { action: "reset" }, null, undefined, 0)}{/if}
       {#if commands.length > offered.length}{@render button("Forget the ones no longer offered", { action: "forget_missing" }, commands.filter((c) => c.missing_since).map((c) => c.name))}{/if}
       <button onclick={onclose}>Close</button>
     </div>

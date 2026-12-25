@@ -5,7 +5,7 @@ import { EFFECTS } from "../effects.ts";
 import type { ConsentRequest, ConsentScope, FormField } from "../hub-data.ts";
 
 /// The question as the hub writes it, without what each of the two adds.
-export type QuestionData = Omit<ConsentRequest, "queue" | "shown" | "expires">;
+export type QuestionData = Omit<ConsentRequest, "queue" | "shown" | "left">;
 
 export type Answer =
   | { allow: boolean; always: boolean; scope: ConsentScope; block: boolean }

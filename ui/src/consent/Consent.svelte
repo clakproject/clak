@@ -24,6 +24,9 @@
   // A command asks often: the wait is shorter, still longer than a keypress.
   const ARMING = 800, CALL_ARMING = 400;
 
+  // The app read it just now, for this window: the time left counts from here.
+  const deadline = performance.now() + untrack(() => request.left) * 1000;
+
   const { id, kind, who, what, tools, page } = untrack(() => request);
   const fields = untrack(() => request.form?.fields.length ?? 0);
 
@@ -94,7 +97,7 @@
 {#snippet facts(lines: Line[])}{#each lines as line}<dt>{line.label}</dt><dd class="selectable">{line.value}</dd>{/each}{/snippet}
 
 <div class="titlebar" data-tauri-drag-region></div>
-<Question question={request} seen={view.seen} deadline={request.expires * 1000} arming={kind === "call" ? CALL_ARMING : ARMING} {send}>
+<Question question={request} seen={view.seen} {deadline} arming={kind === "call" ? CALL_ARMING : ARMING} {send}>
   {#snippet layout(parts)}
     <main bind:this={main}>
       <div id="sheet" bind:this={sheet}>

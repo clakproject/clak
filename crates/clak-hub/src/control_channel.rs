@@ -8,7 +8,7 @@
 //! shutdown: the new one is born before the previous one passes to whoever serves it. On the
 //! Mac the mutex is a `flock` (see [`crate::hub`]).
 
-use crate::core::{Broker, Outbox, Progress};
+use crate::core::{Broker, Core, Outbox, Progress};
 use crate::requests;
 use clak_wire::json::{self, MAX_MESSAGE_BYTES, new_id};
 use serde_json::{Map, Value, json};
@@ -130,61 +130,65 @@ async fn watch<R>(
 /// `inside` is that app: only it gets a call in full (`call`), with what the agent sent and
 /// what came back. On the channel any process of the user could ask, an agent included.
 pub fn panel_message(broker: &Broker, message: &Map<String, Value>, reply: &Outbox, inside: bool) {
+    broker.run(|c| panel_step(c, message, reply, inside));
+}
+
+/// [`panel_message`] as a part of one step of the hub: for who has to look, and then act on
+/// what it saw, before anything else changes.
+pub fn panel_step(c: &mut Core, message: &Map<String, Value>, reply: &Outbox, inside: bool) {
     let text = |key: &str| message.get(key).and_then(Value::as_str);
-    broker.run(|c| {
-        match text("type") {
-            Some("revoke") => c.revoke(text("grant_id")),
-            Some("forget_session") => c.forget_session(text("session_id"), "user"),
-            Some("forget_app") => c.forget_app(text("key")),
-            // An agent on the channel could otherwise lift its own block, or approve commands
-            // for itself.
-            Some("unblock") if inside => c.unblock(text("id")),
-            Some("approve_all") if inside => {
-                // The commands as the user saw them: one that changed since isn't approved.
-                let shown: Vec<(String, String)> = message
-                    .get("commands")
-                    .and_then(Value::as_array)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|c| {
-                        Some((
-                            c.get("name")?.as_str()?.to_owned(),
-                            c.get("digest")?.as_str()?.to_owned(),
-                        ))
-                    })
-                    .collect();
-                c.approve_all_commands(text("key"), &shown)
-            }
-            // On the channel only "off": "ask" would let an agent turn one back on.
-            Some("command_state") if inside || text("state") == Some("off") => {
-                c.set_command_state(text("key"), text("name"), text("state"), text("digest"))
-            }
-            Some("reset_commands") => c.reset_commands(text("key")),
-            Some("forget_missing") => c.forget_missing_commands(text("key"), inside),
-            Some("commands") => {
-                reply.send(c.panel_commands(text("key")));
-                return;
-            }
-            Some("describe") => {
-                reply.send(c.panel_tools(text("resource_id")));
-                return;
-            }
-            Some("history") => {
-                reply.send(c.panel_history(text("grant_id")));
-                return;
-            }
-            Some("call") => {
-                reply.send(if inside {
-                    c.panel_call(text("grant_id"), text("call_id"))
-                } else {
-                    json!({ "type": "call", "grant_id": text("grant_id"), "call_id": text("call_id"), "found": false, "remote": true })
-                });
-                return;
-            }
-            _ => {}
+    match text("type") {
+        Some("revoke") => c.revoke(text("grant_id")),
+        Some("forget_session") => c.forget_session(text("session_id"), "user"),
+        Some("forget_app") => c.forget_app(text("key")),
+        // An agent on the channel could otherwise lift its own block, or approve commands
+        // for itself.
+        Some("unblock") if inside => c.unblock(text("id")),
+        Some("approve_all") if inside => {
+            // The commands as the user saw them: one that changed since isn't approved.
+            let shown: Vec<(String, String)> = message
+                .get("commands")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|c| {
+                    Some((
+                        c.get("name")?.as_str()?.to_owned(),
+                        c.get("digest")?.as_str()?.to_owned(),
+                    ))
+                })
+                .collect();
+            c.approve_all_commands(text("key"), &shown)
         }
-        c.touch();
-    });
+        // On the channel only "off": "ask" would let an agent turn one back on.
+        Some("command_state") if inside || text("state") == Some("off") => {
+            c.set_command_state(text("key"), text("name"), text("state"), text("digest"))
+        }
+        Some("reset_commands") => c.reset_commands(text("key")),
+        Some("forget_missing") => c.forget_missing_commands(text("key"), inside),
+        Some("commands") => {
+            reply.send(c.panel_commands(text("key")));
+            return;
+        }
+        Some("describe") => {
+            reply.send(c.panel_tools(text("resource_id")));
+            return;
+        }
+        Some("history") => {
+            reply.send(c.panel_history(text("grant_id")));
+            return;
+        }
+        Some("call") => {
+            reply.send(if inside {
+                c.panel_call(text("grant_id"), text("call_id"))
+            } else {
+                json!({ "type": "call", "grant_id": text("grant_id"), "call_id": text("call_id"), "found": false, "remote": true })
+            });
+            return;
+        }
+        _ => {}
+    }
+    c.touch();
 }
 
 /// The next message, or nothing if the channel is closed. An empty or non-JSON line is

@@ -369,7 +369,8 @@ export interface ConsentRequest {
   /// From the app that shows it (clak-app, prompt.rs, `request`).
   queue: ConsentQueue;
   shown: boolean;
-  expires: number;
+  /// The seconds left to answer, when it was read.
+  left: number;
 }
 
 export type ConsentScope = "once" | "session" | "approve";
