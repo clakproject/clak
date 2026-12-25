@@ -88,6 +88,8 @@ So the entries are grouped by `X.Y`:
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some
   text is slightly larger.
 - Icons and notices look the same in every window.
+- With no agent connected, the tray's box shows the programs that are ready: select one to open it in the
+  panel. While a question waits, **Answer** is its only colored button. **Quit** is now an icon.
 - On the Mac the tray's box has round corners: a dark square no longer shows behind them.
 - With a Windows contrast theme, the app and the web page of `clak-daemon` keep warnings, states and
   what is selected visible, in the theme's colors.

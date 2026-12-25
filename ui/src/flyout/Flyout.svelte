@@ -1,11 +1,14 @@
-<!-- The icon's box: each agent with the programs it may use under it, the waiting questions,
-     a newer Clak if there is one, and two buttons. A click on an agent opens the panel on it,
+<!-- The icon's box: each agent with the programs it may use under it, or, with no agent, the
+     programs that are ready; the waiting questions, a newer Clak if there is one, the way to the
+     panel. A click on an agent opens the panel on it,
      one on a program its history. The window stays while it is hidden. -->
 <script lang="ts">
   import { tick } from "svelte";
   import type { UpdateStatus } from "../lib/app-data.ts";
   import { invoke, listen } from "../lib/backend.ts";
   import AgentTile from "../lib/components/AgentTile.svelte";
+  import Icon from "../lib/components/Icon.svelte";
+  import IconButton from "../lib/components/IconButton.svelte";
   import Logo from "../lib/components/Logo.svelte";
   import ProgramName from "../lib/components/ProgramName.svelte";
   import ProgramTile from "../lib/components/ProgramTile.svelte";
@@ -41,8 +44,19 @@
   const sessions = $derived([...hub.state.sessions].sort(bySince));
   const pending = $derived(hub.state.pending);
   const bypass = $derived(offline ? null : D.bypass(hub.state, hub.now));
-  const dot = $derived(!ready || offline ? null : pending.length ? "pending" : hub.state.grants.length ? "linked" : "idle");
-  const headline = $derived(!ready ? "" : offline ? "Not running" : D.headline(hub.state));
+  /// Clak's own settings are always there: they don't count.
+  const programs = $derived(offline ? [] : hub.state.resources.filter((r) => r.origin.kind !== "hub").sort(bySince));
+  /// Two rows: past them, the last place says how many more there are.
+  const PLACES = 8;
+  const shown = $derived(programs.length > PLACES ? programs.slice(0, PLACES - 1) : programs);
+  const headline = $derived.by(() => {
+    if (!ready) return "";
+    if (offline) return "Not running";
+    const many = programs.length && plural(programs.length, "program", "programs");
+    if (!sessions.length) return ["Ready", many].filter(Boolean).join(" · ");
+    const grants = hub.state.grants.length;
+    return [plural(sessions.length, "agent", "agents"), many, grants && plural(grants, "permission", "permissions")].filter(Boolean).join(" · ");
+  });
   const version = $derived(update?.newer?.version);
 
   // A row that changes place is moved, and the focus in it is lost on the way: back to it.
@@ -114,7 +128,6 @@
 
 <header>
   <Logo />
-  <span id="dot" class={["dot", dot]}></span>
   <div class="lines">
     <div class="name">Clak</div>
     <div id="headline" class="quiet ellipsis">{headline}</div>
@@ -129,7 +142,7 @@
       <div class="notice warn" data-id={p.id}>
         <span class="lines"><span class="title">{p.title}</span><span class="quiet">Waiting for your answer</span></span>
         <!-- Only the app hosting the hub shows the question. -->
-        {#if hub.mode === "local"}<button type="button" title="Brings the permission window to the front" onclick={() => void invoke("consent_front")}>Answer</button>{/if}
+        {#if hub.mode === "local"}<button class="accent" type="button" title="Brings the permission window to the front" onclick={() => void invoke("consent_front")}>Answer</button>{/if}
       </div>
     {/each}
   </section>
@@ -137,8 +150,26 @@
     {#if ready}
       {#if sessions.length && !offline}
         {#each sessions as s (s.id)}{@render agent(s)}{/each}
+      {:else if programs.length}
+        <div class="quiet ready">Your agents can ask to use these</div>
+        <div class="programs">
+          {#each shown as r (r.id)}
+            {@const label = `${D.resourceTitle(r)}: open in the panel`}
+            <button class="plain ready-program" type="button" title={label} aria-label={label} onclick={() => open(`programs:program:${r.id}`)}>
+              <ProgramTile state={hub.state} resource={r} size={36} />
+              <span class="ellipsis">{r.resource.app}</span>
+            </button>
+          {/each}
+          {#if programs.length > shown.length}
+            {@const more = programs.length - shown.length}
+            <button class="plain ready-program" type="button" title="All the programs, in the panel" aria-label={`${more} more: open in the panel`} onclick={() => open("programs")}>
+              <span class="tile size-36 more">+{more}</span>
+              <span>More</span>
+            </button>
+          {/if}
+        </div>
       {:else}
-        <div class="empty">{offline ? "Agents can't reach your programs" : "No agent is connected"}</div>
+        <div class="empty">{offline ? "Agents can't reach your programs" : "No program is connected yet"}</div>
       {/if}
     {/if}
   </section>
@@ -157,6 +188,6 @@
   </section>
 </main>
 <footer>
-  <button id="panel" class="accent" onclick={() => open(null)}>Open the panel</button>
-  <button id="quit" onclick={() => void invoke("quit")}>Quit</button>
+  <button id="panel" class="plain hit" type="button" onclick={() => open(null)}><span>Open the panel</span><Icon name="chevron" /></button>
+  <IconButton icon="power" label="Quit Clak" onclick={() => void invoke("quit")} />
 </footer>

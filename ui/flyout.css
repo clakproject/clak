@@ -19,10 +19,6 @@ header, footer { flex: none; }
 header { display: flex; gap: var(--space-2-half); align-items: center; padding: var(--space-3) var(--space-3-half) var(--space-2-half); }
 header .logo { --icon: var(--icon-display); }
 .name { font-weight: 600; font-size: var(--text-body); }
-header .dot { order: 2; }
-.dot.idle { background: var(--accent); }
-.dot.linked { background: var(--ok); }
-.dot.pending { background: var(--caution); }
 
 /* A row that is a button: no button look, a soft highlight under the pointer. */
 .hit {
@@ -51,7 +47,19 @@ html button.revoke { flex: none; font-size: var(--text-small); min-height: 26px;
 
 #update { margin-top: var(--space-2); }
 
+/* With no agent: what is ready for one, four in a row. */
+.ready { padding: 0 var(--space-1) var(--space-1-half); }
+.programs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-half); }
+.ready-program {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-1-half); min-width: 0;
+  padding: var(--space-2) var(--space-1); font-size: var(--text-label); text-align: center;
+}
+.ready-program > :last-child { max-width: 100%; }
+.ready-program:focus-visible { outline-offset: -2px; }
+.more { font-size: var(--text-small); font-weight: 550; }
+
 .empty { color: var(--quiet); text-align: center; padding: 28px 0 var(--space-6); }
 
-footer { display: flex; gap: var(--space-2); padding: var(--space-2-half); border-top: 1px solid var(--stroke); }
-footer #panel { flex: 1; }
+footer { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1-half) var(--space-2-half); border-top: 1px solid var(--stroke); }
+footer #panel { flex: 1; justify-content: space-between; min-height: var(--target); --icon: var(--icon-small); }
+footer #panel svg { color: var(--quiet); }
