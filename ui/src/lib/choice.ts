@@ -1,0 +1,245 @@
+// The buttons that decide something. A press answers what the user saw when it began: the page may
+// have changed since, under the pointer or under the focus, or while the browser was busy and the
+// press waited. So a press counts only if, when it really happened, its button
+// - said the same: what it does, and to what;
+// - worked;
+// - had been on screen for a moment, there where it was pressed. A second click of a double click
+//   isn't for what the first one uncovered.
+// With the keyboard it is the focus that must have been there, unless the user moved it.
+//
+// A button that moves is judged only at the point pressed: a line more above it, or the pointer
+// still on it, changes nothing, and nothing else needs to stand still. The keyboard and a screen
+// reader don't aim at a point: they work also while it moves.
+import type { Attachment } from "svelte/attachments";
+
+/// The moment, in milliseconds: more than a double click, less than it takes to read and aim.
+export const SETTLE = 700;
+
+export interface Choice {
+  /// What a click does, and to what: the action, the state it starts from, the version on screen.
+  /// With another one it is another choice, also on the same button. Compared as JSON.
+  is: unknown;
+  /// Whether it can be chosen now. The button's look is its own matter.
+  works?: boolean;
+  /// `SETTLE`, or less: 0 for what only takes away, which is always safe and must be quick.
+  settle?: number;
+}
+
+/// `{@attach choice({ is, works, settle })}`, on the button, the link, or the label of a switch: a
+/// click that doesn't count stops there, before any `onclick`, and does nothing.
+export function choice(shown: Choice): Attachment<HTMLElement> {
+  return (node) => {
+    follow();
+    // Attached again at each change: it is still the same button.
+    const button = known.get(node) ?? new Button(node);
+    known.set(node, button);
+    button.show(shown);
+    buttons.add(button);
+    node.addEventListener("click", button.clicked, { capture: true });
+    return () => {
+      buttons.delete(button);
+      node.removeEventListener("click", button.clicked, { capture: true });
+    };
+  };
+}
+
+/// When something was painted, as `performance.now()` and the events count. Until then, never.
+interface Moment { at: number }
+const LONG_AGO: Moment = { at: -Infinity };
+
+let coming: Moment | undefined;
+/// When what changes now will be on screen: a press before that was for what was there.
+function painted(): Moment {
+  if (coming) return coming;
+  const moment: Moment = (coming = { at: Infinity });
+  requestAnimationFrame(() => {
+    coming = undefined;
+    setTimeout(() => (moment.at = performance.now()));
+  });
+  return moment;
+}
+
+interface Point { x: number; y: number }
+interface Box { left: number; top: number; right: number; bottom: number }
+const holds = (box: Box, { x, y }: Point) => x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1;
+const empty = (box: Box) => box.right <= box.left || box.bottom <= box.top;
+
+class Button {
+  readonly node: HTMLElement;
+  says = "";
+  private works = false;
+  private settle = SETTLE;
+  /// Since when it says this, and since when it works.
+  private said = LONG_AGO;
+  private worked = LONG_AGO;
+  private box: Box | undefined;
+  /// Where it was, and until when.
+  private was: { box: Box; until: Moment }[] = [];
+
+  constructor(node: HTMLElement) {
+    this.node = node;
+  }
+
+  show({ is, works = true, settle = SETTLE }: Choice): void {
+    const says = JSON.stringify(is);
+    if (says !== this.says) this.said = painted();
+    if (works && !this.works) this.worked = painted();
+    Object.assign(this, { says, works, settle });
+  }
+
+  /// Where it is now. `byHand`: the user scrolled, and what was on screen went along.
+  look(byHand: boolean): void {
+    const { left, top, right, bottom } = this.node.getBoundingClientRect();
+    const [old, box] = [this.box, { left, top, right, bottom }];
+    this.box = box;
+    if (!old || (old.left === left && old.top === top && old.right === right && old.bottom === bottom)) return;
+    if (empty(old)) {
+      // It was hidden.
+      this.said = painted();
+      this.was = [];
+    } else if (byHand) {
+      const [x, y] = [left - old.left, top - old.top];
+      for (const { box: b } of this.was) Object.assign(b, { left: b.left + x, right: b.right + x, top: b.top + y, bottom: b.bottom + y });
+    } else {
+      // Older than any press still to come.
+      const now = performance.now();
+      this.was = [...this.was.filter(({ until }) => until.at > now - 10_000), { box: old, until: painted() }];
+    }
+  }
+
+  /// Whether what happened at `at`, at that point or with that focus, was for this choice.
+  meant(at: number, on: { point?: Point; focused?: Moment }): boolean {
+    const before = at - this.settle;
+    if (!this.works || this.worked.at > at || this.said.at > before) return false;
+    if (on.focused && on.focused.at > before) return false;
+    const { point } = on;
+    return !point || (!!this.box && holds(this.box, point) && this.was.every(({ box, until }) => until.at <= before || holds(box, point)));
+  }
+
+  readonly clicked = (click: MouseEvent): void => {
+    const pointed = byPointer(click);
+    const press = pointed ? pointer : key;
+    // Without a press it is a screen reader's, or the like: it happened now.
+    const counts = press ? this.works && press.on === this && press.says === this.says
+      : this.meant(click.timeStamp, pointed ? { point: { x: click.clientX, y: click.clientY } } : {});
+    if (counts) return;
+    click.preventDefault();
+    click.stopImmediatePropagation();
+  };
+}
+
+const known = new WeakMap<EventTarget, Button>();
+/// Those on the page.
+const buttons = new Set<Button>();
+function buttonOf(target: EventTarget | null): Button | undefined {
+  for (let node = target as Element | null; node; node = node.parentElement) {
+    const button = known.get(node);
+    if (button) return button;
+  }
+  return undefined;
+}
+
+/// A press going on, or whose click may still come: the button it was for, and what that said.
+interface Press { on?: Button; says?: string }
+let pointer: Press | undefined;
+let key: Press | undefined;
+/// The click comes with the end of a press or, from a finger, a moment later. After that the press
+/// leaves nothing behind: the next click may be a screen reader's.
+const LATE_CLICK = 500;
+
+const begun = (button: Button | undefined, counts: boolean | undefined): Press => (button && counts ? { on: button, says: button.says } : {});
+/// The clicks of the keyboard and of a screen reader have no count and no pointer.
+const byPointer = (click: MouseEvent): boolean => click.detail > 0 || !!(click as Partial<PointerEvent>).pointerType;
+const isPress = (e: KeyboardEvent): boolean => e.key === "Enter" || e.key === " ";
+
+/// What has the focus, and since when. When the user moved it, they know where it is.
+let focus: { on: EventTarget | null; since: Moment } = { on: null, since: LONG_AGO };
+
+let following = false;
+/// Follows the window's presses, its focus, and where its buttons are.
+function follow(): void {
+  if (following) return;
+  following = true;
+  const on = <K extends keyof WindowEventMap>(type: K, act: (e: WindowEventMap[K]) => void) =>
+    addEventListener(type, act, { capture: true, passive: true });
+
+  let byHand = false;
+  let moving = false;
+  const look = () => {
+    for (const button of buttons) button.look(byHand);
+    if (moving) return;
+    // What slides into place moves without a change in the page: once there, again.
+    const sliding = document.getAnimations().filter((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity);
+    if (!sliding.length) return;
+    moving = true;
+    void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
+      moving = false;
+      look();
+    });
+  };
+  const lookByHand = () => {
+    byHand = true;
+    look();
+    byHand = false;
+  };
+  new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  on("scroll", lookByHand);
+  on("resize", lookByHand);
+  // An error that goes away as the user types makes the page shorter: they know. The change comes
+  // before any timer.
+  on("input", () => {
+    byHand = true;
+    setTimeout(() => (byHand = false));
+  });
+
+  /// The user is moving the focus: so is what follows before any timer.
+  let moves = false;
+  const movesFocus = () => {
+    moves = true;
+    setTimeout(() => (moves = false));
+  };
+  on("focusin", ({ target }) => {
+    // Back where it was, after its row moved or the window came back.
+    if (target !== focus.on) focus = { on: target, since: moves ? LONG_AGO : painted() };
+  });
+  on("mousedown", movesFocus);
+
+  on("pointerdown", (e) => {
+    if (!e.isPrimary || e.button) return;
+    look();
+    const button = buttonOf(e.target);
+    pointer = begun(button, button?.meant(e.timeStamp, { point: { x: e.clientX, y: e.clientY } }));
+  });
+  on("pointerup", (e) => {
+    if (!e.isPrimary || e.button) return;
+    // Over a button that is off the browser may tell only the end.
+    const ended = (pointer ??= {});
+    setTimeout(() => { if (pointer === ended) pointer = undefined; }, LATE_CLICK);
+  });
+  on("pointercancel", () => (pointer = undefined));
+
+  on("keydown", (e) => {
+    if (!isPress(e)) return movesFocus();
+    moves = false;
+    const button = buttonOf(e.target);
+    const focused = e.target === focus.on ? focus.since : LONG_AGO;
+    // Held down, it answered once.
+    key = begun(button, !e.repeat && button?.meant(e.timeStamp, { focused }));
+  });
+  on("keyup", (e) => {
+    if (!isPress(e)) return;
+    // The click of the space bar comes with this event.
+    const ended = key;
+    setTimeout(() => { if (key === ended) key = undefined; });
+  });
+  on("blur", (e) => { if (e.target === window) key = undefined; });
+
+  on("click", (e) => {
+    moves = false;
+    if (!byPointer(e)) return;
+    if (!pointer) look();
+    // Its press is over once the click has been everywhere, the control of a label included.
+    const done = pointer;
+    setTimeout(() => { if (pointer === done) pointer = undefined; });
+  });
+}

@@ -1,16 +1,13 @@
 <!-- A question of the hub's, for the app's window and for the page of clak-daemon. Here is what
      must hold wherever it is asked: the buttons work a moment after it comes in sight, and again
      after its page was opened, here or elsewhere; only a click answers, never Enter in a field, and
-     only if its press began while the button worked; one answer goes; none once it has expired.
+     only if it was meant for this question (choice.ts); one answer goes; none once it has expired.
      The parts come from here, and whoever shows it lays them out.
 
      All that agents, programs and servers say is text, their address too: the only link is the
      button of a page that opens it itself (`link`). -->
 <script lang="ts" module>
   import type { Snippet } from "svelte";
-  import { presses } from "../press.ts";
-
-  const beganHere = presses(window);
 
   export interface Parts {
     /// A server's page: its address, whole, with the site set apart.
@@ -35,6 +32,7 @@
 
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
+  import { choice, SETTLE } from "../choice.ts";
   import type { ConsentScope } from "../hub-data.ts";
   import { contentOf, halfway, labels, rowOf, type Answer, type Outcome, type QuestionData } from "./answer.ts";
   import Field from "./Field.svelte";
@@ -45,9 +43,6 @@
     seen: number | null;
     /// Until when an answer counts, by this computer's clock (`Date.now()`).
     deadline: number;
-    /// It is moving on screen, on its own: a click may be meant for what was there before. The
-    /// buttons look off and don't answer, but keep the focus.
-    moving?: boolean;
     /// The moment before the buttons work, in milliseconds.
     arming: number;
     /// Its page was opened, also from elsewhere: it can say so later.
@@ -58,7 +53,7 @@
     send: (answer: Answer) => Promise<Outcome>;
     layout: Snippet<[Parts]>;
   }
-  let { question, seen, deadline, moving = false, arming, opened = false, link = false, send, layout }: Props = $props();
+  let { question, seen, deadline, arming, opened = false, link = false, send, layout }: Props = $props();
 
   // As it was when it was first shown: the answer is to what the user read.
   const asked = untrack(() => question);
@@ -85,15 +80,11 @@
   const left = $derived(Math.max(0, Math.ceil((deadline - now) / 1000)));
 
   const locked = $derived(!armed || answered || left <= 0);
-  const works = $derived(!locked && !moving);
-  let since = Infinity;
-  $effect.pre(() => {
-    since = works ? performance.now() : Infinity;
-  });
-  /// Whether a click is an answer: the whole press while the button worked, and before the
-  /// deadline, that the clock above sees a moment late. Otherwise nothing happens, link included.
-  function counts(click: MouseEvent): boolean {
-    if (works && Date.now() < deadline && beganHere(click, since)) return true;
+  /// One of the question's buttons. Once armed they can be pressed at once, unless they move.
+  const button = (...is: unknown[]) => choice({ is: [asked.id, ...is], works: !locked, settle: Math.min(arming, SETTLE) });
+  /// The clock above sees the deadline a moment late. After it nothing happens, link included.
+  function inTime(click: MouseEvent): boolean {
+    if (Date.now() < deadline) return true;
     click.preventDefault();
     return false;
   }
@@ -147,7 +138,7 @@
   }
 
   function yes(click: MouseEvent): void {
-    if (!counts(click)) return;
+    if (!inTime(click)) return;
     if (page && !waiting) void give({ action: "open" });
     else if (page || asked.form) {
       const unfinished = rows.filter((_, i) => drawn[i]?.isHalfway());
@@ -158,12 +149,8 @@
       } else void give({ action: "accept", content: rows.length ? contentOf(rows) : undefined });
     } else void give({ allow: true, always: !!choices?.always && ticked, scope, block: false });
   }
-  /// A choice doesn't change under a click meant for something else either.
-  const still = (click: MouseEvent) => {
-    if (moving) click.preventDefault();
-  };
   function refuse(click: MouseEvent, block = false): void {
-    if (!counts(click)) return;
+    if (!inTime(click)) return;
     if (page || asked.form) void give({ action: "decline" });
     else void give({ allow: false, always: false, scope, block });
   }
@@ -182,31 +169,31 @@
 {/snippet}
 
 {#snippet scopes()}
-  {#each choices?.scopes ?? [] as choice (choice.value)}
-    <label><input type="radio" name={`scope-${asked.id}`} value={choice.value} bind:group={scope} disabled={locked} aria-disabled={moving || undefined} onclick={still}><span>{choice.label}</span></label>
+  {#each choices?.scopes ?? [] as { value, label } (value)}
+    <label {@attach button("scope", value)}><input type="radio" name={`scope-${asked.id}`} {value} bind:group={scope} disabled={locked}><span>{label}</span></label>
   {/each}
 {/snippet}
 
 {#snippet always()}
-  {#if choices?.always}<label class="always"><input type="checkbox" bind:checked={ticked} disabled={locked} aria-disabled={moving || undefined} onclick={still}><span>{choices.always}</span></label>{/if}
+  {#if choices?.always}<label class="always" {@attach button("always")}><input type="checkbox" bind:checked={ticked} disabled={locked}><span>{choices.always}</span></label>{/if}
 {/snippet}
 
 {#snippet allow()}
   {#if link && page && !waiting}
     <a
-      class={["button accent", !works && "disabled"]} href={page.url} target="_blank" rel="noopener noreferrer"
-      onclick={yes}>{says.yes}</a>
+      class={["button accent", locked && "disabled"]} href={page.url} target="_blank" rel="noopener noreferrer"
+      {@attach button("yes", waiting)} onclick={yes}>{says.yes}</a>
   {:else}
-    <button class="accent" type="button" disabled={locked} aria-disabled={moving || undefined} onclick={yes}>{says.yes}</button>
+    <button class="accent" type="button" disabled={locked} {@attach button("yes", waiting)} onclick={yes}>{says.yes}</button>
   {/if}
 {/snippet}
 
 {#snippet deny()}
-  <button class="deny" type="button" disabled={locked} aria-disabled={moving || undefined} onclick={(e) => refuse(e)}>{says.no}</button>
+  <button class="deny" type="button" disabled={locked} {@attach button("no")} onclick={(e) => refuse(e)}>{says.no}</button>
 {/snippet}
 
 {#snippet block()}
-  {#if choices?.block}<button class="link danger" type="button" disabled={locked} aria-disabled={moving || undefined} onclick={(e) => refuse(e, true)}>{choices.block}</button>{/if}
+  {#if choices?.block}<button class="link danger" type="button" disabled={locked} {@attach button("block")} onclick={(e) => refuse(e, true)}>{choices.block}</button>{/if}
 {/snippet}
 
 {@render layout({ address, form, scopes, always, allow, deny, block, left, waiting, problem })}

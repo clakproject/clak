@@ -4,6 +4,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { choice, SETTLE } from "../lib/choice.ts";
   import type { CommandsReply } from "../lib/hub-data.ts";
   import type { Answer, Outcome } from "../lib/question/answer.ts";
   import QuestionCard from "./QuestionCard.svelte";
@@ -190,13 +191,14 @@
   }
 </script>
 
-{#snippet row(title: string, meta: string, action: string, act: () => void)}
+{#snippet row(title: string, meta: string, action: "Revoke" | "Unblock" | "Disconnect", id: string, act: () => void)}
   <div class="card row">
     <div>
       <p class="title">{title}</p>
       <p class="meta">{meta}</p>
     </div>
-    <button class="deny" onclick={act}>{action}</button>
+    <!-- All but one only take away. -->
+    <button class="deny" {@attach choice({ is: [action, id], settle: action === "Unblock" ? SETTLE : 0 })} onclick={act}>{action}</button>
   </div>
 {/snippet}
 {#snippet empty(text: string)}<p class="empty">{text}</p>{/snippet}
@@ -240,7 +242,7 @@
           {@render row(
             `${g.agent || "An agent"} → ${g.program || "a program"}`,
             `since ${ago(g.since)} · ${g.calls || 0} calls · ${g.tools.length ? `for the session: ${g.tools.join(", ")}` : "approved commands only"}`,
-            "Revoke", () => void takeAway("grant", g.id, `${g.agent} → ${g.program}`))}
+            "Revoke", g.id, () => void takeAway("grant", g.id, `${g.agent} → ${g.program}`))}
         {:else}{@render empty("No agent is using a program.")}{/each}
       </section>
       {#if hub.blocks.length}
@@ -250,7 +252,7 @@
           {#each hub.blocks as b (b.id)}
             {@render row(
               `${b.agent || "An agent"} ⊘ ${b.program || "a program"}`, `blocked ${ago(b.since)} · its calls are refused until it exits`,
-              "Unblock", () => void takeAway("block", b.id, `${b.agent} → ${b.program}`))}
+              "Unblock", b.id, () => void takeAway("block", b.id, `${b.agent} → ${b.program}`))}
           {/each}
         </section>
       {/if}
@@ -259,7 +261,7 @@
         {#each hub.agents as a (a.id)}
           {@render row(
             a.label, [a.exe, a.cwd && `in ${a.cwd}`, `since ${ago(a.since)}`].filter(Boolean).join(" · "),
-            "Disconnect", () => void takeAway("agent", a.id, a.label))}
+            "Disconnect", a.id, () => void takeAway("agent", a.id, a.label))}
         {:else}{@render empty("No agents connected.")}{/each}
       </section>
       <section>
@@ -267,7 +269,7 @@
         {#each hub.apps as a (a.key)}
           {@render row(
             a.label || a.name, [a.exe, a.signer ? `signed by ${a.signer}` : "unsigned", `since ${ago(a.since)}`].join(" · "),
-            "Revoke", () => void takeAway("app", a.key, a.label || a.name))}
+            "Revoke", a.key, () => void takeAway("app", a.key, a.label || a.name))}
         {:else}{@render empty("No trusted applications yet.")}{/each}
       </section>
     {/if}
