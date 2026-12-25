@@ -1,6 +1,7 @@
 <!-- A program's commands as Clak keeps them: opened, each can be approved, asked each time, turned
      off or on. An approval names the version on screen. -->
 <script lang="ts">
+  import EffectMark from "../lib/components/EffectMark.svelte";
   import type { CommandsReply, KeptCommand, ProgramCommands } from "../lib/hub-data.ts";
   import Approve from "./Approve.svelte";
   import Lines from "./Lines.svelte";
@@ -23,7 +24,7 @@
 
 {#snippet command(c: KeptCommand)}
   <div class="review">
-    <p>{`${c.name} (${c.missing_since ? "no longer offered" : STATUS[c.status] || c.status})`}{c.description ? ` — ${c.description}` : ""}</p>
+    <p>{`${c.name} (${c.missing_since ? "no longer offered" : STATUS[c.status] || c.status})`}{#if c.effect}{" "}<EffectMark effect={c.effect} />{/if}{c.description ? ` — ${c.description}` : ""}</p>
     <Lines lines={c.changes} />
     {#if !c.missing_since}
       <div class="actions">

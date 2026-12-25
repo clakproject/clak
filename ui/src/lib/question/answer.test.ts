@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FormField } from "../hub-data.ts";
-import { contentOf, labels, rowOf, toLocal, withOffset, type QuestionData } from "./answer.ts";
+import { contentOf, destructive, halfway, labels, rowOf, toLocal, withOffset, type QuestionData } from "./answer.ts";
 
 const about = { title: "T", description: null, required: false, default: null };
 const text = { kind: "text", min_length: null, max_length: 100, pattern: null, format: null } as const;
@@ -71,4 +71,20 @@ test("the buttons say what they do", () => {
   assert.equal(say(call), "Allow once/Deny");
   assert.equal(say(call, "session"), "Allow session/Deny");
   assert.equal(say(call, "approve"), "Approve/Deny");
+});
+
+test("the destructive commands are told by name, up to five", () => {
+  const tool = (name: string, effect: "destructive" | "read-only" | null = "destructive") => ({ name, effect, description: "", note: null, changes: [], parameters: [] });
+  const say = (kind: QuestionData["kind"], ...tools: QuestionData["tools"]) => destructive({ ...question, kind, tools });
+  assert.equal(say("app", tool("a", null), tool("b", "read-only")), null);
+  assert.equal(say("call", tool("wipe")), "Marked as destructive: it can delete or overwrite data.");
+  assert.equal(say("app", tool("wipe"), tool("list", null)), "Marked as destructive: wipe. It can delete or overwrite data.");
+  assert.equal(say("app", ..."abcdefg".split("").map((n) => tool(n))), "Marked as destructive: a, b, c, d, e and 2 more. They can delete or overwrite data.");
+});
+
+test("a field typed halfway is wrong in the hub's words", () => {
+  const field = { ...about, ...text, name: "x", title: "Day" };
+  assert.equal(halfway({ ...about, title: "Age", name: "x", kind: "number", integer: true, minimum: null, maximum: null }), "“Age” must be a number.");
+  assert.equal(halfway({ ...field, format: "date" }), "“Day” must be a date (YYYY-MM-DD).");
+  assert.equal(halfway({ ...field, format: "date-time" }), "“Day” must be a date and time.");
 });

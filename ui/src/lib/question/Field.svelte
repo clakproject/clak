@@ -1,5 +1,5 @@
-<!-- A field of a server's form: its label, its control, what it is for, and what the hub said is
-     wrong with it, until the user edits it. The attributes that check (`required`, `min`, `max`,
+<!-- A field of a server's form: its label, its control, what it is for, and what is wrong
+     with it, until the user edits it. The attributes that check (`required`, `min`, `max`,
      `maxlength`, `type`) only help who types. -->
 <script lang="ts">
   import type { FormField } from "../hub-data.ts";
@@ -18,9 +18,15 @@
   const chosen = $derived(Array.isArray(value) ? value : []);
   const text = $derived(typeof value === "string" ? value : "");
 
+  let typed: HTMLInputElement | HTMLTextAreaElement | undefined;
+  /// Whether it holds something that isn't a value yet. Asked when the form goes: the browser says
+  /// nothing while a date is half written.
+  export const isHalfway = (): boolean => typed?.validity.badInput ?? false;
+
   /// What the control shows is what goes: the browser leaves out what it can't show of a default,
   /// such as a line break or a date written as 2026-1-5.
   const shown = (node: HTMLInputElement | HTMLTextAreaElement) => {
+    typed = node;
     value = node.value;
   };
   const type = (e: { currentTarget: { value: string } }) => {

@@ -30,7 +30,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
   import type { ConsentScope } from "../hub-data.ts";
-  import { contentOf, labels, rowOf, type Answer, type Outcome, type QuestionData } from "./answer.ts";
+  import { contentOf, halfway, labels, rowOf, type Answer, type Outcome, type QuestionData } from "./answer.ts";
   import Field from "./Field.svelte";
 
   interface Props {
@@ -45,13 +45,11 @@
     opened?: boolean;
     /// The page opens from a link, in a tab of its own; otherwise whoever gets "open" opens it.
     link?: boolean;
-    /// The word of the no, where it isn't the one of `labels`.
-    no?: string;
     /// Sends the answer. It never rejects.
     send: (answer: Answer) => Promise<Outcome>;
     layout: Snippet<[Parts]>;
   }
-  let { question, seen, left, arming, opened = false, link = false, no, send, layout }: Props = $props();
+  let { question, seen, left, arming, opened = false, link = false, send, layout }: Props = $props();
 
   // As it was when it was first shown: the answer is to what the user read.
   const asked = untrack(() => question);
@@ -68,6 +66,7 @@
   let answered = $state(false);
   let problem = $state("");
   let fields = $state<HTMLElement>();
+  const drawn: Field[] = $state([]);
 
   const locked = $derived(!armed || answered || left <= 0);
   const says = $derived(labels(asked, scope, waiting));
@@ -112,14 +111,23 @@
       problem = outcome.error;
       return;
     }
+    void focusWrong();
+  }
+  async function focusWrong(): Promise<void> {
     await tick();
     fields?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }
 
   function yes(): void {
     if (page && !waiting) void give({ action: "open" });
-    else if (page || asked.form) void give({ action: "accept", content: rows.length ? contentOf(rows) : undefined });
-    else void give({ allow: true, always: !!choices?.always && ticked, scope, block: false });
+    else if (page || asked.form) {
+      const unfinished = rows.filter((_, i) => drawn[i]?.isHalfway());
+      if (unfinished.length) {
+        // Sent like this, a required field would seem empty and an optional one would be left out.
+        for (const row of unfinished) row.error = halfway(row.field);
+        void focusWrong();
+      } else void give({ action: "accept", content: rows.length ? contentOf(rows) : undefined });
+    } else void give({ allow: true, always: !!choices?.always && ticked, scope, block: false });
   }
   function refuse(block: boolean): void {
     if (page || asked.form) void give({ action: "decline" });
@@ -133,8 +141,8 @@
 
 {#snippet form()}
   <div class="form" bind:this={fields}>
-    {#each rows as row (row.field.name)}
-      <Field field={row.field} bind:value={row.value} bind:error={row.error} disabled={locked} />
+    {#each rows as row, i (row.field.name)}
+      <Field bind:this={drawn[i]} field={row.field} bind:value={row.value} bind:error={row.error} disabled={locked} />
     {/each}
   </div>
 {/snippet}
@@ -160,7 +168,7 @@
 {/snippet}
 
 {#snippet deny()}
-  <button class="deny" type="button" disabled={locked} onclick={() => refuse(false)}>{no ?? says.no}</button>
+  <button class="deny" type="button" disabled={locked} onclick={() => refuse(false)}>{says.no}</button>
 {/snippet}
 
 {#snippet block()}

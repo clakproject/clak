@@ -11,9 +11,8 @@
   import { errorText, invoke } from "../lib/backend.ts";
   import EffectMark from "../lib/components/EffectMark.svelte";
   import Icon from "../lib/components/Icon.svelte";
-  import { EFFECTS } from "../lib/effects.ts";
   import type { ConsentRequest, Line } from "../lib/hub-data.ts";
-  import type { Answer, Outcome, Refused } from "../lib/question/answer.ts";
+  import { destructive, type Answer, type Outcome, type Refused } from "../lib/question/answer.ts";
   import Question from "../lib/question/Question.svelte";
   import Chips from "./Chips.svelte";
   import Party from "./Party.svelte";
@@ -36,9 +35,7 @@
   const title =
     page ? "page to open" : fields ? "information requested" : kind === "confirm" ? "confirmation" : kind === "change" ? "settings" : "permission";
 
-  // The commands marked as destructive: by name, or the list would hide it.
-  const destructive = tools.filter((t) => t.effect === "destructive").map((t) => t.name);
-  const more = destructive.length - 5;
+  const danger = untrack(() => destructive(request));
 
   const exe = value(who, "Executable");
   const folder = value(who, "Folder")?.replace(/ \(declared\)$/, "");
@@ -111,11 +108,7 @@
           {#if message}<p id="question">{request.question}</p>{/if}
         </header>
         {#if request.warning}<div id="warning" class="notice warn">{request.warning}</div>{/if}
-        {#if destructive.length}
-          <div id="destructive" class="notice err">{kind === "call"
-            ? EFFECTS.destructive.says
-            : `Marked as destructive: ${destructive.slice(0, 5).join(", ")}${more > 0 ? ` and ${more} more` : ""}. ${destructive.length === 1 ? "It" : "They"} can delete or overwrite data.`}</div>
-        {/if}
+        {#if danger}<div id="destructive" class="notice err">{danger}</div>{/if}
         {#if kind === "app" || agent || other || changes}
           <!-- An agent and a program: side by side, with the wire that a yes would close. -->
           <div class={["card summary", agent && other && "pair"]}>

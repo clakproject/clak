@@ -52,6 +52,12 @@ So the entries are grouped by `X.Y`:
 ### Changed
 
 - The web page of `clak-daemon` has the same colors as the app, light and dark.
+- The web page of `clak-daemon` marks **Read-only** and **Destructive** commands, and its questions warn
+  about destructive ones, in the same words as the app. A settings change there has **Cancel** instead
+  of **Deny**, and the choice of how far a yes goes has its title, **Allow for**.
+- When the session on that page ends, the reason stays on screen until you log in again.
+- In a server's form, a number or a date typed halfway is an error next to its field. Before, an
+  optional one was left out without a word.
 - Text sizes, spacing and rounded corners follow one short scale in every window. On Windows some
   text is slightly larger.
 - Icons and notices look the same in every window.

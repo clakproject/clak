@@ -2,6 +2,7 @@
    The variables are the app's: the build puts those of ui/clak.css before this file
    (vite.daemon.config.ts). Only the text is larger, as on a phone. */
 :root {
+  --text-label: 12px;
   --text-small: 14px;
   --text-body: 16px;
 }
@@ -54,6 +55,9 @@ main { max-width: 720px; margin: 0 auto; padding: 0 var(--space-4) 48px; }
 .note, .hint, .empty, .meta { color: var(--quiet); font-size: var(--text-small); margin: 0 0 var(--space-2); }
 .empty { background: var(--card); padding: var(--space-3-half) var(--space-4); border: 1px dashed var(--stroke); border-radius: var(--radius-card); }
 .question { font-weight: 600; margin: var(--space-2) 0; }
+/* The mark of what a command does, as in ui/clak.css. */
+.badge { display: inline-flex; padding: 1px var(--space-2); border-radius: 9px; background: var(--subtle); color: var(--quiet); font-size: var(--text-label); font-weight: 550; line-height: 16px; white-space: nowrap; }
+.badge.err { background: var(--danger-bg); color: var(--danger); }
 .review { border-top: 1px solid var(--stroke); padding-bottom: var(--space-3-half); }
 .review p { font-size: var(--text-small); }
 #login { max-width: 450px; margin: 32px auto; padding: var(--space-5); background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius-card); }
@@ -62,7 +66,8 @@ main { max-width: 720px; margin: 0 auto; padding: 0 var(--space-4) 48px; }
 .hint { overflow-wrap: anywhere; }
 #login-error:empty { display: none; }
 .always { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-small); margin: 0 0 var(--space-2-half); }
-.scopes { display: flex; flex-direction: column; gap: var(--space-half); margin: var(--space-2-half) 0 var(--space-3-half); }
+.scopes { display: flex; flex-direction: column; gap: var(--space-half); min-width: 0; margin: var(--space-2-half) 0 var(--space-3-half); padding: 0; border: none; }
+.scopes legend { margin-bottom: var(--space-1); padding: 0; font-weight: 600; }
 .scopes label { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-small); padding: var(--space-2); border-radius: var(--radius); }
 .scopes label:has(:checked) { background: var(--accent-bg); font-weight: 600; }
 
@@ -101,7 +106,9 @@ input[type=password] {
 
 .error { color: var(--danger); min-height: 1.4em; }
 .notice { background: var(--card); border: 1px solid var(--stroke); border-radius: var(--radius-card); padding: var(--space-2) var(--space-3); }
-.notice.warn { border: none; background: var(--caution-bg); color: var(--caution); border-radius: var(--radius-card); padding: var(--space-1-half) var(--space-2-half); font-size: var(--text-small); margin: 0 0 var(--space-2); }
+.notice.err { background: var(--danger-bg); color: var(--danger); }
+.notice.warn { background: var(--caution-bg); color: var(--caution); }
+.notice:is(.warn, .err) { border: none; border-radius: var(--radius-card); padding: var(--space-1-half) var(--space-2-half); font-size: var(--text-small); margin: 0 0 var(--space-2); }
 select option { background: var(--menu); color: var(--text); }
 code { font-size: var(--text-small); }
 
@@ -135,6 +142,6 @@ a.button.disabled { opacity: .45; pointer-events: none; }
 /* Windows' contrast themes: the system takes the warning's background away (ui/clak.css),
    and would lay its own behind the text of the main button. */
 @media (forced-colors: active) {
-  .notice.warn { outline: 1px solid; outline-offset: -1px; }
+  .notice:is(.warn, .err), .badge { outline: 1px solid; outline-offset: -1px; }
   .accent, #login-form button { forced-color-adjust: none; }
 }

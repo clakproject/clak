@@ -1,6 +1,7 @@
 // A question of the hub's and its answer, for whoever shows it: the app's window and the page
 // of clak-daemon. What a value must be is the hub's to say (clak-hub, elicitation.rs): here it
 // only goes from the hub's form to what the controls hold, and back.
+import { EFFECTS } from "../effects.ts";
 import type { ConsentRequest, ConsentScope, FormField } from "../hub-data.ts";
 
 /// The question as the hub writes it, without what each of the two adds.
@@ -32,6 +33,15 @@ export function labels(question: QuestionData, scope: ConsentScope, waiting: boo
   if (question.kind === "change") return { yes: "Apply", no: "Cancel" };
   const far = { once: "Allow once", session: "Allow session", approve: "Approve" };
   return { yes: question.choices?.scopes.length ? far[scope] : "Allow", no: "Deny" };
+}
+
+/// The commands marked as destructive: by name, or a long list would hide them. Null without any.
+export function destructive({ kind, tools }: QuestionData): string | null {
+  const names = tools.filter((t) => t.effect === "destructive").map((t) => t.name);
+  if (!names.length) return null;
+  if (kind === "call") return EFFECTS.destructive.says;
+  const more = names.length > 5 ? ` and ${names.length - 5} more` : "";
+  return `Marked as destructive: ${names.slice(0, 5).join(", ")}${more}. ${names.length === 1 ? "It" : "They"} can delete or overwrite data.`;
 }
 
 // --- a server's form -------------------------------------------------------------------------
@@ -71,6 +81,14 @@ function sent({ field, value }: Row): unknown {
   if (!value) return undefined;
   if (field.kind === "number") return Number(value);
   return field.kind === "text" && field.format === "date-time" ? withOffset(value) : value;
+}
+
+/// What is wrong with a field typed halfway ("1e", a date without its year): the control has no
+/// value to send, and only the browser knows that it isn't empty. In the hub's words
+/// (`Field::check`).
+export function halfway({ title, ...field }: FormField): string {
+  const what = field.kind === "number" ? "a number" : field.kind === "text" && field.format === "date" ? "a date (YYYY-MM-DD)" : "a date and time";
+  return `“${title}” must be ${what}.`;
 }
 
 const two = (n: number): string => String(Math.floor(Math.abs(n))).padStart(2, "0");

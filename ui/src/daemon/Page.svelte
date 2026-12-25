@@ -55,7 +55,11 @@
     clearTimeout(timer);
     try {
       const response = await fetch("/api/state", { credentials: "same-origin" });
-      if (response.status === 401) return void showLogin();
+      if (response.status === 401) {
+        // Already there, it keeps what it says.
+        if (view !== "login") void showLogin();
+        return;
+      }
       if (!response.ok) throw new Error(String(response.status));
       hub = (await response.json()) as PageState;
       view = "hub";

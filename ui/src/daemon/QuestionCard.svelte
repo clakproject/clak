@@ -3,7 +3,8 @@
      apart from this one. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { Answer, Outcome } from "../lib/question/answer.ts";
+  import EffectMark from "../lib/components/EffectMark.svelte";
+  import { destructive, type Answer, type Outcome } from "../lib/question/answer.ts";
   import Question from "../lib/question/Question.svelte";
   import Lines from "./Lines.svelte";
   import type { PageQuestion } from "./server.ts";
@@ -23,7 +24,8 @@
   // On screen from the start, unlike the app's windows.
   const seen = Date.now();
   const left = $derived(Math.max(0, Math.round(question.expires - now)));
-  const { page, form, kind, choices } = untrack(() => question);
+  const { page, form, choices } = untrack(() => question);
+  const danger = untrack(() => destructive(question));
 
   const show = (card: HTMLElement) => {
     if (wanted) card.scrollIntoView({ block: "center" });
@@ -35,7 +37,7 @@
 <div class={["card", wanted && "focus"]} id={`q-${question.id}`} {@attach show}>
   <Question
     {question} {seen} {left} arming={choices?.scopes.length ? CALL_ARMING : ARMING} opened={question.opened} link
-    no={kind === "change" ? "Deny" : undefined} send={(answer) => send(question, answer)}
+    send={(answer) => send(question, answer)}
   >
     {#snippet layout(parts)}
       {#if form || page}
@@ -60,18 +62,19 @@
       {:else}
         <p class="title">{question.question || question.title}</p>
         {#if question.warning}<p class="notice warn">{question.warning}</p>{/if}
+        {#if danger}<p class="notice err">{danger}</p>{/if}
         <Lines lines={question.who} />
         <Lines lines={question.what} />
         {#if question.tools.length}
           <ul class="tools">
             {#each question.tools as tool}
-              <li>{tool.note ? `${tool.name} (${tool.note})` : tool.name}{tool.description ? ` — ${tool.description}` : ""}<Lines lines={tool.changes} /></li>
+              <li>{tool.note ? `${tool.name} (${tool.note})` : tool.name}{#if tool.effect}{" "}<EffectMark effect={tool.effect} />{/if}{tool.description ? ` — ${tool.description}` : ""}<Lines lines={tool.changes} /></li>
             {/each}
           </ul>
         {/if}
         {#if question.arguments.length}<strong>Command arguments</strong><Lines lines={question.arguments} />{/if}
         {#if question.note}<p class="note">{question.note}</p>{/if}
-        {#if choices?.scopes.length}<div class="scopes">{@render parts.scopes()}</div>{/if}
+        {#if choices?.scopes.length}<fieldset class="scopes"><legend>Allow for</legend>{@render parts.scopes()}</fieldset>{/if}
         {@render parts.always()}
         <div class="row"><div class="actions">{@render parts.allow()}{@render parts.deny()}</div>{@render time()}</div>
         {#if choices?.block}<div class="block-row">{@render parts.block()}</div>{/if}

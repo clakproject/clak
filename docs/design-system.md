@@ -86,7 +86,8 @@ In px on the desktop, dp or sp on a phone.
 | `window-top`, `window-side` | 20 and 24, Mac 34 and 22 | |
 | `target`, the height of what is clicked | 32, Mac 28 | 48 on Android, 44 on iOS |
 
-The page of `clak-daemon`, often read on a phone, has the phone's `text-small` and `text-body`.
+The page of `clak-daemon`, often read on a phone, has the phone's `text-label`, `text-small` and
+`text-body`.
 
 The half steps are for what is dense: rows, small buttons, labels. The three radii go by what
 they round: `radius-small` a label or what sits inside another box, `radius` a button, a field or
