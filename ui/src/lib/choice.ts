@@ -273,10 +273,14 @@ function follow(): void {
   on("keydown", (e) => {
     if (!isPress(e)) return movesFocus();
     moves = false;
+    if (e.repeat) {
+      // Held down, Enter clicks each time, and has answered once. The space bar clicks at its end.
+      if (e.key === "Enter" || !key) key = {};
+      return;
+    }
     const button = buttonOf(e.target);
     const focused = e.target === focus.on ? focus.since : LONG_AGO;
-    // Held down, it answered once.
-    key = begun(button, !e.repeat && button?.meant(e.timeStamp, { focused }));
+    key = begun(button, button?.meant(e.timeStamp, { focused }));
   });
   on("keyup", (e) => {
     if (!isPress(e)) return;

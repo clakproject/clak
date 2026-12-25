@@ -229,6 +229,25 @@ test("a key held down answers once", () => {
   say("keyup", it.node, { key: "Enter" });
 });
 
+test("the space bar held down answers when it is let go, on its own button", () => {
+  const [it, other] = [button("a"), button("b")];
+  wait(20);
+  wait(SETTLE);
+  for (const [on, times] of [[it, 1], [other, 0]] as const) {
+    say("keydown", it.node, { key: " " });
+    wait(500);
+    say("keydown", on.node, { key: " ", repeat: true });
+    say("keyup", on.node, { key: " " });
+    assert.equal(counted(() => say("click", on.node)), times);
+    wait(1);
+  }
+  // It went down where nobody saw it.
+  say("keydown", it.node, { key: " ", repeat: true });
+  say("keyup", it.node, { key: " " });
+  assert.equal(counted(() => say("click", it.node)), 0);
+  wait(1);
+});
+
 test("a press that isn't a choice's leaves nothing behind", () => {
   const [it, off] = [button("a"), button("b", { works: false })];
   wait(20);
