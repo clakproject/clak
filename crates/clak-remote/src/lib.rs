@@ -165,9 +165,11 @@ impl Remote {
         }
     }
 
+    /// Who signed in goes to the file, with when each was last used: from here on it is read there.
     pub fn stop(&self) {
         self.0.stop.cancel();
         self.0.agents.clear();
+        self.0.grants().save();
     }
 
     /// The user is about to connect an agent: for [`PAIRING`] the sign-in page works.

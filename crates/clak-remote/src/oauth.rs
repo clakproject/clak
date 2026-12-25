@@ -9,7 +9,7 @@
 //! An agent chooses its own name. What it can't choose is where its access goes: the code is sent
 //! to the address it signs in from, so the question shows that ([`Client::from`]).
 
-use crate::grants::{self, ACCESS_SECONDS};
+use crate::grants::{self, LASTS};
 use crate::{Inner, now, secret};
 use axum::extract::{Form, Json, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -469,7 +469,7 @@ pub async fn token(State(inner): Shared, Form(asked): Form<Fields>) -> Response 
     let body = json!({
         "access_token": tokens.access,
         "token_type": "Bearer",
-        "expires_in": ACCESS_SECONDS as i64,
+        "expires_in": LASTS as i64,
         "refresh_token": tokens.refresh,
     });
     (no_store(), Json(body)).into_response()

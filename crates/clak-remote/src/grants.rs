@@ -1,6 +1,6 @@
-//! Who signed in. A grant is one connector of one client: its access token lasts an hour, its
-//! refresh token a month from the last use, and changes at every use. The file keeps only
-//! their hashes: who reads it can't come in.
+//! Who signed in. A grant is one connector of one client: its tokens last until the
+//! user revokes them, or nobody uses them for a year. The refresh token changes at every use. The
+//! file keeps only their hashes: who reads it can't come in.
 
 use crate::{now, secret};
 use clak_hub::AgentIdentity;
@@ -11,15 +11,26 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-pub const ACCESS_SECONDS: f64 = 3600.0;
-const REFRESH_SECONDS: f64 = 30.0 * 24.0 * 3600.0;
+/// How long a grant lasts from its last use, with both its tokens. A short access token would have
+/// to be refreshed while the phone can be reached: an agent that tries when it can't gives up, and
+/// the user has to connect it again. It would protect little here, where the hub looks up the
+/// token at every call and [`Grants::revoke`] ends it at once.
+pub const LASTS: f64 = 365.0 * DAY;
+const DAY: f64 = 24.0 * 3600.0;
+
+/// While a grant is used, how old its last use can be in the file: the page reads it from there
+/// when remote access is off, also if Android ended Clak before [`Grants::save`] at the end.
+const SAVED_EVERY: f64 = 60.0;
 
 /// How long the refresh token just replaced still works: the answer with the new one can get
 /// lost on the way. After that, someone who uses it has a copy.
 const LOST_ANSWER: f64 = 60.0;
 
-/// The replaced refresh tokens a grant remembers. An agent refreshes about once an hour, and they
-/// are forgotten after a month: only a loop gets here, and it has to sign in again.
+/// How long a replaced refresh token is remembered, to know a copy when it is used.
+const REMEMBERED: f64 = 30.0 * DAY;
+
+/// The replaced refresh tokens a grant remembers. An agent that refreshes every hour has 720 in
+/// [`REMEMBERED`]: only a loop gets here, and it has to sign in again.
 const MOST_REPLACED: usize = 2000;
 
 /// A remote agent's session in the hub: without a call for this long, its permissions end.
@@ -40,8 +51,8 @@ struct Grant {
     last: f64,
     access: (String, f64),
     refresh: (String, f64),
-    /// All those before, and until when each still works. After that they are kept to know a copy
-    /// when it is used.
+    /// Those before, and until when each still works. After that they are kept for
+    /// [`REMEMBERED`].
     replaced: Vec<(String, f64)>,
 }
 
@@ -99,7 +110,7 @@ impl Grants {
         Grants { path, list }
     }
 
-    fn save(&self) {
+    pub(crate) fn save(&self) {
         let grants: Vec<Value> = self.list.iter().map(write).collect();
         let draft = self.path.with_extension("json.tmp");
         // If it can't be written, the grants last as long as the hub.
@@ -119,15 +130,15 @@ impl Grants {
             site,
             since: now(),
             last: now(),
-            access: (hash(&tokens.access), now() + ACCESS_SECONDS),
-            refresh: (hash(&tokens.refresh), now() + REFRESH_SECONDS),
+            access: (hash(&tokens.access), now() + LASTS),
+            refresh: (hash(&tokens.refresh), now() + LASTS),
             replaced: vec![],
         });
         self.save();
         tokens
     }
 
-    /// Whose access token this is, if it is still good.
+    /// Whose access token this is, if it is still good. Using it makes the grant last longer.
     pub fn access(&mut self, token: &str) -> Option<Bearer> {
         let hash = hash(token);
         let grant = self
@@ -135,12 +146,20 @@ impl Grants {
             .iter_mut()
             .find(|g| g.access.0 == hash && g.access.1 > now())?;
         grant.last = now();
-        Some(Bearer {
+        let bearer = Bearer {
             grant: grant.id.clone(),
             name: grant.name.clone(),
             from: grant.from.clone(),
             site: grant.site.clone(),
-        })
+        };
+        // The file isn't written at every call.
+        let until = grant.last + LASTS;
+        if until - grant.access.1 > SAVED_EVERY {
+            grant.access.1 = until;
+            grant.refresh.1 = until;
+            self.save();
+        }
+        Some(bearer)
     }
 
     /// New tokens for a refresh token. One already replaced, and not a moment ago, means that
@@ -162,7 +181,7 @@ impl Grants {
         } else {
             grant.replaced.iter().any(|r| r.0 == hash && r.1 > now())
         };
-        grant.replaced.retain(|r| r.1 + REFRESH_SECONDS > now());
+        grant.replaced.retain(|r| r.1 + REMEMBERED > now());
         if !good || grant.replaced.len() >= MOST_REPLACED {
             let id = grant.id.clone();
             self.revoke(&id);
@@ -175,8 +194,8 @@ impl Grants {
         let last = std::mem::take(&mut grant.refresh.0);
         grant.replaced.push((last, now() + LOST_ANSWER));
         grant.last = now();
-        grant.access = (self::hash(&tokens.access), now() + ACCESS_SECONDS);
-        grant.refresh = (self::hash(&tokens.refresh), now() + REFRESH_SECONDS);
+        grant.access = (self::hash(&tokens.access), now() + LASTS);
+        grant.refresh = (self::hash(&tokens.refresh), now() + LASTS);
         self.save();
         Ok(tokens)
     }
@@ -332,6 +351,66 @@ mod tests {
         assert!(ended.is_some(), "the grant ends, for both");
         assert!(grants.access(&thief.access).is_none());
         assert!(grants.refresh(&thief.refresh).err().unwrap().is_none());
+        end(grants);
+    }
+
+    #[test]
+    fn a_grant_lasts_as_long_as_it_is_used() {
+        let mut grants = grants("lasts");
+        let tokens = grants.add("Agent", "example.com", None);
+        // Used now and then, also over a year, with the hub started again in between.
+        for _ in 0..3 {
+            let grant = &mut grants.list[0];
+            grant.access.1 -= LASTS - DAY;
+            grant.refresh.1 -= LASTS - DAY;
+            assert!(grants.access(&tokens.access).is_some());
+            grants = Grants::load(grants.path.parent().unwrap());
+            assert!(grants.list[0].refresh.1 > now() + LASTS - DAY);
+        }
+        // A year without a call.
+        let grant = &mut grants.list[0];
+        grant.access.1 -= LASTS;
+        grant.refresh.1 -= LASTS;
+        assert!(grants.access(&tokens.access).is_none());
+        assert!(grants.refresh(&tokens.refresh).is_err());
+        end(grants);
+    }
+
+    #[test]
+    fn the_last_use_reaches_the_file() {
+        let mut grants = grants("last");
+        let tokens = grants.add("Agent", "example.com", None);
+        // Signed in 20 hours ago, and used now.
+        let ago = 20.0 * 3600.0;
+        let grant = &mut grants.list[0];
+        grant.last -= ago;
+        grant.access.1 -= ago;
+        grant.refresh.1 -= ago;
+        grants.save();
+        assert!(grants.access(&tokens.access).is_some());
+        let file = Grants::load(grants.path.parent().unwrap()).list();
+        assert!(file[0]["last"].as_f64().unwrap() > now() - SAVED_EVERY);
+        end(grants);
+    }
+
+    #[test]
+    fn an_agent_that_refreshes_every_hour_keeps_its_access() {
+        let mut grants = grants("hourly");
+        let mut token = grants.add("Agent", "example.com", None).refresh;
+        // The tokens of the last 83 days and more, as many as the most a grant remembers.
+        grants.list[0].replaced = (1..=MOST_REPLACED)
+            .map(|hours| (hash(&secret()), now() - hours as f64 * 3600.0))
+            .collect();
+        for _ in 0..3 {
+            token = grants.refresh(&token).ok().unwrap().refresh;
+        }
+        // A copy from this month is still noticed.
+        let copy = secret();
+        grants.list[0]
+            .replaced
+            .push((hash(&copy), now() - 29.0 * DAY));
+        assert!(grants.refresh(&copy).err().unwrap().is_some());
+        assert!(grants.refresh(&token).is_err());
         end(grants);
     }
 

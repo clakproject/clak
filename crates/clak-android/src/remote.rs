@@ -91,11 +91,15 @@ impl Access {
     }
 
     fn off(&self, error: Option<String>) {
-        let before = std::mem::replace(&mut *self.now(), Now::Off(error));
-        match before {
-            Now::On(remote, _) => remote.stop(),
-            Now::Starting(opening) => opening.cancel(),
-            Now::Off(_) => {}
+        {
+            // Held until it has stopped: a revoke that comes now must find the file it wrote.
+            let mut now = self.now();
+            match &*now {
+                Now::On(remote, _) => remote.stop(),
+                Now::Starting(opening) => opening.cancel(),
+                Now::Off(_) => {}
+            }
+            *now = Now::Off(error);
         }
         self.tell();
     }
