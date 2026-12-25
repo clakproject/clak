@@ -2,7 +2,7 @@
    a card, wired to the programs it may use. */
 
 /* As tall as the content, up to the window: the window takes the height the page says
-   (flyout.js), and past its limit what is between the header and the buttons scrolls, as one. */
+   (src/flyout), and past its limit what is between the header and the buttons scrolls, as one. */
 html, body { overflow: hidden; }
 body { display: flex; flex-direction: column; max-height: 100vh; background: color-mix(in srgb, var(--solid) 90%, transparent); }
 html.win body { border: 1px solid var(--stroke); border-radius: var(--radius-card); }
