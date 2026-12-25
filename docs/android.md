@@ -47,8 +47,8 @@ custom connectors, from Anthropic's), never from the phone itself. So there is a
 
 - **Streamable HTTP**, behind a tunnel: one request, one JSON answer, no session, no stream;
 - **OAuth**: protected resource metadata, authorization server metadata, PKCE with S256,
-  Dynamic Client Registration, short access tokens and rotating refresh tokens, as MCP's
-  specification asks. Nothing in it is for one agent only; Claude's
+  Dynamic Client Registration and rotating refresh tokens, as MCP's specification
+  asks. Nothing in it is for one agent only; Claude's
   [requirements](https://claude.com/docs/connectors/building/authentication) are among those
   it meets.
 
@@ -68,7 +68,10 @@ call that isn't over, or the agent goes away, the question or the command is can
   program on the computer, or an app with links of its own. An agent chooses its name; it can't
   choose this and still receive the code.
 
-An access token lasts an hour, a refresh token thirty days from its last use, and changes at
+Access lasts until the user revokes it, or nobody uses it for a year. With short access tokens the
+agent has to refresh them while the phone can be reached: if it tries when remote access is off, it
+gives up, and the user has to connect it again. Here a short life would protect little, because Clak
+looks up the token at every call, and revoking it ends it at once. The refresh token changes at
 every use. The one before still works for a minute, in case the answer was lost; using any old one
 after that ends the access. The file, `remote.json`, has only their hashes.
 
@@ -234,7 +237,7 @@ Android app uses: the desktop builds don't include it unless we decide so.
 | --- | --- |
 | Someone finds the tunnel's address | No tool without a token; the sign-in needs the user twice on the phone. They can still use up the tunnel's monthly requests |
 | Someone tricks the user into signing them in | The question shows where the access goes, but another person's Claude has the same address as the user's: the number, and the ten minutes, are what stops that |
-| A token is stolen | Short life, rotation, one tap to revoke; new apps and commands still ask |
+| A token is stolen | One tap to revoke, with when it was last used; new apps and commands still ask. It has no short life: see “Signing in” |
 | Text in a photo or a file misleads the agent | Permissions per app and per command; writes ask by default |
 | An app pretends to be another | UID and signing certificate, read from the system |
 | The tunnel's provider reads the traffic | Stated clearly in the app; see the open questions |
