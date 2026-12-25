@@ -18,6 +18,18 @@ class Hub {
   state = $state.raw<HubState>(NOTHING);
   /// Oldest first.
   log = $state.raw<LogLine[]>([]);
+  /// Clearing the Log tab leaves the backlog for the first steps. After a clear the two
+  /// lists can drop different lines (calls lose their place first when they outnumber the rest).
+  #sinceClear = $state.raw<LogLine[]>();
+
+  get visibleLog(): LogLine[] {
+    return this.#sinceClear ?? this.log;
+  }
+
+  clearLog(): void {
+    this.#sinceClear = [];
+  }
+
   /// The last reply to each question asked with `send`: compare its id with the one wanted.
   replies = $state.raw<{ commands?: CommandsReply; tools?: ToolsReply; history?: HistoryReply; call?: CallReply }>({});
   /// The time for the sentences of describe.ts, in milliseconds. It moves with every state, and
@@ -39,8 +51,10 @@ class Hub {
     });
     void listen("hub", (m) => {
       if (m.type === "state") this.#take(m);
-      else if (m.type === "log") this.#keep(m.items);
-      else this.replies = { ...this.replies, [m.type]: m };
+      else if (m.type === "log") {
+        this.log = append(this.log, m.items);
+        if (this.#sinceClear) this.#sinceClear = append(this.#sinceClear, m.items);
+      } else this.replies = { ...this.replies, [m.type]: m };
     });
   }
 
@@ -58,12 +72,12 @@ class Hub {
     this.state = { ...NOTHING, ...state };
     this.tick();
   }
+}
 
-  #keep(items: LogLine[]): void {
-    const log = [...this.log, ...items];
-    while (log.length > BACKLOG) log.splice(logToDrop(log), 1);
-    this.log = log;
-  }
+function append(before: LogLine[], items: LogLine[]): LogLine[] {
+  const log = [...before, ...items];
+  while (log.length > BACKLOG) log.splice(logToDrop(log), 1);
+  return log;
 }
 
 export const hub = new Hub();

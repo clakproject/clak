@@ -4,9 +4,13 @@
   import { errorText, invoke } from "../backend.ts";
   import Icon from "./Icon.svelte";
 
-  let { id, title, text }: { id: string; title: string; text?: string } = $props();
+  let { id, title, text, reset }: { id: string; title: string; text?: string; reset?: unknown } = $props();
 
-  let problem = $state<string | null>(null);
+  // The panel clears the temporary message when it refreshes the row.
+  let problem = $derived.by((): string | null => {
+    void reset;
+    return null;
+  });
 
   const bring = () =>
     invoke("bring_to_front", { id }).catch((e) => {

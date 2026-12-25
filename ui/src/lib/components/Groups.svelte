@@ -20,15 +20,16 @@
 
   let { store, groups, item }: { store: string; groups: Group<Item>[]; item: Snippet<[Item]> } = $props();
 
-  const kept = (): string[] => {
+  let closed = $derived.by((): string[] => {
+    // When the list changes, apply the groups remembered for it.
+    void groups;
     try {
       const keys: unknown = JSON.parse(localStorage.getItem(store) ?? "[]");
       return Array.isArray(keys) ? keys : [];
     } catch {
       return [];
     }
-  };
-  let closed = $state.raw(kept());
+  });
 
   const toggle = async (key: string, e: MouseEvent & { currentTarget: HTMLElement }) => {
     const body = e.currentTarget.closest("section")?.lastElementChild;
@@ -47,7 +48,7 @@
 {#each groups as group (group.key)}
   {@const open = !closed.includes(group.key)}
   {#if group.items.length === 1}
-    {@render item(group.items[0]!)}
+    {#key group.items[0]!.id}{@render item(group.items[0]!)}{/key}
   {:else if groups.length === 1}
     <div class="card group">{@render body(group)}</div>
   {:else}
