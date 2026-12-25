@@ -2,12 +2,12 @@
      Only the panel of the app hosting the hub may approve or re-enable one. -->
 <script lang="ts">
   import { tick } from "svelte";
+  import { choice } from "../lib/choice.ts";
   import Crumbs from "../lib/components/Crumbs.svelte";
   import type { HubRequest } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
   import { plural } from "../lib/names.ts";
   import ApprovalQuestion from "./ApprovalQuestion.svelte";
-  import ChoiceButton from "./ChoiceButton.svelte";
   import CommandRow from "./CommandRow.svelte";
   import EffectNote from "./EffectNote.svelte";
   import { commandList } from "./command-list.svelte.ts";
@@ -15,8 +15,9 @@
 
   let { program, title, leave }: { program: string; title?: string; leave: () => void } = $props();
 
-  const answer = commandList(() => program, true);
-  const data = $derived(answer());
+  const answer = commandList(() => program);
+  const data = $derived(answer.data);
+  const stale = $derived(answer.stale);
   const order = new CommandOrder();
   const list = $derived(data ? order.ordered(data.commands) : []);
   const offered = $derived(list.filter((c) => !c.missing_since));
@@ -30,7 +31,6 @@
   let rows = $state<HTMLDivElement>();
   let approving = $state<Together>();
   const listed = $derived(approving && !hub.readonly ? toApprove(offered, approving) : []);
-  const confirmation = $derived(approvalFor(listed));
   $effect(() => {
     if (!listed.length) approving = undefined;
   });
@@ -53,10 +53,9 @@
     document.getElementById(`approve-${which}`)?.focus();
   }
 
-  function approve() {
-    const { commands } = confirmation;
+  function approve(message: HubRequest) {
     approving = undefined;
-    act({ type: "approve_all", key: program, commands });
+    act(message);
   }
 </script>
 
@@ -76,27 +75,30 @@
     <EffectNote list={offered} />
     <div class="buttons">
       {#if !hub.readonly && review.length}
-        {@const fresh = approvalFor(review)}
-        <ChoiceButton text="Approve the new and changed" title="The new and changed commands shown here, as they are"
-          version={fresh.version} onclick={() => act({ type: "approve_all", key: program, commands: fresh.commands })} />
+        {@const fresh = approvalFor(program, review)}
+        <button class="accent" title="The new and changed commands shown here, as they are" aria-disabled={stale || undefined}
+          {@attach choice({ is: fresh, works: !stale })} onclick={() => act(fresh)}>Approve the new and changed</button>
       {/if}
       {@render group("all")}
       {@render group("read-only")}
       {#if approved}
-        <button title="Every approved command asks again" onclick={() => act({ type: "reset_commands", key: program })}>Reset approvals</button>
+        <button title="Every approved command asks again" {@attach choice({ is: ["reset", program], settle: 0 })}
+          onclick={() => act({ type: "reset_commands", key: program })}>Reset approvals</button>
       {/if}
       {#if offered.length < list.length}
-        <button onclick={() => act({ type: "forget_missing", key: program })}>Forget the ones no longer offered</button>
+        {@const missing = list.filter((c) => c.missing_since).map((c) => c.name)}
+        <button aria-disabled={stale || undefined} {@attach choice({ is: ["forget", program, missing], works: !stale })}
+          onclick={() => act({ type: "forget_missing", key: program })}>Forget the ones no longer offered</button>
       {/if}
     </div>
   </div>
   {#if approving && listed.length}
-    {#key approving}<ApprovalQuestion which={approving} list={listed} version={confirmation.version} {approve} {cancel} />{/key}
+    {#key approving}<ApprovalQuestion {program} which={approving} list={listed} {stale} {approve} {cancel} />{/key}
   {/if}
   {#if list.length}
     <div class="card group commands-review" bind:this={rows}>
       {#each list as command (command.name)}
-        <CommandRow {program} {command} {send} />
+        <CommandRow {program} {command} {stale} {send} />
       {/each}
     </div>
   {:else}

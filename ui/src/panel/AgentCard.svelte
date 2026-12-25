@@ -1,5 +1,6 @@
 <!-- An agent and, wired to it, the programs it may use and those it may not. -->
 <script lang="ts">
+  import { choice } from "../lib/choice.ts";
   import AgentTile from "../lib/components/AgentTile.svelte";
   import Badge from "../lib/components/Badge.svelte";
   import BringToFront from "../lib/components/BringToFront.svelte";
@@ -39,7 +40,8 @@
       {/if}
       {#if !linked}<div class="quiet">No programs in use</div>{/if}
     </div>
-    <button class="small bare ends" title="Ends all its permissions" onclick={() => hub.send({ type: "forget_session", session_id: session.id })}>Disconnect</button>
+    <button class="small bare ends" title="Ends all its permissions" {@attach choice({ is: ["disconnect", session.id], settle: 0 })}
+      onclick={() => hub.send({ type: "forget_session", session_id: session.id })}>Disconnect</button>
   </div>
   {#if linked}
     <div class="wires">
@@ -60,7 +62,8 @@
           {#if resource && D.showable(resource)}
             <BringToFront id={resource.id} reset={[grant, hub.mode, clock.status]} title={`Brings ${title} to the front`} />
           {/if}
-          <button class="small bare ends" title={`Ends the permission to use ${title}`} onclick={() => hub.send({ type: "revoke", grant_id: grant.id })}>Revoke</button>
+          <button class="small bare ends" title={`Ends the permission to use ${title}`} {@attach choice({ is: ["revoke", grant.id], settle: 0 })}
+            onclick={() => hub.send({ type: "revoke", grant_id: grant.id })}>Revoke</button>
         </div>
       {/each}
       {#each blocks as block (block.id)}<BlockRow {block} />{/each}

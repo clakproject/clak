@@ -12,10 +12,10 @@
 
 <script lang="ts">
   import { invoke } from "../lib/backend.ts";
+  import { choice } from "../lib/choice.ts";
   import LinkButton from "../lib/components/LinkButton.svelte";
   import Notice from "../lib/components/Notice.svelte";
   import { cliFrom } from "../lib/names.ts";
-  import ChoiceButton from "./ChoiceButton.svelte";
 
   let { draft = $bindable(), close }: { draft: AppDraft; close: (editing: AppDraft) => void } = $props();
 
@@ -69,6 +69,6 @@
   {#if draft.error}<Notice tone="err">{draft.error}</Notice>{/if}
   <div class="buttons">
     <button onclick={() => close(draft)}>Cancel</button>
-    <ChoiceButton version={JSON.stringify([draft.key, draft.exe])} text="Save" onclick={save} />
+    <button class="accent" {@attach choice({ is: [draft.key, draft.exe] })} onclick={save}>Save</button>
   </div>
 </div>

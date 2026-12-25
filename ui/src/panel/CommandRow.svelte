@@ -9,6 +9,7 @@
 </script>
 
 <script lang="ts">
+  import { choice } from "../lib/choice.ts";
   import Badge from "../lib/components/Badge.svelte";
   import EffectMark from "../lib/components/EffectMark.svelte";
   import Icon from "../lib/components/Icon.svelte";
@@ -16,11 +17,15 @@
   import { EFFECTS } from "../lib/effects.ts";
   import type { CommandState, HubRequest, KeptCommand } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import ChoiceButton from "./ChoiceButton.svelte";
   import { clock } from "./clock.svelte.ts";
-  import { effective, states } from "./commands.ts";
+  import { commandChoice, effective, states } from "./commands.ts";
 
-  let { program, command, send }: { program: string; command: KeptCommand; send: (message: HubRequest) => void } = $props();
+  let { program, command, stale, send }: {
+    program: string;
+    command: KeptCommand;
+    stale: boolean;
+    send: (message: HubRequest) => void;
+  } = $props();
 
   const id = $derived(`${program}/${command.name}`);
   const open = $derived(opened.has(id));
@@ -28,7 +33,6 @@
 
   function choose(state: CommandState) {
     // Choosing Ask again settles a changed command: now it asks by the user's choice.
-    if (state !== "off" && hub.readonly) return;
     if (state === effective(command) && !(state === "ask" && command.status === "changed")) return;
     send({ type: "command_state", key: program, name: command.name, state, digest: command.digest });
   }
@@ -57,8 +61,10 @@
           {@const locked = state !== "off" && hub.readonly}
           {@const title = locked ? `${option.label}: only in the Clak app where the hub runs`
             : state === "approved" && command.status === "changed" ? "Approve the change: it runs without asking, as it is now" : option.help}
-          <ChoiceButton version={command.digest} class={[state, { on }]} type="button" role="radio" aria-checked={on} aria-label={option.label} {title}
-            disabled={locked && !on} onclick={() => choose(state)}><Icon name={option.icon} /></ChoiceButton>
+          <button class={[state, { on }]} type="button" role="radio" aria-checked={on} aria-label={option.label} {title}
+            disabled={locked && !on} aria-disabled={stale && state !== "off" || undefined}
+            {@attach choice(commandChoice(program, command, state, locked || stale))}
+            onclick={() => choose(state)}><Icon name={option.icon} /></button>
         {/each}
       </div>
     {/if}

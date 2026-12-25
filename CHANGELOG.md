@@ -75,6 +75,9 @@ So the entries are grouped by `X.Y`:
 - In a server's form, a number goes with all its digits, or is an error if it can't. A date and time
   you don't change goes back as the server proposed it, if the field can show it and the computer's
   time zone stays the same.
+- In the panel, a double click on an approval can't approve the command that comes up under it: a press goes
+  only to the command, service or permission that was there when it began. When a program's commands change,
+  the panel waits for the new list before it approves. **Disabled** and **Reset approvals** still work at once.
 - **Run**, in the panel and on Android, runs a command only as you read it. If its program has changed it
   since, Clak refuses and says so, and shows the new description and parameters.
 - Loading an OpenAPI document that has another address, for the API or for its sign-in, clears the

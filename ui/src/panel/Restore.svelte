@@ -5,10 +5,10 @@
   import { SvelteSet } from "svelte/reactivity";
   import type { BackupHeader, BackupOutcome, BackupPlan } from "../lib/app-data.ts";
   import { invoke } from "../lib/backend.ts";
+  import { choice } from "../lib/choice.ts";
   import Icon from "../lib/components/Icon.svelte";
   import LinkButton from "../lib/components/LinkButton.svelte";
   import Notice from "../lib/components/Notice.svelte";
-  import ChoiceButton from "./ChoiceButton.svelte";
   import { afterLocate, canTick, from } from "./backup.ts";
 
   let { file, close }: { file: { path: string; header: BackupHeader }; close: () => void } = $props();
@@ -141,8 +141,9 @@
     <div class="buttons">
       <button onclick={cancel} disabled={busy}>Cancel</button>
       {#if plan}
-        <ChoiceButton version={JSON.stringify([plan.items, [...chosen]])} disabled={!chosen.size || busy}
-          text={busy ? "Restoring…" : chosen.size ? `Restore ${chosen.size}` : "Restore"} onclick={apply} />
+        {@const disabled = !chosen.size || busy}
+        <button class="accent" {disabled} {@attach choice({ is: [file.path, plan.items], works: !disabled })}
+          onclick={apply}>{busy ? "Restoring…" : chosen.size ? `Restore ${chosen.size}` : "Restore"}</button>
       {:else}
         <button class="accent" disabled={busy} onclick={open}>{busy ? "Opening…" : "Open"}</button>
       {/if}

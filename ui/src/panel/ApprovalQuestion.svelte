@@ -1,20 +1,22 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { choice } from "../lib/choice.ts";
   import Tag from "../lib/components/Tag.svelte";
-  import type { KeptCommand } from "../lib/hub-data.ts";
+  import type { HubRequest, KeptCommand } from "../lib/hub-data.ts";
   import { plural } from "../lib/names.ts";
-  import ChoiceButton from "./ChoiceButton.svelte";
-  import type { Together } from "./commands.ts";
+  import { approvalFor, type Together } from "./commands.ts";
 
   interface Props {
+    program: string;
     which: Together;
     list: KeptCommand[];
-    version: string;
-    approve: () => void;
+    stale: boolean;
+    approve: (message: HubRequest) => void;
     cancel: () => void;
   }
-  let { which, list, version, approve, cancel }: Props = $props();
+  let { program, which, list, stale, approve, cancel }: Props = $props();
 
+  const approval = $derived(approvalFor(program, list));
   const destructive = $derived(list.filter((c) => c.effect === "destructive"));
   const others = $derived(list.filter((c) => c.effect !== "destructive"));
   let first: HTMLButtonElement;
@@ -35,6 +37,7 @@
   <div class="quiet">Once approved, they run without asking for every agent you let use the program, also those set to ask every time. One that changes asks again.</div>
   <div class="buttons">
     <button bind:this={first} onclick={cancel}>Cancel</button>
-    <ChoiceButton text={`Approve ${plural(list.length, "command", "commands")}`} {version} onclick={approve} />
+    <button class="accent" aria-disabled={stale || undefined} {@attach choice({ is: [which, approval], works: !stale })}
+      onclick={() => approve(approval)}>Approve {plural(list.length, "command", "commands")}</button>
   </div>
 </div>

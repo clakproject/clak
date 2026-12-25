@@ -1,11 +1,11 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { invoke, type Commands } from "../lib/backend.ts";
+  import { choice } from "../lib/choice.ts";
   import Notice from "../lib/components/Notice.svelte";
   import Setting from "../lib/components/Setting.svelte";
   import { bypass, sessionTitle } from "../lib/describe.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import ChoiceButton from "./ChoiceButton.svelte";
   import { clock } from "./clock.svelte.ts";
   import { when } from "./settings-time.ts";
 
@@ -89,8 +89,8 @@
       {#snippet action()}
         <div class="actions">
           <button disabled={busy} onclick={() => edit(false)}>Cancel</button>
-          <ChoiceButton version={JSON.stringify([form.session, form.mode])} class="danger" text="Turn on bypass" disabled={busy}
-            onclick={() => setBypass({ mode: form.mode, sessionId: form.session || null })} />
+          <button class="danger" disabled={busy} {@attach choice({ is: hub.state.sessions.map((s) => s.id), works: !busy })}
+            onclick={() => setBypass({ mode: form.mode, sessionId: form.session || null })}>Turn on bypass</button>
         </div>
       {/snippet}
     </Notice>

@@ -64,7 +64,7 @@
       <button class="plain icon-button" title={problem || `Open ${name}`} aria-label={`Open ${name}`} onclick={() => launch(app)}>
         <Icon name={problem ? "warn" : "play"} />
       </button>
-      <MoreButton items={() => {
+      <MoreButton version={app.key} items={() => {
         const forget = { label: "Forget", danger: true, help: "It will ask again the next time it connects", run: () => hub.send({ type: "forget_app", key: app.key }) };
         return hub.readonly ? [forget] : [{ label: "Edit…", run: () => edit(app) }, "-", forget];
       }} />

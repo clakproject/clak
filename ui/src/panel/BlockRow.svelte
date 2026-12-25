@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { choice } from "../lib/choice.ts";
   import Tile from "../lib/components/Tile.svelte";
   import { ago } from "../lib/describe.ts";
   import type { Block } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import ChoiceButton from "./ChoiceButton.svelte";
   import { clock } from "./clock.svelte.ts";
 
   let { block }: { block: Block } = $props();
@@ -18,7 +18,7 @@
     </span>
   </span>
   {#if !hub.readonly}
-    <ChoiceButton version={block.id} class="small bare" text="Unblock" title="The agent may ask again"
-      onclick={() => hub.send({ type: "unblock", id: block.id })} />
+    <button class="small bare" title="The agent may ask again" {@attach choice({ is: ["unblock", block.id] })}
+      onclick={() => hub.send({ type: "unblock", id: block.id })}>Unblock</button>
   {/if}
 </div>

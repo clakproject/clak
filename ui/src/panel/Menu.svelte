@@ -3,15 +3,15 @@
 <script module lang="ts">
   export type MenuItem = "-" | { label: string; run: () => void; danger?: boolean; help?: string };
 
-  let menu = $state.raw<{ anchor: HTMLElement; items: MenuItem[] }>();
+  let menu = $state.raw<{ anchor: HTMLElement; items: MenuItem[]; version: string }>();
 
-  export function openMenu(anchor: HTMLElement, items: MenuItem[]) {
-    menu = { anchor, items };
+  export function openMenu(anchor: HTMLElement, items: MenuItem[], version = "add") {
+    menu = { anchor, items, version };
   }
 </script>
 
 <script lang="ts">
-  import { beganHere } from "./ChoiceButton.svelte";
+  import { choice } from "../lib/choice.ts";
 
   let node = $state<HTMLDivElement>();
 
@@ -52,7 +52,8 @@
           <div class="ed-sep" role="separator"></div>
         {:else}
           <button class={["ed-item", { danger: item.danger }]} role="menuitem" title={item.help}
-            onkeydown={move} onclick={(e) => { if (beganHere(e)) { close(); item.run(); } }}>{item.label}</button>
+            {@attach choice({ is: [menu.version, item.label], settle: 0 })}
+            onkeydown={move} onclick={() => { close(); item.run(); }}>{item.label}</button>
         {/if}
       {/each}
     </div>

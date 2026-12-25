@@ -11,6 +11,18 @@ export const states = {
 export const effective = (c: KeptCommand): CommandState => c.status === "approved" || c.status === "off" ? c.status : "ask";
 export const toReview = (c: KeptCommand) => c.status === "changed" || c.status === "new";
 
+/// Ask can either take an approval away or turn a command back on. Only taking away
+/// is immediate. Disabled always means the same, even while the list is refreshing.
+export function commandChoice(program: string, c: KeptCommand, state: CommandState, locked: boolean) {
+  if (state === "off") return { is: ["off", program, c.name], settle: 0 };
+  const from = effective(c);
+  return {
+    is: [program, c.name, state, from, c.status, c.digest],
+    works: !locked,
+    settle: state === "ask" && from === "approved" ? 0 : undefined,
+  };
+}
+
 /// Review first, missing last. Within each set, the program's order. Until the user leaves
 /// the page the rows stay in place, even when they change state. New commands go at the end.
 export class CommandOrder {
@@ -39,9 +51,7 @@ export type Together = keyof typeof together;
 export const toApprove = (offered: KeptCommand[], which: Together) =>
   offered.filter((c) => effective(c) === "ask" && (which === "all" || c.effect === "read-only"));
 
-/// Keep the button's identity and the exact list sent to the hub together. A change to
-/// any name or digest starts a new choice, even when the count stays the same.
-export function approvalFor(list: KeptCommand[]) {
-  const commands = list.map(({ name, digest }) => ({ name, digest }));
-  return { commands, version: JSON.stringify(commands) };
+/// The request itself identifies the choice, down to the last name and digest.
+export function approvalFor(program: string, list: KeptCommand[]) {
+  return { type: "approve_all", key: program, commands: list.map(({ name, digest }) => ({ name, digest })) } as const;
 }

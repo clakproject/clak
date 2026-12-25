@@ -1,5 +1,6 @@
 <script lang="ts">
   import { invoke } from "../lib/backend.ts";
+  import { choice } from "../lib/choice.ts";
   import Badge from "../lib/components/Badge.svelte";
   import Notice from "../lib/components/Notice.svelte";
   import Switch from "../lib/components/Switch.svelte";
@@ -9,7 +10,6 @@
   import type { Api, Connector, Resource } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
   import { cliFrom } from "../lib/names.ts";
-  import { beganHere } from "./ChoiceButton.svelte";
   import { clock } from "./clock.svelte.ts";
   import type { MenuItem } from "./Menu.svelte";
   import MoreButton from "./MoreButton.svelte";
@@ -23,6 +23,10 @@
   const api = $derived("base_url" in item ? item : undefined);
   const icon = $derived(api ? "api" : "mcp");
   const cache = $derived(`${icon}:${item.id}`);
+  const version = $derived(serviceVersion(item));
+  // The switch shows the user's choice before the hub answers. A second press is
+  // already for the opposite action.
+  let enabled = $derived(item.enabled);
   const oauth = $derived(item.auth === "oauth" || item.auth === "oauth-app");
   const signIn = $derived(item.enabled && item.state === "sign-in required");
   const stdio = $derived(server?.transport === "stdio");
@@ -48,6 +52,15 @@
     await invoke(rest ? "api_enable" : "connector_enable", { id: service.id, on });
   }
 
+  async function toggle(on: boolean) {
+    enabled = on;
+    try {
+      await enable(item, on);
+    } catch {
+      enabled = item.enabled;
+    }
+  }
+
   function items(): MenuItem[] {
     const service = item;
     const { id, enabled } = service;
@@ -60,11 +73,10 @@
 </script>
 
 {#snippet actions()}
-  {#key serviceVersion(item)}
-    <Switch checked={item.enabled} label="Enabled" title="Off: hidden from agents, stays saved"
-      onclickcapture={(e) => { if (!beganHere(e)) e.preventDefault(); }} onchange={(on) => enable(item, on)} />
-  {/key}
-  <MoreButton {items} />
+  <Switch checked={enabled} label="Enabled" title="Off: hidden from agents, stays saved"
+    {@attach choice({ is: enabled ? ["off", item.id] : ["on", item.id, version], settle: enabled ? 0 : undefined })}
+    onchange={toggle} />
+  <MoreButton {items} {version} />
 {/snippet}
 
 {#snippet bars()}

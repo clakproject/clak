@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { choice } from "../lib/choice.ts";
   import Crumbs from "../lib/components/Crumbs.svelte";
   import Icon from "../lib/components/Icon.svelte";
   import Meter from "../lib/components/Meter.svelte";
@@ -83,7 +84,8 @@
       <button title="Where it comes from, and its commands" onclick={() => show(`programs:program:${resource!.id}`)}>Open program</button>
     {/if}
     {#if grant}
-      <button class="danger" title="Ends this permission" onclick={() => hub.send({ type: "revoke", grant_id: id })}>Revoke</button>
+      <button class="danger" title="Ends this permission" {@attach choice({ is: ["revoke", id], settle: 0 })}
+        onclick={() => hub.send({ type: "revoke", grant_id: id })}>Revoke</button>
     {/if}
   </div>
 </div>

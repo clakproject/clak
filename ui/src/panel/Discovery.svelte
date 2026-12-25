@@ -3,10 +3,10 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Found, ImportResult } from "../lib/app-data.ts";
   import { errorText, invoke } from "../lib/backend.ts";
+  import { choice } from "../lib/choice.ts";
   import Notice from "../lib/components/Notice.svelte";
   import { hub } from "../lib/hub.svelte.ts";
   import { plural } from "../lib/names.ts";
-  import ChoiceButton from "./ChoiceButton.svelte";
   import FoundServer from "./FoundServer.svelte";
   import { clock } from "./clock.svelte.ts";
   import { choose, distinct, entries, markAdded, target } from "./discovery.ts";
@@ -174,9 +174,9 @@
           <button class="link" disabled={!!busy} onclick={() => search(true)}>Refresh</button>
           <button disabled={!!busy} onclick={() => search()}>{step.results.size ? "Done" : "Cancel"}</button>
           {#if found.length}
-            <ChoiceButton version={JSON.stringify([...step.chosen])} bind:button={importButton} disabled={!step.chosen.size || !!busy}
-              text={busy === "import" ? "Importing…" : step.chosen.size ? `Import ${step.chosen.size}` : "Import"}
-              onclick={() => runImport(step)} />
+            {@const disabled = !step.chosen.size || !!busy}
+            <button class="accent" bind:this={importButton} {disabled} {@attach choice({ is: fresh.map((f) => f.key), works: !disabled })}
+              onclick={() => runImport(step)}>{busy === "import" ? "Importing…" : step.chosen.size ? `Import ${step.chosen.size}` : "Import"}</button>
           {/if}
         </div>
       {/key}
