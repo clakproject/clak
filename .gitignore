@@ -5,6 +5,7 @@
 crates/clak-app/binaries/
 crates/clak-app/THIRD-PARTY-NOTICES.txt
 /ui/dist/
+/ui/dist-daemon/
 /ui/node_modules/
 
 # Signing and notarization: the App Store Connect API key and its settings (scripts/bundle.mjs).

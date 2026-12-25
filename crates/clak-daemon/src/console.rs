@@ -443,8 +443,10 @@ impl ConsentPrompt for ConsolePrompt {
                         Elicited::Cancelled
                     } else {
                         match form.check(&content) {
-                            Err(problem) => {
-                                screen(&format!("    {problem}\n"));
+                            Err(refused) => {
+                                for wrong in &refused.fields {
+                                    screen(&format!("    {}\n", wrong.message));
+                                }
                                 Elicited::Cancelled
                             }
                             Ok(content) => match yes_or_no!("Send? [y/n] ") {

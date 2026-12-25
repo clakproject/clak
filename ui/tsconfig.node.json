@@ -2,6 +2,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["vite.config.ts", "src/**/*.test.ts"],
+  "include": ["vite.config.ts", "vite.daemon.config.ts", "src/**/*.test.ts"],
   "exclude": []
 }

@@ -32,7 +32,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use clak_hub::consent::BoxFuture;
 use clak_hub::{
-    Asks, Broker, Choices, ConsentPrompt, ConsentRequest, Elicited, Outbox, Reply, Scope,
+    Asks, Broker, Choices, ConsentPrompt, ConsentRequest, Elicited, Outbox, Refused, Reply, Scope,
 };
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
@@ -52,15 +52,10 @@ const MOST_WAIT: Duration = Duration::from_secs(60);
 
 const COOKIE: &str = "clak_session";
 
-const INDEX: &str = include_str!("../web/index.html");
-const SCRIPT: &str = include_str!("../web/app.js");
-const STYLE: &str = include_str!("../web/app.css");
-/// The app's style: this page takes only its variables, which come before `PAGES`.
-const APP_STYLE: &str = include_str!("../../../ui/clak.css");
-const PAGES: &str = "/* --- the pages ---";
-/// The app's own drawing of a server's form and page, and its style.
-const FORM: &str = include_str!("../../../ui/form.js");
-const FORM_STYLE: &str = include_str!("../../../ui/form.css");
+/// The page, as `npm run build` makes it from `ui/daemon` and `ui/src/daemon`.
+const INDEX: &str = include_str!("../../../ui/dist-daemon/index.html");
+const SCRIPT: &str = include_str!("../../../ui/dist-daemon/app.js");
+const STYLE: &str = include_str!("../../../ui/dist-daemon/app.css");
 
 fn now() -> f64 {
     SystemTime::now()
@@ -168,14 +163,14 @@ impl WebPrompt {
     }
 
     /// The answer to a server's question: `accept` with the form's content (checked against
-    /// it: the error is for the user), `open` for its page, `decline`, `cancel`. For a page,
+    /// it: what is wrong is for the user), `open` for its page, `decline`, `cancel`. For a page,
     /// `accept` is "Continue", once it was opened.
     pub fn fill(
         &self,
         id: &str,
         action: &str,
         content: &Map<String, Value>,
-    ) -> Result<Filled, String> {
+    ) -> Result<Filled, Refused> {
         let mut open = self.0.open.lock().unwrap_or_else(|e| e.into_inner());
         let Some(question) = open.iter_mut().find(|q| q.request.id == id) else {
             return Ok(Filled::Gone);
@@ -348,7 +343,6 @@ pub fn router(page: Arc<Page>) -> Router {
         .route("/q/{id}", get(index))
         .route("/app.js", get(script))
         .route("/app.css", get(style))
-        .route("/form.js", get(form))
         .route("/api/login", post(login))
         .route("/api/logout", post(logout))
         .route("/api/state", get(state))
@@ -398,19 +392,8 @@ async fn script() -> Response {
     text("text/javascript; charset=utf-8", SCRIPT)
 }
 
-async fn form() -> Response {
-    text("text/javascript; charset=utf-8", FORM)
-}
-
 async fn style() -> Response {
-    let (variables, _) = APP_STYLE
-        .split_once(PAGES)
-        .expect("ui/clak.css says where its variables end");
-    (
-        [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
-        format!("{variables}{FORM_STYLE}{STYLE}"),
-    )
-        .into_response()
+    text("text/css; charset=utf-8", STYLE)
 }
 
 fn refuse(status: StatusCode, message: &str) -> Response {
@@ -553,7 +536,7 @@ async fn answer(
             ),
             Ok(Filled::Done) => Json(json!({ "ok": true })).into_response(),
             Ok(Filled::Waiting) => Json(json!({ "ok": true, "waits": true })).into_response(),
-            Err(problem) => refuse(StatusCode::BAD_REQUEST, &problem),
+            Err(refused) => (StatusCode::BAD_REQUEST, Json(refused.to_json())).into_response(),
         };
     }
     let flag = |key: &str| body.get(key).and_then(Value::as_bool) == Some(true);
@@ -875,7 +858,10 @@ mod tests {
         };
 
         let form = clak_hub::Form::parse(Some(&json!({
-            "properties": {"name": {"type": "string", "title": "Name"}},
+            "properties": {
+                "name": {"type": "string", "title": "Name"},
+                "age": {"type": "integer", "title": "Age", "minimum": 18},
+            },
             "required": ["name"],
         })))
         .unwrap();
@@ -885,15 +871,22 @@ mod tests {
         ));
         let state = served.state(&cookie).await;
         assert_eq!(state["questions"][0]["form"]["fields"][0]["name"], "name");
-        // A form that doesn't fit stays, with what's wrong.
-        let wrong = answer(json!({"id": "ask_2", "action": "accept", "content": {}}))
+        // A form that doesn't fit stays, with what's wrong at each field.
+        let wrong = answer(json!({"id": "ask_2", "action": "accept", "content": {"age": 3}}))
             .await
             .unwrap();
         assert_eq!(wrong.status(), 400);
         assert_eq!(
-            wrong.json::<Value>().await.unwrap()["error"],
-            "“Name” is required."
+            wrong.json::<Value>().await.unwrap(),
+            json!({
+                "error": "“Name” is required. “Age” must be at least 18.",
+                "fields": [
+                    {"field": "name", "message": "“Name” is required."},
+                    {"field": "age", "message": "“Age” must be at least 18."},
+                ],
+            })
         );
+        assert_eq!(served.state(&cookie).await["questions"][0]["id"], "ask_2");
         let sent =
             answer(json!({"id": "ask_2", "action": "accept", "content": {"name": "Ada", "x": 1}}))
                 .await
@@ -931,30 +924,37 @@ mod tests {
             .unwrap();
         assert_eq!(done.status(), 200);
         assert_eq!(asked.await.unwrap(), Ok(Elicited::Accepted(Map::new())));
+        served.stop().await;
+    }
 
-        // The page's own script draws them.
-        let script = served
-            .http
-            .get(format!("{}/form.js", served.base))
-            .send()
-            .await
-            .unwrap();
-        assert_eq!(script.status(), 200);
-        assert!(script.text().await.unwrap().contains("const ClakForm"));
-
-        // Its style has the app's variables and form before its own rules.
-        let style = served
-            .http
-            .get(format!("{}/app.css", served.base))
-            .send()
-            .await
-            .unwrap()
-            .text()
-            .await
-            .unwrap();
+    #[tokio::test]
+    async fn the_page_and_its_files_come_from_the_build() {
+        let served = Served::start().await;
+        let get = async |path: &str| {
+            let response = served
+                .http
+                .get(format!("{}{path}", served.base))
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status(), 200, "{path}");
+            response.text().await.unwrap()
+        };
+        // From the root, for `/q/<id>` too, and nothing that the policy would refuse.
+        let page = get("/q/ask_1").await;
+        assert!(page.contains(r#"src="/app.js""#) && page.contains(r#"href="/app.css""#));
+        assert_eq!(page.matches("<script").count(), 1);
+        assert!(!page.contains("<style") && !page.contains(" style="));
+        assert_eq!(get("/").await, page);
+        // One file: it asks for no other.
+        let script = get("/app.js").await;
+        assert!(script.contains("/api/state") && !script.contains("__TAURI__"));
+        // The app's variables and the form come before the page's own rules, and nothing else of
+        // the app's.
+        let style = get("/app.css").await;
         assert!(style.find("--quiet:").unwrap() < style.find("body {").unwrap());
-        assert!(style.contains(".field-error"));
-        assert!(!style.contains("html.mac body"));
+        assert!(style.contains(".field-error") && !style.contains("html.mac body"));
+        served.stop().await;
     }
 
     #[tokio::test]

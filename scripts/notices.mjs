@@ -8,8 +8,9 @@
 // the app with clak and clak-shim (`clak-app,clak-agent`); on Linux, clak, clak-shim and
 // clak-daemon (`clak-agent,clak-daemon`).
 //
-// With the app go the npm packages its pages carry: the build of `ui/` lists the ones that ended
-// up in them, with their licenses (`ui/dist/licenses.json`, vite.config.ts).
+// With the app and with clak-daemon go the npm packages their pages carry: the build of `ui/` lists
+// the ones that ended up in them, with their licenses (`licenses.json` in `ui/dist` and in
+// `ui/dist-daemon`).
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -74,16 +75,18 @@ for (const id of shipped) {
   for (const file of files) add(label, readFileSync(join(dir, file), "utf8"));
 }
 
-let packed = [];
-if (roots.includes("clak-app")) {
-  const licenses = join(root, "ui", "dist", "licenses.json");
-  if (!existsSync(licenses)) throw new Error("the app's pages aren't built: run `npm ci` and `npm run build` in ui/");
-  packed = JSON.parse(readFileSync(licenses, "utf8"));
-  for (const { name, version, identifier, text } of packed) {
-    const label = `${name} ${version} (${identifier ?? "see its license file"}) https://www.npmjs.com/package/${name}`;
-    if (text) add(label, text);
-    else bare.push(label);
+const PAGES = { "clak-app": "dist", "clak-daemon": "dist-daemon" };
+const packed = new Map(); // label → license text; a package in both pages counts once
+for (const crate of roots.filter((name) => name in PAGES)) {
+  const licenses = join(root, "ui", PAGES[crate], "licenses.json");
+  if (!existsSync(licenses)) throw new Error(`the pages of ${crate} aren't built: run \`npm ci\` and \`npm run build\` in ui/`);
+  for (const { name, version, identifier, text } of JSON.parse(readFileSync(licenses, "utf8"))) {
+    packed.set(`${name} ${version} (${identifier ?? "see its license file"}) https://www.npmjs.com/package/${name}`, text);
   }
+}
+for (const [label, text] of packed) {
+  if (text) add(label, text);
+  else bare.push(label);
 }
 
 const rule = "=".repeat(80);
@@ -107,7 +110,7 @@ const text = out.join("\n");
 const target = option("--out");
 if (target) {
   writeFileSync(target, text);
-  console.log(`${shipped.size - [...shipped].filter((id) => packages.get(id).source === null).length} crates, ${packed.length} npm packages -> ${target}`);
+  console.log(`${shipped.size - [...shipped].filter((id) => packages.get(id).source === null).length} crates, ${packed.size} npm packages -> ${target}`);
 } else {
   process.stdout.write(text);
 }

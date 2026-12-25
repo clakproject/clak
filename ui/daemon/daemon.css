@@ -1,6 +1,6 @@
 /* Clak's web page: the questions and what is allowed, readable on a phone.
-   The variables are the app's: the server puts those of ui/clak.css before this file. Only the text is
-   larger, as on a phone. */
+   The variables are the app's: the build puts those of ui/clak.css before this file
+   (vite.daemon.config.ts). Only the text is larger, as on a phone. */
 :root {
   --text-small: 14px;
   --text-body: 16px;
@@ -62,10 +62,9 @@ main { max-width: 720px; margin: 0 auto; padding: 0 var(--space-4) 48px; }
 .hint { overflow-wrap: anywhere; }
 #login-error:empty { display: none; }
 .always { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-small); margin: 0 0 var(--space-2-half); }
-.always[hidden] { display: none; }
 .scopes { display: flex; flex-direction: column; gap: var(--space-half); margin: var(--space-2-half) 0 var(--space-3-half); }
-.scope { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-small); padding: var(--space-2); border-radius: var(--radius); }
-.scope:has(:checked) { background: var(--accent-bg); font-weight: 600; }
+.scopes label { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--text-small); padding: var(--space-2); border-radius: var(--radius); }
+.scopes label:has(:checked) { background: var(--accent-bg); font-weight: 600; }
 
 .row { display: flex; gap: var(--space-2-half); align-items: center; justify-content: space-between; }
 .row .meta { margin: 0; }
@@ -83,7 +82,7 @@ button {
   min-height: 40px;
   cursor: pointer;
 }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+button.accent { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 button.deny { color: var(--danger); }
 button.quiet { border-color: transparent; background: transparent; color: var(--quiet); }
 button:disabled { opacity: .45; cursor: default; }
@@ -107,12 +106,12 @@ select option { background: var(--menu); color: var(--text); }
 code { font-size: var(--text-small); }
 
 .block-row { margin-top: var(--space-2); }
-.link-danger { background: none; border: none; padding: 0; color: var(--danger); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--text-small); }
-.link-danger:disabled { opacity: .5; cursor: default; }
+.link.danger { background: none; border: none; padding: 0; color: var(--danger); text-decoration: underline; cursor: pointer; font: inherit; font-size: var(--text-small); }
+.link.danger:disabled { opacity: .5; cursor: default; }
 
 /* A server's question (ui/form.css): the button to its page, and its fields. */
 a.button { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 40px; text-decoration: none; padding: var(--space-2) var(--space-4); border-radius: var(--radius); border: 1px solid var(--accent); font: inherit; }
-a.button.primary { background: var(--accent); color: var(--accent-text); }
+a.button.accent { background: var(--accent); color: var(--accent-text); }
 a.button.disabled { opacity: .45; pointer-events: none; }
 .form, .address { margin: var(--space-2) 0; }
 :where(.form) :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
@@ -127,7 +126,7 @@ a.button.disabled { opacity: .45; pointer-events: none; }
   .row > div { max-width: 100%; }
   .actions { width: 100%; gap: var(--space-2); }
   .actions > button, form > button { flex: 1; }
-  .link-danger { text-align: left; }
+  .link.danger { text-align: left; }
   .lines { grid-template-columns: 1fr; gap: var(--space-half); }
   .lines dt:not(:first-child) { margin-top: var(--space-2); }
   #login { margin: var(--space-5) auto; padding: var(--space-4); }
@@ -137,5 +136,5 @@ a.button.disabled { opacity: .45; pointer-events: none; }
    and would lay its own behind the text of the main button. */
 @media (forced-colors: active) {
   .notice.warn { outline: 1px solid; outline-offset: -1px; }
-  .primary, #login-form button { forced-color-adjust: none; }
+  .accent, #login-form button { forced-color-adjust: none; }
 }

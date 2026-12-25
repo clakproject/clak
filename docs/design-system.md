@@ -30,7 +30,8 @@ Each file has one job:
 | --- | --- |
 | `ui/clak.css` | The variables, then the parts every window uses |
 | `ui/panel.css`, `consent.css`, `editors.css`… | Where those parts go in a window, and what only that window has |
-| `ui/form.css` | What `form.js` draws: a server's question, in the app and in `clak-daemon` |
+| `ui/form.css` | A server's form and its page's address (`ui/src/lib/question/`), in the app and in `clak-daemon` |
+| `ui/daemon/daemon.css` | The page of `clak-daemon`, with the names of the app's buttons (`accent`, `link danger`) |
 | `ui/src/lib/icons.ts` | The drawing of the icons and of Clak's mark, not their size or color |
 | `ui/src/lib/components/` | The markup of the parts more than one place draws, with the classes above |
 
@@ -44,7 +45,7 @@ The windows not migrated to Svelte yet draw the same parts with `ui/panel-kit.js
 | Who | How it gets them |
 | --- | --- |
 | The app's pages (`ui/*.html`) | They load `clak.css` |
-| The page of `clak-daemon` | The server puts that part before `crates/clak-daemon/web/app.css` |
+| The page of `clak-daemon` | The build puts that part before `ui/daemon/daemon.css` (`ui/vite.daemon.config.ts`) |
 | Android | `node scripts/android-colors.mjs` writes `colors.xml`; CI fails when they differ |
 
 Android's sizes are its own, in `android/app/src/main/res/values/dimens.xml`.

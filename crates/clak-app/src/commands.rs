@@ -100,8 +100,8 @@ pub fn consent_answer(
 }
 
 /// The answer to a server's question (a form, a page): `accept` with the form's content,
-/// `decline` or `cancel`. Only from that question's window; a form that doesn't fit comes
-/// back as an error, for the user.
+/// `decline` or `cancel`. Only from that question's window; for a form that doesn't fit the
+/// error says what is wrong with each field.
 #[tauri::command]
 pub fn consent_fill(
     app: AppHandle,
@@ -109,13 +109,14 @@ pub fn consent_fill(
     id: String,
     action: String,
     content: Option<Map<String, Value>>,
-) -> Result<(), String> {
+) -> Result<(), Value> {
     if window.label() != crate::prompt::label(&id) {
         return Ok(());
     }
     bridge::of(&app)
         .prompt()
         .fill(&id, &action, content.unwrap_or_default())
+        .map_err(|refused| refused.to_json())
 }
 
 /// Opens the page a server's question asks for, in the system's browser: the address is the

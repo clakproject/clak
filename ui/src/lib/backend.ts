@@ -24,6 +24,7 @@ export interface Commands {
 
   consent_request: (args: { id: string }) => ConsentRequest | null;
   consent_answer: (args: { id: string; allow: boolean; always?: boolean; scope?: ConsentScope; block?: boolean }) => null;
+  /// Rejects with a `Refused` (question/answer.ts): what is wrong, field by field.
   consent_fill: (args: { id: string; action: "accept" | "decline" | "cancel"; content?: Record<string, unknown> }) => null;
   consent_open: (args: { id: string }) => boolean;
   consent_command: (args: { id: string }) => null;

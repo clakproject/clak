@@ -2847,8 +2847,9 @@ impl Broker {
             Some(Ok(Elicited::Accepted(content))) => match &form {
                 Some(form) => match form.check(&content) {
                     Ok(content) => Elicitation::Accepted(content),
-                    Err(problem) => {
-                        let line = LogLine::err(format!("the form came back unfit: {problem}"));
+                    Err(refused) => {
+                        let line =
+                            LogLine::err(format!("the form came back unfit: {}", refused.error));
                         self.run(|c| c.log(line.about(open.about.clone())));
                         Elicitation::Cancelled
                     }

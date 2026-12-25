@@ -4,63 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clak — permission</title>
-  <link rel="stylesheet" href="clak.css">
-  <link rel="stylesheet" href="form.css">
-  <link rel="stylesheet" href="consent.css">
+  <link rel="stylesheet" href="./clak.css">
+  <link rel="stylesheet" href="./form.css">
+  <link rel="stylesheet" href="./consent.css">
+  <script type="module" src="./src/consent/main.ts"></script>
 </head>
-<body>
-  <div class="titlebar" data-tauri-drag-region></div>
-  <main id="content">
-    <div id="sheet">
-      <header>
-        <h1 id="heading" tabindex="-1"></h1>
-        <p id="question"></p>
-      </header>
-      <div id="warning" class="notice warn hidden"></div>
-      <div id="destructive" class="notice err hidden"></div>
-      <div id="summary" class="card summary"></div>
-      <div id="page-block" class="hidden">
-        <h2>Page</h2>
-        <div id="page" class="card"></div>
-        <p id="page-state" class="quiet" role="status"></p>
-      </div>
-      <div id="form-block" class="hidden">
-        <div id="form"></div>
-        <p id="form-error" class="field-error" role="alert"></p>
-      </div>
-      <div id="tools-block">
-        <h2 id="tools-heading">Commands</h2>
-        <div id="tools"></div>
-      </div>
-      <details id="details">
-        <summary>Process and connection details</summary>
-        <div class="details-body">
-          <dl id="who" class="facts"></dl>
-          <dl id="what" class="facts"></dl>
-        </div>
-      </details>
-      <p id="note" class="quiet"></p>
-    </div>
-  </main>
-  <section id="decide" class="hidden">
-    <fieldset id="scope" class="scope hidden">
-      <legend>Allow for</legend>
-    </fieldset>
-    <label id="always-row" class="always hidden"><input id="always" type="checkbox"><span id="always-text"></span></label>
-  </section>
-  <footer>
-    <div class="left">
-      <span class="quiet"><span id="queue" class="queue hidden"></span><span id="countdown"></span></span>
-      <button id="block" class="link danger hidden" type="button" disabled></button>
-    </div>
-    <div class="buttons">
-      <button id="deny" disabled>Deny</button>
-      <button id="allow" class="accent" disabled>Allow</button>
-    </div>
-  </footer>
-  <script src="clak.js"></script>
-  <script src="icons.js"></script>
-  <script src="form.js"></script>
-  <script src="consent.js"></script>
-</body>
+<body></body>
 </html>

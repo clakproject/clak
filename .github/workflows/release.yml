@@ -248,6 +248,9 @@ jobs:
         shell: bash
         run: node scripts/version.mjs "${{ needs.ready.outputs.version }}"
 
+      # The page that clak-daemon embeds.
+      - uses: ./.github/actions/build-ui
+
       - name: Build
         shell: bash
         env:

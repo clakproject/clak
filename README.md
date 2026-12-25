@@ -291,7 +291,8 @@ for changes that break compatibility with older extensions.
 
 ## Building
 
-The Rust version is fixed in `rust-toolchain.toml`.
+The Rust version is fixed in `rust-toolchain.toml`. The pages of the app and of `clak-daemon` need Node
+22.18 or later: `npm ci` and `npm run build` in `ui/`, before the rest.
 
 ```bash
 cargo build

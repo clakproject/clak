@@ -14,7 +14,7 @@
 //! it sends the data. Only the user can open the page in the system browser.
 
 use clak_hub::consent::BoxFuture;
-use clak_hub::{Asks, Choices, ConsentPrompt, ConsentRequest, Elicited, Reply};
+use clak_hub::{Asks, Choices, ConsentPrompt, ConsentRequest, Elicited, Refused, Reply};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -151,9 +151,9 @@ impl WindowPrompt {
     }
 
     /// The answer to a server's question: `accept` with the form's content (checked against
-    /// it: the error is for the user, and the window stays), or `decline`, or `cancel`. For a
+    /// it: what is wrong is for the user, and the window stays), or `decline`, or `cancel`. For a
     /// page, `accept` is "Continue", once it was opened.
-    pub fn fill(&self, id: &str, action: &str, content: Map<String, Value>) -> Result<(), String> {
+    pub fn fill(&self, id: &str, action: &str, content: Map<String, Value>) -> Result<(), Refused> {
         let answered = {
             let mut questions = self.questions();
             let Some(open) = questions.open.get_mut(id) else {

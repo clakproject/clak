@@ -24,8 +24,9 @@ crates/
   clak-android     the hub as a library for the Android app, a prototype (docs/android.md)
   clak-app         the Tauri app: tray, notifications, consent, panel
 android/           the Android app, a prototype, in Kotlin; `android/mcp` is a library for any app
-ui/                the app's pages: Svelte 5 and TypeScript, built with Vite into `ui/dist`, which
-                   the app embeds; colors and sizes in `clak.css` (docs/design-system.md)
+ui/                the pages of the app and of `clak-daemon`: Svelte 5 and TypeScript, built with
+                   Vite into `ui/dist` and `ui/dist-daemon`, which the two embed; colors and
+                   sizes in `clak.css` (docs/design-system.md)
 docs/              the extension guide, the protocol, Linux, this page; the README's screenshots
 examples/          the same minimal extension in Python, JavaScript and C#
 scripts/           packaging, release notes and the version; the git hook
@@ -45,7 +46,17 @@ app writes `backup.json`, the settings of the automatic backup.
 
 ## Building
 
-The Rust version is fixed in `rust-toolchain.toml`.
+The app and `clak-daemon` embed their pages, so build these first, with Node 22.18 or later, and
+again after each change in `ui/`:
+
+```bash
+cd ui
+npm ci
+npm run build
+```
+
+Without them the build of the two crates stops and says so (`ui/built.rs`). The Rust version is
+fixed in `rust-toolchain.toml`.
 
 ```bash
 cargo build
@@ -55,21 +66,13 @@ cargo build
 cargo test
 ```
 
-The app isn't among the default members, because it pulls in Tauri. It embeds its pages, so
-build them first, with Node 22.18 or later, and again after each change in `ui/`:
-
-```bash
-cd ui
-npm ci
-npm run build
-```
+The app isn't among the default members, because it pulls in Tauri:
 
 ```bash
 cargo build -p clak-app
 ```
 
-Without `ui/dist` the build of `clak-app` stops and says so. Clippy on the whole workspace and the
-git hook compile the app too.
+Clippy on the whole workspace and the git hook compile the app too.
 
 ### The pages
 
@@ -86,6 +89,7 @@ folder of its own (`ui/src/command/`). What the windows share is in `ui/src/lib/
 | `motion.ts`, `scrollbars.ts`, `clipboard.ts` | What works on the page's elements directly |
 | `window.ts` | What every window does at its start |
 | `components/` | The parts that more than one place draws |
+| `question/` | A question and its answer, for the app's window and the page of `clak-daemon` |
 
 To add a window, or to migrate one:
 
@@ -97,6 +101,16 @@ To add a window, or to migrate one:
 
 A page without a module (`<script type="module">`) isn't migrated yet: the build copies it, with
 the scripts and style sheets it loads.
+
+The page of `clak-daemon` (`--web`) isn't a window: its HTML and style are in `ui/daemon/`, its
+components in `ui/src/daemon/`, and `vite.daemon.config.ts` builds it into `ui/dist-daemon`, with the
+fixed addresses that the server knows.
+
+**A question** is written once, in `ui/src/lib/question/Question.svelte`: the delay before the buttons
+work, the one answer, the expiry, the form. The window (`ui/src/consent/`) and the page's card
+(`ui/src/daemon/QuestionCard.svelte`) lay out its parts and send the answer. Whether a form's answer fits
+is only the hub's to say: `Form::check` (`crates/clak-hub/src/elicitation.rs`) lists every field that is
+wrong, and the question shows each error at its field. A new rule goes there, never in the pages.
 
 The app's policy refuses a `style` attribute: use a class, or the `style:` directive for a value
 known only at run time. The pages run in the system's WebView, on the oldest supported Mac the one
@@ -122,13 +136,15 @@ documentation changes.
 | Changes | Checks |
 |---|---|
 | Documentation only | No build or tests |
-| Changes in `ui/` | The build of the pages, their types and tests, JavaScript syntax, version and updater manifest |
-| Edits to release scripts or to the npm packages, with or without UI changes | The same checks plus dependency notices for all four release targets |
+| Changes to the app's windows in `ui/` | The build of the pages, their types and tests, JavaScript syntax, version and updater manifest |
+| Edits to release scripts, with or without UI changes | The same checks plus dependency notices for all four release targets |
 | Other changes | All checks, with Rust tests on Windows, macOS and Linux |
 
-Four edits always need all checks. The daemon embeds `ui/form.js`, `ui/form.css` and `ui/clak.css`. The Windows and macOS
-jobs exercise `scripts/install-tauri.mjs` on each system. They also build the pages, since they
-compile the app. A move out of the source tree also counts as a deletion.
+Some edits in `ui/` and `scripts/` need all checks. The daemon embeds its page: what it is made of
+(`ui/daemon`, `ui/src/daemon`, `ui/src/lib`, `clak.css`, `form.css`), its build and the npm packages count
+as Rust code. The Windows and macOS jobs exercise `scripts/install-tauri.mjs` on each system. Every
+job that compiles the app or the daemon builds the pages first. A move out of the source tree also
+counts as a deletion.
 
 The full run checks the Rust format and treats Clippy warnings as errors.
 Linux excludes `clak-app`. The macOS tests measure line coverage against `COVERAGE_FLOOR`.
