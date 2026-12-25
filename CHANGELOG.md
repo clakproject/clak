@@ -56,7 +56,7 @@ So the entries are grouped by `X.Y`:
   about destructive ones, in the same words as the app. A settings change there has **Cancel** instead
   of **Deny**, and the choice of how far a yes goes has its title, **Allow for**.
 - When something you do on that page finds its session over, the reason stays on screen until you log
-  in again. A second login waits for the first, and a logout that fails says so.
+  in again. While a login is going another one doesn't start, and a logout that fails says so.
 - In a server's form, a number or a date typed halfway is an error next to its field. Before, an
   optional one was left out without a word.
 - Questions, in the app and on that page: a press that began before the buttons worked doesn't answer,

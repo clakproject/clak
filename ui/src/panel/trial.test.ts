@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { tool } from "../lib/describe.ts";
-import { trialOutput, tryArguments } from "./trial.ts";
+import { shownValue, trialOutput, tryArguments } from "./trial.ts";
 
 const { parameters } = tool({
   name: "test", digest: "version", description: "",
@@ -23,6 +23,13 @@ test("an invalid trial names the field, before any request", () => {
   assert.throws(() => args({ text: " " }), { message: "text is required." });
   assert.throws(() => args({ text: "ok", n: "Infinity" }), { message: "n isn't a number." });
   assert.throws(() => args({ text: "ok", items: "[" }), { message: "items isn't valid JSON." });
+});
+
+test("a choice that the definition no longer has is neither shown nor sent", () => {
+  const values = { text: "ok", mode: "draft", yes: "maybe" };
+  assert.deepEqual({ ...args(values) }, { text: "ok" });
+  const shown = parameters.map((p) => [p.name, shownValue(p, new Map(Object.entries(values)))]);
+  assert.deepEqual(shown.filter(([, value]) => value), [["text", "ok"]]);
 });
 
 test("a trial shows text as it is and everything else as JSON", () => {

@@ -29,7 +29,7 @@
   import Section from "../lib/components/Section.svelte";
   import { duration, type Tool } from "../lib/describe.ts";
   import type { Resource } from "../lib/hub-data.ts";
-  import { trialOutput, tryArguments } from "./trial.ts";
+  import { optionsOf, shownValue, trialOutput, tryArguments } from "./trial.ts";
 
   let { resource, tool, onrun }: { resource: Resource; tool: Tool; onrun: () => void } = $props();
 
@@ -57,13 +57,14 @@
   {#if tool.parameters.length}
     <div class="try-fields">
       {#each tool.parameters as p (p.name)}
-        {@const value = trial.values.get(p.name) ?? ""}
+        {@const value = shownValue(p, trial.values)}
+        {@const options = optionsOf(p)}
         <label class="try-field" data-id={`try:${p.name}`}>
           <span class="mono">{p.name}{#if p.required}<span class="danger">{" *"}</span>{/if}</span>
-          {#if p.choices.length || p.type === "boolean"}
+          {#if options}
             <select aria-label={p.name} {value} onchange={(e) => trial.values.set(p.name, e.currentTarget.value)}>
               <option value="">{p.required ? "Choose…" : "Not given"}</option>
-              {#each p.choices.length ? p.choices : ["true", "false"] as choice, i (i)}
+              {#each options as choice, i (i)}
                 <option value={choice}>{choice}</option>
               {/each}
             </select>
@@ -87,7 +88,9 @@
   </div>
   {#if trial.digest !== tool.digest}
     <Notice tone="warn"><span role="status">The command changed. Check the description and parameters before running it.</span></Notice>
-  {:else if result}
+  {/if}
+  <!-- Also of the definition before: without it, it would seem that nothing ran. -->
+  {#if result}
     <div class="try-result">
       {#if result.ok}
         <Notice tone={result.is_error ? "err" : "ok"}>{result.is_error ? `It answered with an error, in ${duration(result.seconds)}` : `Done in ${duration(result.seconds)}`}</Notice>

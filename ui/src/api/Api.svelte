@@ -147,13 +147,20 @@
 
   // --- the OpenAPI document ------------------------------------------------------
 
+  /// The last addresses there were: a field emptied before an import doesn't free what was typed for it.
+  const last = { base: "", token: "", authorize: "" };
+  $effect(() => {
+    last.base = url.trim() || last.base;
+    last.token = tokenUrl.trim() || last.token;
+    last.authorize = authorizeUrl.trim() || last.authorize;
+  });
+
   /// The document that was read fills the window. When adding, everything; when re-reading
   /// an existing API, only the endpoints.
   const apply = (doc: ApiImport, from: string) => {
     source = from;
     const current = url.trim();
-    const token = tokenUrl;
-    const authorize = authorizeUrl;
+    const { base, token, authorize } = last;
     if (!target) {
       if (!name.trim() || name === importedName) name = oneLine(importedName = doc.name);
       if (doc.base_url && (!current || current === importedUrl)) url = oneLine(importedUrl = doc.base_url);
@@ -168,9 +175,9 @@
       rows = reread(rows, doc.endpoints);
     }
     // Compare the addresses the form actually took. A hand-written base URL can stay.
-    const moved = changesOrigin(current, url);
+    const moved = changesOrigin(base, url.trim());
     if (moved) secret = "";
-    if (moved || changesOrigin(token, tokenUrl) || changesOrigin(authorize, authorizeUrl)) {
+    if (moved || changesOrigin(token, tokenUrl.trim()) || changesOrigin(authorize, authorizeUrl.trim())) {
       clientId = "";
       clientSecret = "";
     }

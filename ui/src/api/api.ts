@@ -3,9 +3,9 @@ import type { ApiCheck, ApiEndpoint } from "../lib/app-data.ts";
 import type { AuthKind } from "../lib/hub-data.ts";
 
 /// Like a stored secret, a typed one stays only with the same scheme, host and port.
-/// An import can leave a field alone, including an empty OAuth address.
+/// With no address before, it wasn't meant for another one.
 export function changesOrigin(before: string, after: string): boolean {
-  if (before === after) return false;
+  if (!before || before === after) return false;
   try {
     const a = new URL(before.trim());
     const b = new URL(after.trim());

@@ -15,11 +15,13 @@ test("an import may keep credentials on the same origin, including the default p
   assert.equal(changesOrigin("http://[::1]:8080/a", "http://[::1]:8080/b"), false);
   for (const other of [
     "https://other.example.test", "https://example.test:444", "http://example.test",
-    "blob:https://example.test/id", "", "invalid",
+    "blob:https://example.test/id", "invalid",
   ]) {
     assert.equal(changesOrigin(first, other), true, other);
     assert.equal(changesOrigin(other, first), true, other);
   }
+  assert.equal(changesOrigin(first, ""), true);
+  assert.equal(changesOrigin("", first), false, "typed before any address");
 });
 
 test("the filter looks at the method, the path, the name and the description", () => {
