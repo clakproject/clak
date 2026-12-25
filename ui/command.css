@@ -5,19 +5,17 @@ html, body { height: 100%; }
 body { overflow-y: auto; background: var(--layer); }
 html.mac body { background: color-mix(in srgb, var(--solid) 94%, transparent); }
 
-main { padding: 20px 24px 24px; }
-html.mac main { padding: 34px 22px 22px; }
+main { padding: var(--window-top) var(--window-side) var(--window-side); }
 
-h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+h1 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .name { font-family: var(--mono); }
-#context { margin: 4px 0 0; }
-#effect { margin: 4px 0 0; }
-#effect.warning { margin-top: 12px; }
-.count { font-weight: 400; color: var(--faint); }
-section h2 { margin: 20px 0 8px; }
+#context { margin: var(--space-1) 0 0; }
+#effect { margin: var(--space-1) 0 0; }
+#effect.notice { margin-top: var(--space-3); }
+section h2 { margin: var(--space-5) 0 var(--space-2); }
 #changes { border-color: color-mix(in srgb, var(--caution) 30%, transparent); background: var(--caution-bg); }
 
-dl.card { margin: 0; font-size: 12px; grid-template-columns: minmax(86px, 28%) minmax(0, 1fr); gap: 10px 12px; line-height: 1.55; }
+dl.card { margin: 0; font-size: var(--text-small); grid-template-columns: minmax(86px, 28%) minmax(0, 1fr); gap: var(--space-2-half) var(--space-3); line-height: 1.55; }
 .code dt, .named dt { font-family: var(--mono); }
 .code dd { font-family: var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 #description { margin: 0; white-space: pre-wrap; }

@@ -25,7 +25,7 @@ const ProgramPage = (() => {
     // Between a program and one of its commands, what the hub answered still holds.
     if (!next.id || view?.id !== next.id) tools = asked = commands = commandsSeen = null;
     view = next;
-    Clak.enter(node, { rise: Clak.mac ? 6 : 12 });
+    Clak.enterPage(node);
     draw();
     node.parentNode.scrollTop = 0;
   };
@@ -75,7 +75,7 @@ const ProgramPage = (() => {
         el("button", { onclick: () => { naming = null; draw(); } }, "Cancel"),
         el("button", { class: "accent", onclick: saveNaming }, "Save")),
       el("div", { class: "quiet hint" }, "To tell this one apart when you talk to an agent. Empty: automatic. It lasts while the program stays connected."),
-      naming.error ? Kit.bar("err", naming.error) : null);
+      naming.error ? Kit.notice("err", naming.error) : null);
   };
 
   const program = (now) => {
@@ -97,9 +97,9 @@ const ProgramPage = (() => {
             Kit.tag(D.plural((r.tools || []).length, "command", "commands")),
             Kit.tag(`connected ${D.ago(r.since, now)}`)),
           naming ? nameEditor(r) : null,
-          el("div", { class: "users" }, Kit.icon("people"), el("span", null, D.users(state, r.id)))),
+          el("div", { class: "users" }, Icons.icon("people"), el("span", null, D.users(state, r.id)))),
         D.showable(r) ? el("button", { title: "Brings its window to the front", onclick: (e) => Kit.bringToFront(e.currentTarget, r.id) }, "Show") : null),
-      r.status ? Kit.bar("warn", r.status) : null,
+      r.status ? Kit.notice("warn", r.status) : null,
       Kit.section("Commands", { count: list?.length || undefined, right: approvals(r) }),
       list === null ? el("div", { class: "quiet" }, "Loading…") : list.length === 0 ? el("div", { class: "quiet" }, "No commands") : null,
       list ? Commands.effectNote(list) : null,
@@ -120,7 +120,7 @@ const ProgramPage = (() => {
     if (!kept) return null;
     const text = kept.to_review ? `Review ${D.plural(kept.to_review, "command", "commands")}` : `Approvals (${kept.approved})`;
     return el("button", { class: "small", title: "Which commands run without asking", onclick: () => go({ page: "commands", key: kept.key, title: kept.label }) },
-      Kit.icon("shield"), text);
+      Icons.icon("shield"), text);
   };
 
   // --- a program's commands, as the user decides about them ---------------------------
@@ -151,7 +151,7 @@ const ProgramPage = (() => {
   const parameter = (p) =>
     el("div", { class: "parameter" },
       el("div", { class: "name" }, el("span", { class: "mono strong" }, p.name), Kit.tag(D.parameterType(p)),
-        p.required ? Kit.tag("required", { tone: "caution" }) : null),
+        p.required ? Kit.tag("required", { tone: "warn" }) : null),
       p.description ? el("div", { class: "selectable" }, p.description) : null,
       p.choices.length ? el("div", { class: "quiet" }, "values  ", el("span", { class: "mono" }, p.choices.join(", "))) : null,
       p.default ? el("div", { class: "quiet" }, "if omitted  ", el("span", { class: "mono" }, p.default)) : null);
@@ -254,8 +254,8 @@ const ProgramPage = (() => {
         result
           ? el("div", { class: "try-result" },
             result.ok
-              ? Kit.bar(result.is_error ? "err" : "ok", result.is_error ? `It answered with an error, in ${D.duration(result.seconds)}` : `Done in ${D.duration(result.seconds)}`)
-              : Kit.bar("err", result.message),
+              ? Kit.notice(result.is_error ? "err" : "ok", result.is_error ? `It answered with an error, in ${D.duration(result.seconds)}` : `Done in ${D.duration(result.seconds)}`)
+              : Kit.notice("err", result.message),
             result.ok ? el("pre", { class: "mono selectable" }, trialOutput(result.content) || "(nothing)") : null)
           : null),
     ];

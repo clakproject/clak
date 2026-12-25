@@ -28,7 +28,7 @@
     if (next.page === "history") history = asked = null;
     if (next.page === "call") askedCall = null;
     view = next;
-    Clak.enter(page, { rise: Clak.mac ? 6 : 12 });
+    Clak.enterPage(page);
     draw();
     page.scrollTop = 0;
   };
@@ -65,7 +65,7 @@
     const r = D.resourceOf(state, g.resource_id);
     const title = r ? D.resourceTitle(r) : g.resource_id;
     // The whole row opens the history: no arrow, that would sit between it and its buttons.
-    const row = el("button", { class: "click-row", title: "Calls and statistics", "aria-label": title, onclick: () => go({ page: "history", id: g.id }) },
+    const row = el("button", { class: "plain click-row", title: "Calls and statistics", "aria-label": title, onclick: () => go({ page: "history", id: g.id }) },
       el("span", { class: "row-body" }, Kit.programTile(state, r, 24),
         el("span", { class: "lines" }, Kit.programName(r, g.resource_id),
           el("span", { class: "quiet", title: D.grantDetail(g, now) }, `${D.grantBrief(g, now)} · ${scopeOf(g)}`)),
@@ -85,7 +85,7 @@
         el("div", { class: "lines" },
           el("div", { class: "name" }, el("strong", { class: "big" }, D.sessionTitle(s)), Kit.tag(s.via === "mcp" ? "MCP" : "CLI")),
           el("div", { class: "quiet", title: D.sessionProcess(s) }, D.sessionDetail(s, now)),
-          s.cwd ? el("div", { class: "folder quiet", title: s.cwd }, Kit.icon("folder"), el("span", { class: "mono ellipsis" }, s.cwd)) : null,
+          s.cwd ? el("div", { class: "folder quiet", title: s.cwd }, Icons.icon("folder"), el("span", { class: "mono ellipsis" }, s.cwd)) : null,
           linked ? null : el("div", { class: "quiet" }, "No programs in use")),
         el("button", { class: "small bare ends", title: "Ends all its permissions", onclick: () => Panel.send({ type: "forget_session", session_id: s.id }) }, "Disconnect")),
       linked ? el("div", { class: "wires" }, grants.map((g) => grantRow(g, now)), blocks.map((b) => blockRow(b, now))) : null);
@@ -93,7 +93,7 @@
 
   /// One thing that waits for the user: a mark, what it is, and the button that settles it.
   const need = (tone, id, title, detail, button) =>
-    el("div", { class: "need", "data-id": `need:${id}` }, Kit.icon(tone === "accent" ? "info" : tone, tone),
+    el("div", { class: "need", "data-id": `need:${id}` }, Icons.icon(tone === "accent" ? "info" : tone, tone),
       el("div", { class: "lines" }, el("strong", null, title), detail ? el("div", { class: "quiet" }, detail) : null), button || null);
 
   const bypassNeed = (now) => {
@@ -149,7 +149,7 @@
     return list.map((u) =>
       el("div", { class: "usage" + (failing ? " failing" : "") },
         el("div", { class: "line" }, el("span", { class: "mono strong ellipsis" }, u.tool), el("span", { class: "quiet" }, failing ? D.failureLine(u) : D.usageLine(u))),
-        el("div", { class: "meter" }, el("span", { style: `width:${Math.max(2, Math.round((failing ? u.errorRate : u.calls / top) * 100))}%` }))));
+        Kit.meter(Math.max(2, Math.round((failing ? u.errorRate : u.calls / top) * 100)))));
   };
 
   const toneOf = (c) => (c.failed ? "err" : c.outcome === "ok" ? "ok" : "warn");
@@ -159,10 +159,10 @@
     const kind = toneOf(c);
     const open = () => go({ page: "call", id: view.id, call: c.id });
     return el("tr", c.detail ? { class: "click", tabindex: "0", title: "What was sent and what came back", onclick: open, onkeydown: (e) => (e.key === "Enter" || e.key === " ") && open() } : null,
-      el("td", { class: "tone " + kind }, Kit.icon(kind === "warn" ? "minus" : kind)),
+      el("td", { class: "tone " + kind }, Icons.icon(kind === "warn" ? "minus" : kind)),
       el("td", { class: "quiet-text" }, D.when(c.at, now)), el("td", { class: "mono" }, c.tool),
       el("td", { class: "quiet-text right" }, D.duration(c.seconds)), el("td", { class: c.failed ? "danger" : "quiet-text" }, D.outcome(c.outcome)),
-      el("td", { class: "chevron" }, c.detail ? Kit.icon("chevron") : null));
+      el("td", { class: "chevron" }, c.detail ? Icons.icon("chevron") : null));
   };
 
   // --- one call: what the agent sent, what came back ----------------------------------
@@ -214,7 +214,7 @@
         return block(json || item.text, !!json);
       }
       if (item?.type === "image" || item?.type === "audio") {
-        return el("div", { class: "payload media quiet" }, Kit.icon("program"),
+        return el("div", { class: "payload media quiet" }, Icons.icon("program"),
           `${item.type === "image" ? "Image" : "Audio"} · ${item.mimeType || "unknown type"} · ${item.data || ""}`);
       }
       return block(JSON.stringify(item, null, 2), true);
@@ -236,7 +236,7 @@
     const head = Clak.mac ? Kit.crumbs([[title, toHistory]], c?.tool || "Call", true) : Kit.crumbs([["Status", toOverview], [title, toHistory]], c?.tool || "Call", true);
     if (!c) return [...head, el("div", { class: "quiet status" }, "Loading…")];
     if (!c.found) {
-      return [...head, Kit.bar("info", c.remote
+      return [...head, Kit.notice("info", c.remote
         ? "What was sent and received is shown only when the hub runs inside this app."
         : "This call is no longer in the history.")];
     }
@@ -245,11 +245,11 @@
     return [
       ...head,
       el("div", { class: "card hero call-hero" },
-        Kit.icon(kind === "warn" ? "minus" : kind, `outcome tone ${kind}`),
+        Icons.icon(kind === "warn" ? "minus" : kind, `outcome tone ${kind}`),
         el("div", { class: "lines" },
           el("div", null, el("strong", { class: failed ? "danger" : "" }, D.outcome(c.outcome).replace(/^./, (x) => x.toUpperCase())), el("span", { class: "quiet" }, ` · ${D.duration(c.seconds)}`)),
           el("div", { class: "quiet" }, `${D.when(c.at, now)} · ${D.ago(c.at, now)}${g ? ` · by ${D.agentOf(state, g)}` : ""}`))),
-      c.kept ? null : Kit.bar("info", "Only the latest calls keep what was sent and received."),
+      c.kept ? null : Kit.notice("info", "Only the latest calls keep what was sent and received."),
       c.kept ? Kit.section("Sent by the agent") : null,
       c.kept ? sent(c.arguments) : null,
       c.kept ? Kit.section(failed ? "Error" : "Reply") : null,
@@ -285,7 +285,7 @@
         el("div", { class: "actions" },
           r ? el("button", { title: "Where it comes from, and its commands", onclick: () => Panel.show(`programs:program:${r.id}`) }, "Open program") : null,
           g ? el("button", { class: "danger", title: "Ends this permission", onclick: () => Panel.send({ type: "revoke", grant_id: g.id }) }, "Revoke") : null)),
-      g ? null : Kit.bar("info", "Permission ended"),
+      g ? null : Kit.notice("info", "Permission ended"),
       g ? el("div", { class: "card stats" },
         stat(g.calls, g.calls === 1 ? "call" : "calls"),
         stat(g.errors, g.errors === 1 ? "error" : "errors", g.errors > 0),
@@ -295,7 +295,7 @@
         ? el("div", { class: "columns" },
           el("div", null, Kit.section("Most used"), el("div", { class: "card" }, bars(mostUsed, false))),
           el("div", null, Kit.section("Most errors"),
-            el("div", { class: "card" }, mostFailing.length ? bars(mostFailing, true) : el("div", { class: "no-errors" }, Kit.icon("ok"), el("span", null, "No errors")))))
+            el("div", { class: "card" }, mostFailing.length ? bars(mostFailing, true) : el("div", { class: "no-errors" }, Icons.icon("ok"), el("span", null, "No errors")))))
         : null,
       calls.length ? Kit.section("Calls", { count: calls.length }) : null,
       calls.length
@@ -318,7 +318,7 @@
     const bypass = on ? D.bypass(state) : null;
     footer.classList.toggle("bypass", !!bypass);
     footer.title = bypass ? `Permissions bypassed for ${bypass.who} · ${bypass.left} · Open settings` : on ? `Hub settings · PID ${state.broker.pid}` : "Hub settings";
-    Kit.replace(footer, bypass ? Kit.icon("warn") : el("span", { class: "dot " + (on ? "ok" : "err") }),
+    Kit.replace(footer, bypass ? Icons.icon("warn") : el("span", { class: "dot " + (on ? "ok" : "err") }),
       el("div", { class: "lines" }, el("strong", null, bypass ? "Bypass on" : on ? "Hub running" : "Hub not running"),
         bypass ? el("span", { class: "quiet ellipsis" }, bypass.who.replace(/^./, (c) => c.toUpperCase())) : null,
         el("span", { class: "quiet ellipsis" }, bypass ? bypass.left : on ? (hosting() ? "On this computer" : "In a separate process") : "Reopen to start it")));
@@ -345,7 +345,7 @@
     accent: true,
     mount(section) {
       page = section;
-      footer = el("button", { class: "hub-footer", onclick: () => Panel.show("settings:general") });
+      footer = el("button", { class: "plain hub-footer", onclick: () => Panel.show("settings:general") });
       document.getElementById("nav").append(footer);
       // Time passes even if the hub is silent: "5 min ago" is updated here.
       setInterval(() => !page.classList.contains("hidden") ? draw() : drawFooter(), 15000);

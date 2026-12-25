@@ -55,8 +55,12 @@ const COOKIE: &str = "clak_session";
 const INDEX: &str = include_str!("../web/index.html");
 const SCRIPT: &str = include_str!("../web/app.js");
 const STYLE: &str = include_str!("../web/app.css");
-/// The app's own drawing of a server's form and page.
+/// The app's style: this page takes only its variables, which come before `PAGES`.
+const APP_STYLE: &str = include_str!("../../../ui/clak.css");
+const PAGES: &str = "/* --- the pages ---";
+/// The app's own drawing of a server's form and page, and its style.
 const FORM: &str = include_str!("../../../ui/form.js");
+const FORM_STYLE: &str = include_str!("../../../ui/form.css");
 
 fn now() -> f64 {
     SystemTime::now()
@@ -399,7 +403,14 @@ async fn form() -> Response {
 }
 
 async fn style() -> Response {
-    text("text/css; charset=utf-8", STYLE)
+    let (variables, _) = APP_STYLE
+        .split_once(PAGES)
+        .expect("ui/clak.css says where its variables end");
+    (
+        [(header::CONTENT_TYPE, "text/css; charset=utf-8")],
+        format!("{variables}{FORM_STYLE}{STYLE}"),
+    )
+        .into_response()
 }
 
 fn refuse(status: StatusCode, message: &str) -> Response {
@@ -930,6 +941,20 @@ mod tests {
             .unwrap();
         assert_eq!(script.status(), 200);
         assert!(script.text().await.unwrap().contains("const ClakForm"));
+
+        // Its style has the app's variables and form before its own rules.
+        let style = served
+            .http
+            .get(format!("{}/app.css", served.base))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(style.find("--quiet:").unwrap() < style.find("body {").unwrap());
+        assert!(style.contains(".field-error"));
+        assert!(!style.contains("html.mac body"));
     }
 
     #[tokio::test]

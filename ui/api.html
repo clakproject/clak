@@ -41,8 +41,8 @@
 
         <label class="ed-label" for="url">Base URL</label>
         <input id="url" type="text" class="mono" maxlength="2048" spellcheck="false" placeholder="https://api.example.com/v1">
-        <div id="insecure" class="ed-bar warn ed-gap hidden">
-          <span class="ed-bar-text">HTTP sends the key without encryption.</span>
+        <div id="insecure" class="notice warn ed-gap hidden">
+          <span class="text">HTTP sends the key without encryption.</span>
         </div>
 
         <label class="ed-label first" for="auth">Authentication</label>
@@ -73,7 +73,7 @@
           <label id="reauth-row" class="ed-check hidden" title="Opens the sign-in page again: for another account, or after a revoked access">
             <input id="reauth" type="checkbox"> Sign in again
           </label>
-          <div id="status" role="status" class="ed-bar info ed-gap hidden"><span id="status-text" class="ed-bar-text"></span></div>
+          <div id="status" role="status" class="notice info ed-gap hidden"><span id="status-text" class="text"></span></div>
         </div>
 
         <div id="auth-name-panel" class="hidden">
@@ -93,7 +93,7 @@
       <!-- ============================================ the endpoints -->
       <div class="ed-right">
         <div class="ed-endpoints-head">
-          <h2 class="ed-section">Endpoints <span id="count" class="ed-count"></span></h2>
+          <h2 class="ed-section">Endpoints <span id="count" class="count"></span></h2>
           <button id="add-endpoint" aria-label="Add an endpoint"></button>
         </div>
         <div id="filter-row" class="ed-filter">
@@ -102,12 +102,12 @@
           <button id="none" class="link" title="Uncheck the visible endpoints">Clear</button>
         </div>
         <div id="list" class="ed-endpoint-list" role="listbox" aria-label="Endpoints" aria-multiselectable="true"></div>
-        <div id="skipped" class="ed-bar info ed-skipped hidden"><span id="skipped-text" class="ed-bar-text"></span></div>
+        <div id="skipped" class="notice info ed-gap hidden"><span id="skipped-text" class="text"></span></div>
       </div>
     </div>
   </main>
   <footer class="ed-foot">
-    <div id="error" role="alert" class="ed-bar err hidden"><span id="error-text" class="ed-bar-text"></span></div>
+    <div id="error" role="alert" class="notice err hidden"><span id="error-text" class="text"></span></div>
     <span id="validation" class="quiet" role="status"></span>
     <div class="ed-buttons">
       <button id="cancel">Cancel</button>
@@ -115,6 +115,7 @@
     </div>
   </footer>
   <script src="clak.js"></script>
+  <script src="icons.js"></script>
   <script src="editors.js"></script>
   <script src="api.js"></script>
 </body>

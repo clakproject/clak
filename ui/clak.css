@@ -5,10 +5,18 @@
    The pages are quiet, so that one thing stands out: the wire between an agent and the
    programs it may use. Solid is a permission, dashed a question, red a block. */
 
+/* The variables: colors, sizes and motion (docs/design-system.md). A color of Clak's is written
+   only here: Android's come from here (scripts/android-colors.mjs), and clak-daemon puts this
+   part, up to "the pages", before the style of its own page (web.rs). */
+
 :root {
   /* The system's accent, when there is one (look.rs); otherwise Clak's blue. */
   --accent: var(--system-accent-light, #2F5BEA);
   --accent-text: #fff;
+  /* Clak's own blue, whatever the accent: the mark. */
+  --brand: #2F5BEA;
+  /* On a color that stays strong in light and dark: the mark, an agent's initials. */
+  --on-color: #fff;
   --text: #1c1f26;
   --quiet: #59606e;
   --faint: #6b7280;
@@ -35,9 +43,55 @@
   --caution-bg: #fff3d8;
   --danger: #b52635;
   --ok: #13704b;
+  /* An agent without an icon: one of these, by its name. White reads on all of them. */
+  --agent-1: #b4501a;
+  --agent-2: #5a56cf;
+  --agent-3: #0f766e;
+  --agent-4: #a83279;
+  --agent-5: #2b66c4;
+  --agent-6: #7a4bbf;
+  --agent-7: #4d7016;
+  /* A button's lower edge, and what is raised over the page. */
+  --control-edge: rgba(0, 0, 0, 0.16);
+  --shadow-control: none;
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, .15);
+  --shadow-menu: 0 8px 16px rgba(0, 0, 0, .14);
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --radius-small: 4px;
   --radius: 6px;
   --radius-card: 10px;
+  /* Distances. A value that isn't here stays a plain number: what is drawn to the pixel
+     (the wire, a tile, an icon) follows its own shape. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  /* Between two steps, for what is dense: rows, small buttons, labels. */
+  --space-half: 2px;
+  --space-1-half: 6px;
+  --space-2-half: 10px;
+  --space-3-half: 14px;
+  --text-label: 11px;
+  --text-small: 12px;
+  --text-body: 14px;
+  --text-title: 20px;
+  --text-page: 28px;
+  /* An icon is as large as `--icon`, that what holds it sets to one of these. */
+  --icon-small: 12px;
+  --icon-button: 14px;
+  --icon-normal: 16px;
+  --icon-large: 20px;
+  --icon-display: 28px;
+  --icon: var(--icon-normal);
+  /* A button's text sits a little high, as in WinUI. */
+  --button-padding: 5px var(--space-3) 6px;
+  /* Around a window's content; on the Mac the title bar is over it. */
+  --window-top: 20px;
+  --window-side: 24px;
+  /* The height of what is clicked. */
+  --target: 32px;
   color-scheme: light dark;
 }
 
@@ -76,6 +130,19 @@ html.mac {
   --accent: var(--system-accent-light, #295bea);
   --accent-text: #fff;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --control-edge: var(--stroke);
+  --shadow-control: 0 1px 2px rgba(16, 34, 64, .07);
+  --shadow-menu: 0 6px 20px rgba(0, 0, 0, .2);
+  /* The switch: AppKit's track and its raised thumb. */
+  --switch-track: rgba(127, 127, 127, .3);
+  --shadow-thumb: 0 1px 2px rgba(0, 0, 0, .3);
+  --button-padding: 3px var(--space-3);
+  --text-body: 13px;
+  --text-title: 19px;
+  --text-page: 22px;
+  --window-top: 34px;
+  --window-side: 22px;
+  --target: 28px;
   /* As AppKit's borderless buttons: a little stronger, and darker when pressed. */
   --subtle-hover: rgba(0, 0, 0, 0.055);
   --subtle-pressed: rgba(0, 0, 0, 0.1);
@@ -92,10 +159,10 @@ html.mac {
 /* Motion: WinUI's durations and its curve, that decelerates into place; on the Mac a little
    quicker, as AppKit. None when the system asks for less (on Windows, "Animation effects"
    off). What arrives on screen is moved from the scripts: Clak.enter in clak.js. */
-:root { --fast: 83ms; --normal: 167ms; --ease: cubic-bezier(0, 0, 0, 1); }
-html.mac { --fast: 100ms; --normal: 150ms; }
+:root { --fast: 83ms; --normal: 167ms; --arrive: 250ms; --ease: cubic-bezier(0, 0, 0, 1); }
+html.mac { --fast: 100ms; --normal: 150ms; --arrive: 200ms; }
 @media (prefers-reduced-motion: reduce) {
-  :root, html.mac { --fast: 0s; --normal: 0s; }
+  :root, html.mac { --fast: 0s; --normal: 0s; --arrive: 0s; }
 }
 
 html, body {
@@ -105,6 +172,15 @@ html, body {
   --danger-bg: color-mix(in srgb, var(--danger) 11%, transparent);
   --inset: color-mix(in srgb, var(--quiet) 6%, transparent);
 }
+
+/* Windows' contrast themes: the system replaces every color with its own, except the ones that
+   are already the system's. What is chosen stays filled; each style sheet gives an edge to what
+   was told apart only by its background. */
+@media (forced-colors: active) {
+  :root { --accent: Highlight; --accent-text: HighlightText; }
+}
+
+/* --- the pages ------------------------------------------------------------------------- */
 
 * { box-sizing: border-box; }
 :where(button, summary, a, [tabindex="0"], input[type=radio], input[type=checkbox]):focus-visible {
@@ -119,39 +195,40 @@ html, body {
   /* Transparent: the window's material shows through. Without material, a solid background. */
   background: transparent;
   color: var(--text);
-  font: 14px/1.43 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font: var(--text-body)/1.43 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
   cursor: default;
 }
 
-html.mac body { font: 13px/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+html.mac body { font: var(--text-body)/1.45 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 html.solid body { background: var(--solid); }
 
 .mono { font-family: var(--mono); }
-.quiet { color: var(--quiet); font-size: 12px; }
+.quiet { color: var(--quiet); font-size: var(--text-small); }
 .selectable { user-select: text; -webkit-user-select: text; cursor: text; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .hidden { display: none !important; }
+/* On the page for a moment, to copy from. */
+.unseen { position: fixed; opacity: 0; }
 
-h1 { font-size: 20px; font-weight: 600; margin: 0; }
-h2 { font-size: 14px; font-weight: 600; margin: 16px 0 6px 1px; }
-html.mac h1 { font-size: 19px; letter-spacing: -.015em; }
-html.mac h2 { font-size: 13px; }
+h1 { font-size: var(--text-title); font-weight: 600; margin: 0; }
+h2 { font-size: var(--text-body); font-weight: 600; margin: var(--space-4) 0 var(--space-1-half) 1px; }
+html.mac h1 { letter-spacing: -.015em; }
 
 .card {
   background: var(--card);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-card);
-  padding: 10px 14px;
+  padding: var(--space-2-half) var(--space-3-half);
 }
 
 /* Lines of text, one under the other. */
-.lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 2px; }
+.lines { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: var(--space-half); }
 
 /* Labels and their values, in two columns. */
-.facts { display: grid; grid-template-columns: 92px 1fr; gap: 2px 8px; }
+.facts { display: grid; grid-template-columns: 92px 1fr; gap: var(--space-half) var(--space-2); }
 .facts dt { color: var(--quiet); }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 
@@ -162,16 +239,16 @@ button {
   color: var(--text);
   background: var(--control);
   border: 1px solid var(--stroke);
-  border-bottom-color: rgba(0, 0, 0, 0.16);
+  border-bottom-color: var(--control-edge);
+  box-shadow: var(--shadow-control);
   border-radius: var(--radius);
-  padding: 5px 12px 6px;
-  min-height: 32px;
+  padding: var(--button-padding);
+  min-height: var(--target);
   cursor: default;
   /* Under the pointer and back, the color fades; pressed, it answers at once. */
   transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease),
     border-color var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
-html.mac button { min-height: 28px; padding: 3px 12px; box-shadow: 0 1px 2px rgba(16, 34, 64, .07); border-bottom-color: var(--stroke); }
 button:hover:not(:disabled) { background: var(--control-hover); }
 button:disabled { opacity: .45; }
 button:active:not(:disabled) { transition-duration: 0s; }
@@ -185,31 +262,39 @@ button.accent:hover:not(:disabled) { background: color-mix(in srgb, var(--accent
 button.danger { color: var(--danger); }
 /* A button that is only its text until the pointer is on it: what repeats on every row
    (Revoke, Disconnect), so that a list reads as a list and not as a column of buttons. */
-button.bare, html.mac button.bare { background: none; border-color: transparent; box-shadow: none; color: var(--quiet); }
+button.bare { background: none; border-color: transparent; box-shadow: none; color: var(--quiet); }
 button.bare:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
 button.bare.ends:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger); }
-/* On the Mac the plain button's padding and shadow would win over the link's: a link stays text. */
-button.link, html.mac button.link { background: none; border: none; color: var(--accent-ink); padding: 0; min-height: 0; box-shadow: none; }
+button.link { background: none; border: none; color: var(--accent-ink); padding: 0; min-height: 0; box-shadow: none; }
+
+/* A button that doesn't look like one, for a row, an icon or a title: a soft highlight under
+   the pointer. */
+.plain { background: none; border: none; box-shadow: none; text-align: left; min-height: 0; }
+.plain:hover:not(:disabled) { background: var(--subtle-hover); }
+/* Only an icon. */
+.icon-button { --icon: var(--icon-button); display: inline-grid; place-items: center; min-height: var(--target); min-width: var(--target); padding: 0; }
+.icon-button:active:not(:disabled) { background: var(--subtle-pressed); }
+html.mac .icon-button:not(:hover) { color: var(--quiet); }
 
 /* A choice among a few, side by side (a span of time, a kind of server): one look in every
    window, the Mac's segmented control. The chosen button has `selected` or `on`. */
-.segmented { display: inline-flex; padding: 2px; border-radius: calc(var(--radius) + 2px); background: var(--subtle); }
-.segmented button, html.mac .segmented button { border: none; box-shadow: none; background: none; min-height: 28px; padding: 0 12px; border-radius: var(--radius); color: var(--quiet); }
+.segmented { display: inline-flex; padding: var(--space-half); border-radius: calc(var(--radius) + 2px); background: var(--subtle); }
+.segmented button { border: none; box-shadow: none; background: none; min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius); color: var(--quiet); }
 .segmented button:hover:not(:disabled) { background: var(--subtle-hover); color: var(--text); }
-.segmented button:is(.on, .selected), html.mac .segmented button:is(.on, .selected), .segmented button:is(.on, .selected):hover:not(:disabled) {
-  background: var(--segment-on); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .15);
+.segmented button:is(.on, .selected), .segmented button:is(.on, .selected):hover:not(:disabled) {
+  background: var(--segment-on); color: var(--text); box-shadow: var(--shadow-raised);
 }
 
 /* --- fields: WinUI's TextBox (the accent line with the focus), AppKit's NSTextField (the
    focus ring). Every window's, with no class to ask for. ------------------------------- */
 
 :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
-  font: inherit; color: var(--text); width: 100%; min-width: 0; height: 32px; padding: 0 10px;
+  font: inherit; color: var(--text); width: 100%; min-width: 0; height: 32px; padding: 0 var(--space-2-half);
   background-color: var(--field); border: 1px solid var(--stroke); border-bottom-color: var(--field-line);
   border-radius: var(--radius); outline: none; user-select: text; -webkit-user-select: text;
 }
-:where(textarea) { height: auto; padding: 6px 10px; resize: vertical; }
-:where(input, select, textarea):where(.mono) { font-family: var(--mono); font-size: 13px; }
+:where(textarea) { height: auto; padding: var(--space-1-half) var(--space-2-half); resize: vertical; }
+:where(input, select, textarea):where(.mono) { font-family: var(--mono); font-size: var(--text-body); }
 :where(input, textarea)::placeholder { color: var(--faint); opacity: 1; }
 :where(input:not([type="checkbox"], [type="radio"]), select, textarea):where(:focus) {
   background-color: var(--field-focus); border-bottom-color: var(--accent); box-shadow: inset 0 -1px 0 var(--accent);
@@ -234,13 +319,27 @@ select option { background: var(--menu); color: var(--text); }
 /* --- icons, tiles, labels -------------------------------------------------------------- */
 
 .glyph { display: inline-grid; place-items: center; line-height: 1; flex: none; }
-.glyph svg { width: 16px; height: 16px; display: block; }
+.glyph svg, .logo svg { display: block; width: var(--icon); height: var(--icon); }
+.logo { color: var(--brand); }
+.glyph .on, .logo .on { stroke: var(--on-color); }
 
 /* The tile: in place of a program's icon, until it arrives or when there is none. */
-.tile { --size: 32px; width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.24); display: inline-grid; place-items: center; flex: none; background: var(--subtle); color: var(--quiet); }
-.tile .glyph svg { width: calc(var(--size) * 0.55); height: calc(var(--size) * 0.55); }
+.tile { --icon: calc(var(--size) * 0.55); width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.24); display: inline-grid; place-items: center; flex: none; background: var(--subtle); color: var(--quiet); }
+.size-20 { --size: 20px; }
+.size-24 { --size: 24px; }
+.size-28 { --size: 28px; }
+.size-36 { --size: 36px; }
+.size-40 { --size: 40px; }
+.size-48 { --size: 48px; }
 /* An agent without an icon (most run in a terminal): its initials, in a color of its own. */
-.tile.initials { background: var(--hue); color: #fff; font-weight: 600; font-size: calc(var(--size) * 0.42); letter-spacing: -.02em; line-height: 1; }
+.tile.initials { background: var(--hue); color: var(--on-color); font-weight: 600; font-size: calc(var(--size) * 0.42); letter-spacing: -.02em; line-height: 1; }
+.hue-1 { --hue: var(--agent-1); }
+.hue-2 { --hue: var(--agent-2); }
+.hue-3 { --hue: var(--agent-3); }
+.hue-4 { --hue: var(--agent-4); }
+.hue-5 { --hue: var(--agent-5); }
+.hue-6 { --hue: var(--agent-6); }
+.hue-7 { --hue: var(--agent-7); }
 .tile.image { background: none; border-radius: 0; }
 .tile.image img { display: block; width: 100%; height: 100%; }
 .tile.image.site img { border-radius: calc(var(--size) * 0.22); }
@@ -250,12 +349,18 @@ select option { background: var(--menu); color: var(--text); }
 .dot.warn { background: var(--caution); }
 .dot.err { background: var(--danger); }
 
-/* The pill of a state. */
-.badge { display: inline-flex; align-items: center; font-size: 11px; font-weight: 550; line-height: 16px; padding: 1px 8px; border-radius: 9px; background: var(--subtle); color: var(--quiet); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.badge.ok { background: var(--ok-bg); color: var(--ok); }
-.badge.warn { background: var(--caution-bg); color: var(--caution); }
-.badge.err { background: var(--danger-bg); color: var(--danger); }
-.badge.accent { background: var(--accent-bg); color: var(--accent-ink); }
+/* A pill for a state, a label (`tag`) for what is always so: its command, its kind. */
+.badge, .tag { display: inline-block; max-width: 100%; font-size: var(--text-label); line-height: 16px; background: var(--subtle); color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { display: inline-flex; padding: 1px var(--space-2); border-radius: 9px; font-weight: 550; }
+.tag { padding: 1px var(--space-1-half); border-radius: var(--radius-small); }
+.tag.mono { color: var(--text); }
+:is(.badge, .tag).ok { background: var(--ok-bg); color: var(--ok); }
+:is(.badge, .tag).warn { background: var(--caution-bg); color: var(--caution); }
+:is(.badge, .tag).err { background: var(--danger-bg); color: var(--danger); }
+:is(.badge, .tag).accent { background: var(--accent-bg); color: var(--accent-ink); }
+
+/* How many, next to a title. */
+.count { font-size: var(--text-small); font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
 
 /* --- the wire -------------------------------------------------------------------------- */
 
@@ -272,17 +377,27 @@ select option { background: var(--menu); color: var(--text); }
 .wire.live::before { border-bottom-color: var(--accent); }
 .wire.blocked::before { border-bottom: 1.5px dashed var(--danger); border-bottom-left-radius: 0; }
 
-.warning {
-  display: flex; gap: 10px; align-items: flex-start;
-  background: var(--caution-bg);
-  border-radius: var(--radius);
-  padding: 8px 12px;
+/* Something to know, in a line: `info`, `warn`, `err` or `ok`. Its mark, then the text and what
+   can be done about it. */
+.notice {
+  display: flex; align-items: first baseline; gap: var(--space-2-half);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-card);
+  background: var(--notice-bg, var(--subtle)); overflow-wrap: anywhere;
 }
-.warning::before { content: "!"; flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 50%; display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif; background: var(--caution); color: var(--caution-bg); }
-
-/* A command marked as destructive. */
-.warning.danger { background: var(--danger-bg); color: var(--text); }
-.warning.danger::before { background: var(--danger); color: var(--solid); }
+.notice::before {
+  content: var(--notice-mark, "i"); flex: none; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; font: 700 11px/1 system-ui, sans-serif;
+  background: var(--notice-ink, var(--quiet)); color: var(--solid);
+}
+/* The mark is only a drawing: not read aloud, where the browser can be told so. */
+@supports (content: "i" / "") { .notice::before { content: var(--notice-mark, "i") / ""; } }
+.notice.info { --notice-bg: var(--accent-bg); --notice-ink: var(--accent-ink); }
+.notice.warn { --notice-bg: var(--caution-bg); --notice-ink: var(--caution); --notice-mark: "!"; }
+.notice.err { --notice-bg: var(--danger-bg); --notice-ink: var(--danger); --notice-mark: "\00d7"; }
+.notice.ok { --notice-bg: var(--ok-bg); --notice-ink: var(--ok); --notice-mark: "\2713"; }
+.notice > .text { flex: 1; min-width: 0; }
+.notice > :is(button, .actions) { flex: none; }
+.notice > .actions { display: flex; align-items: center; gap: var(--space-2); }
 
 /* Scroll bars float over the content, as the system's overlay scroll bars: the native ones are
    hidden everywhere, so no box that scrolls loses width to them, and clak.js draws a thin bar
@@ -314,3 +429,22 @@ html.mac .scrollbar { --thin: 6px; --thick: 9px; }
    dragged from. On Windows the system's title bar does it. */
 .titlebar { display: none; }
 html.mac .titlebar { display: block; position: fixed; top: 0; left: 0; right: 0; height: 28px; z-index: 1000; }
+
+/* --- Windows' contrast themes ---------------------------------------------------------- */
+
+/* The system takes away backgrounds and shadows (above): what they alone told apart gets a
+   line, drawn as an outline so that nothing moves, and what is chosen the system's highlight. */
+@media (forced-colors: active) {
+  html body { background: Canvas !important; }
+  .notice, .badge, .tag, .tile:not(.image), .segmented { outline: 1px solid; outline-offset: -1px; }
+  .logo { forced-color-adjust: none; }
+  .glyph .on { stroke: Canvas; }
+  .dot, .scrollbar .thumb { background: CanvasText !important; }
+  button:hover:not(:disabled, :focus-visible) { outline: 1px solid Highlight; outline-offset: -1px; }
+  /* Without `none` the system lays its own background behind the text, and hides it. */
+  button.accent, button.accent:is(:hover, :active):not(:disabled) { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus { outline: 2px solid Highlight; outline-offset: -1px; }
+  /* Whatever color the state has of its own, it must read on the highlight. */
+  .segmented button:is(.on, .selected) { forced-color-adjust: none; background: Highlight !important; color: HighlightText !important; }
+  .segmented button:is(.on, .selected) .count { color: inherit; }
+}

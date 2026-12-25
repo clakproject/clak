@@ -47,10 +47,10 @@
     if ($("auth").selectedIndex < 0) $("auth").value = "none";
   };
 
-  $("from-openapi").append(E.glyph("link", null, 13), "From OpenAPI");
-  $("manual").append(E.glyph("edit", null, 13), "Manual");
-  $("browse").append(E.glyph("folder", null, 14));
-  $("add-endpoint").append(E.glyph("plus", null, 12), "Add endpoint…");
+  $("from-openapi").append(Icons.icon("link"), "From OpenAPI");
+  $("manual").append(Icons.icon("edit"), "Manual");
+  $("browse").append(Icons.icon("folder"));
+  $("add-endpoint").append(Icons.icon("plus"), "Add endpoint…");
 
   if (target) {
     $("name").value = target.name;
@@ -111,8 +111,8 @@
   };
 
   const iconButton = (name, title, onclick) => {
-    const b = el("button", { class: "ed-icon", title, "aria-label": title, onclick, tabindex: "-1" });
-    b.innerHTML = E.icon(name, 14);
+    const b = el("button", { class: "plain icon-button", title, "aria-label": title, onclick, tabindex: "-1" });
+    b.append(Icons.icon(name));
     return b;
   };
 
@@ -158,7 +158,7 @@
       return item;
     });
     if (items.length === 0) {
-      items.push(el("div", { class: "ed-none" }, E.glyph("api", null, 28),
+      items.push(el("div", { class: "ed-none" }, Icons.icon("api"),
         el("strong", null, rows.length ? "No matching endpoints" : "No endpoints yet"),
         el("span", { class: "quiet" }, rows.length ? "Try a different filter." : "Load an OpenAPI document or add an endpoint. Each selected endpoint becomes a command.")));
     }

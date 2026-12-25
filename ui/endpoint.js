@@ -52,7 +52,7 @@
   params = (original ? original.parameters || [] : []).map((p) => edit(p));
   $("body").value = original && original.body ? original.body : "";
   $("body-required").checked = !!(original && original.body_required);
-  $("add").append(E.glyph("plus", null, 12), "Parameter");
+  $("add").append(Icons.icon("plus"), "Parameter");
 
   /// The OpenAPI schema counts while the type is the same: a new type makes a simple one.
   const toParameter = (p) => {
@@ -116,12 +116,12 @@
         p.description = description.value;
         changed();
       });
-      const remove = el("button", { class: "ed-icon", title: "Remove", "aria-label": "Remove parameter", onclick: () => {
+      const remove = el("button", { class: "plain icon-button", title: "Remove", "aria-label": "Remove parameter", onclick: () => {
         params = params.filter((x) => x !== p);
         drawParams();
         changed();
       } });
-      remove.innerHTML = E.icon("trash", 14);
+      remove.append(Icons.icon("trash"));
       return el("div", { class: "ed-param" },
         name,
         select(draft.places, p.in, "In", (value) => {

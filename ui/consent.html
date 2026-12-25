@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Clak — permission</title>
   <link rel="stylesheet" href="clak.css">
+  <link rel="stylesheet" href="form.css">
   <link rel="stylesheet" href="consent.css">
 </head>
 <body>
@@ -15,8 +16,8 @@
         <h1 id="heading" tabindex="-1"></h1>
         <p id="question"></p>
       </header>
-      <div id="warning" class="warning hidden"></div>
-      <div id="destructive" class="warning danger hidden"></div>
+      <div id="warning" class="notice warn hidden"></div>
+      <div id="destructive" class="notice err hidden"></div>
       <div id="summary" class="card summary"></div>
       <div id="page-block" class="hidden">
         <h2>Page</h2>
@@ -58,6 +59,7 @@
     </div>
   </footer>
   <script src="clak.js"></script>
+  <script src="icons.js"></script>
   <script src="form.js"></script>
   <script src="consent.js"></script>
 </body>

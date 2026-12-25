@@ -88,7 +88,7 @@
       el("div", { class: "bypass-form" },
         bypassField("Who", "session", [["", "All agents"], ...(state.sessions || []).map((s) => [s.id, Describe.sessionTitle(s)])]),
         bypassField("How long", "mode", [["hour", "One hour"], ["until_quit", "Until Clak quits"]])),
-      Kit.bar("warn", (session ? "Only do this if you trust this agent. Clak's settings still ask you."
+      Kit.notice("warn", (session ? "Only do this if you trust this agent. Clak's settings still ask you."
         : "Only do this if you trust every local agent and program. Agents can add and run programs.") + " What was changed stays changed after the bypass ends.",
         el("div", { class: "actions" },
           el("button", { disabled: bypassBusy, onclick: () => { bypassDraft = null; bypassError = ""; draw(); focusBypass(); } }, "Cancel"),
@@ -117,8 +117,8 @@
         : Kit.setting("shield", "Bypass permissions",
           only || "Requests are approved without asking you, commands included. It ends by itself, after an hour or when Clak quits.", button),
       bypassDraft ? bypassForm() : null,
-      active ? Kit.bar("warn", `Blocks and disabled commands still apply. Forms and sign-ins still need you.${active.all ? "" : " Programs that connect and Clak's settings still ask you."}`) : null,
-      bypassError ? Kit.bar("err", bypassError) : null);
+      active ? Kit.notice("warn", `Blocks and disabled commands still apply. Forms and sign-ins still need you.${active.all ? "" : " Programs that connect and Clak's settings still ask you."}`) : null,
+      bypassError ? Kit.notice("err", bypassError) : null);
   };
 
   const startup = () => {
@@ -141,8 +141,8 @@
         Kit.setting("power", Clak.mac ? "Open Clak when you log in" : "Open Clak when you sign in to Windows", line,
           Kit.toggle(on, Clak.mac ? "Open Clak when you log in" : "Open at sign-in", setAutostart), { below }),
         Clak.mac && disabled
-          ? Kit.bar("warn", "Needs approval in Login Items", el("button", { onclick: () => open("startup") }, "Open Login Items"))
-          : Clak.mac && message ? Kit.bar("warn", message) : null),
+          ? Kit.notice("warn", "Needs approval in Login Items", el("button", { onclick: () => open("startup") }, "Open Login Items"))
+          : Clak.mac && message ? Kit.notice("warn", message) : null),
     ];
   };
 
@@ -151,7 +151,7 @@
       Kit.setting("bell", "Notifications", "Show program connections and changes to agent access.", Kit.toggle(data.notifications, "Notifications", setPreference("notifications"))),
       Kit.setting("speaker", "Sound for consent windows", null, Kit.toggle(data.consent_sound, "Sound for consent windows", setPreference("consent_sound"))),
       Kit.setting("speaker", "Sound when an agent connects", null, Kit.toggle(data.connection_sound, "Sound when an agent connects", setPreference("connection_sound"))),
-      Clak.mac ? null : el("div", { class: "setting" }, Kit.icon("options", "lead"),
+      Clak.mac ? null : el("div", { class: "setting" }, Icons.icon("options", "lead"),
         Kit.link("Windows notification settings", null, () => open("notifications"), "If Windows notifications are off, tray alerts don't show")));
 
   const hub = () => {
@@ -190,11 +190,11 @@
   };
 
   const installing = () => {
-    if (progress.error) return Kit.bar("warn", `Couldn't install the update: ${progress.error}`, el("button", { onclick: download }, "Download"));
-    if (progress.installing) return Kit.bar("info", `Installing Clak ${progress.version}…`);
+    if (progress.error) return Kit.notice("warn", `Couldn't install the update: ${progress.error}`, el("button", { onclick: download }, "Download"));
+    if (progress.installing) return Kit.notice("info", `Installing Clak ${progress.version}…`);
     const percent = progress.total ? Math.round((100 * progress.downloaded) / progress.total) : null;
-    return Kit.bar("info", el("div", null, `Downloading Clak ${progress.version ?? ""}${percent === null ? "…" : `… ${percent}%`}`,
-      el("div", { class: "meter" }, el("span", { style: `width: ${percent ?? 0}%` }))));
+    return Kit.notice("info", el("div", null, `Downloading Clak ${progress.version ?? ""}${percent === null ? "…" : `… ${percent}%`}`,
+      Kit.meter(percent ?? 0)));
   };
 
   /// A moment: the time today, with the date any other day.
@@ -222,7 +222,7 @@
   const about = () => {
     const u = data.update || {};
     const error = u.checking ? null : checkError || u.error;
-    const logo = Kit.logo();
+    const logo = Icons.logo();
     const line = u.checking ? "Checking for updates…"
       : u.newer && u.checked ? `Checked ${when(u.checked)}`
       : error ? "Couldn't check for updates"
@@ -237,10 +237,10 @@
     let status = null;
     if (progress) status = installing();
     else if (u.newer) {
-      status = Kit.bar("info", `Clak ${u.newer.version} is available`, el("div", { class: "actions" },
+      status = Kit.notice("info", `Clak ${u.newer.version} is available`, el("div", { class: "actions" },
         el("button", { onclick: download }, "Download"),
         el("button", { class: "accent", onclick: install }, "Install and restart")));
-    } else if (error) status = Kit.bar("warn", error);
+    } else if (error) status = Kit.notice("warn", error);
     return el("div", { class: "card about-card" }, head, status);
   };
 
@@ -338,7 +338,7 @@
         Kit.section("Backup", { help: "Everything you set up here, tokens and permissions included, in a file locked with your password" }),
         Backup.node(), transferring);
       parts.about = el("div", { role: "tabpanel" });
-      const tabs = el("div", { class: "pivot", role: "tablist", "aria-label": "Settings" }, Object.values(pivot));
+      const tabs = el("div", { class: Clak.mac ? "segmented" : "pivot", role: "tablist", "aria-label": "Settings" }, Object.values(pivot));
       for (const [id, button] of Object.entries(pivot)) {
         button.id = `settings-tab-${id}`;
         parts[id].id = `settings-${id}`;

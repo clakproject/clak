@@ -121,7 +121,7 @@ const Discovery = (() => {
       : f.added
         ? el("div", { class: "quiet" }, `Already in Clak as “${f.added}”`)
         : f.problem
-          ? el("div", { class: "caution" }, `${f.problem} Add it manually.`)
+          ? el("div", { class: "caution-text" }, `${f.problem} Add it manually.`)
           : carries ? el("div", { class: "quiet" }, carries) : null;
     const setup = async () => {
       try {
@@ -137,9 +137,9 @@ const Discovery = (() => {
           Kit.tag(stdio ? "stdio" : "HTTP"), label),
         el("div", { class: "mono quiet" }, where),
         reply ? el("div", { class: "quiet" }, `Server name reported by MCP — ${reply.hint}`)
-          : f.hint && !blocked ? el("div", { class: possible ? "caution" : "quiet" }, f.hint) : null,
+          : f.hint && !blocked ? el("div", { class: possible ? "caution-text" : "quiet" }, f.hint) : null,
         !blocked && !stdio && D.unencrypted(f.url)
-          ? el("div", { class: "caution" }, f.token ? "HTTP sends the token and data in clear text." : "HTTP sends data in clear text.") : null,
+          ? el("div", { class: "caution-text" }, f.token ? "HTTP sends the token and data in clear text." : "HTTP sends data in clear text.") : null,
         detail,
         possible && !blocked ? el("button", { class: "link", disabled: !!discovery.busy, onclick: setup }, "Set up command…") : null));
   };
@@ -167,7 +167,7 @@ const Discovery = (() => {
             el("div", { class: "section" }, el("h3", null, source)),
             found.filter((f) => f.source === source).map(foundRow)))
           : !error && !local ? el("div", { class: "quiet" }, "No local files matched. Check local HTTP or use Add.") : null,
-      error ? Kit.bar("err", error) : null,
+      error ? Kit.notice("err", error) : null,
       el("div", { class: "buttons" },
         el("button", { class: "link", disabled: busy, onclick: () => scan(true) }, "Refresh"),
         el("button", { disabled: busy, onclick: () => scan() }, Object.keys(results).length ? "Done" : "Cancel"),
@@ -179,12 +179,12 @@ const Discovery = (() => {
   const content = () => {
     if (!discovery) return null;
     if (discovery.review) return importCard();
-    if (discovery.error) return Kit.bar("warn", discovery.error, el("button", { onclick: () => scan() }, "Retry"));
+    if (discovery.error) return Kit.notice("warn", discovery.error, el("button", { onclick: () => scan() }, "Retry"));
     const fresh = (discovery.found || []).filter((f) => !f.added);
     if (!fresh.length) return null;
     const count = new Set(fresh.map(target)).size;
     const sources = [...new Set(fresh.map((f) => f.source))].join(", ");
-    return Kit.bar("info", el("div", { role: "status" },
+    return Kit.notice("info", el("div", { role: "status" },
       el("strong", null, Clak.plural(count, "possible MCP server", "possible MCP servers")),
       el("div", { class: "quiet" }, sources)), el("button", { onclick: review }, "Review…"));
   };

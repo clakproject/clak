@@ -134,12 +134,12 @@
   if (kind === "call" && tools.length) {
     const t = tools[0];
     $("tools-heading").classList.add("hidden");
-    const row = el("button", { class: "command", type: "button", title: "Open the full command, arguments and changes" },
+    const row = el("button", { class: "plain command", type: "button", title: "Open the full command, arguments and changes" },
       el("span", { class: "name ellipsis" }, t.name),
       t.note ? el("span", { class: "badge warn" }, t.note) : null,
       Clak.effectMark(t.effect),
       el("span", { class: "more" }, "View details"),
-      el("span", { class: "chevron", "aria-hidden": "true" }, "›"));
+      Icons.icon("chevron", "chevron"));
     row.addEventListener("click", () => invoke("consent_command", { id }).catch(() => {}));
     const preview = el("dl", { class: "facts arguments", "aria-label": "Command arguments" });
     for (const arg of args) preview.append(el("dt", null, arg.label), el("dd", { class: "selectable" }, arg.value));

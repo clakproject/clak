@@ -6,28 +6,6 @@
 const Editors = (() => {
   const { el } = Clak;
 
-  // The icons, drawn on 16 px like the Fluent glyphs and SF symbols they replace.
-  const paths = {
-    api: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/>',
-    plus: '<path d="M8 3v10M3 8h10"/>',
-    more: '<circle cx="3.5" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="12.5" cy="8" r=".9" fill="currentColor"/>',
-    edit: '<path d="M10.5 2.5 13.5 5.5 5.5 13.5H2.5V10.5z"/>',
-    trash: '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
-    folder: '<path d="M2 4.5V12.5H14V6H8L6.5 4.5z"/>',
-    test: '<path d="M6 2.5v4L2.8 12.3a.8.8 0 0 0 .7 1.2h9a.8.8 0 0 0 .7-1.2L10 6.5v-4M5 2.5h6M4.5 9.5h7"/>',
-    link: '<path d="M7 9a2.5 2.5 0 0 0 3.5 0l2-2a2.5 2.5 0 0 0-3.5-3.5l-.7.7M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l.7-.7"/>',
-  };
-
-  const icon = (name, size = 16) =>
-    `<svg viewBox="0 0 16 16" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ""}</svg>`;
-
-  /// An element with an icon inside (the SVG is ours: nothing that comes from the hub).
-  const glyph = (name, cls, size) => {
-    const node = el("span", { class: "ed-glyph" + (cls ? " " + cls : "") });
-    node.innerHTML = icon(name, size);
-    return node;
-  };
-
   // --- the sentences -------------------------------------------------------
 
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -41,15 +19,6 @@ const Editors = (() => {
     if (slug.length > 24) slug = slug.slice(0, 24).replace(/-+$/, "");
     if (slug.length === 0 || RESERVED.includes(slug)) slug = `app-${slug}`.replace(/-+$/, "");
     return slug;
-  };
-
-  // --- the buttons ----------------------------------------------------------
-
-  /// The icon in front of a button's text ("＋ Add…").
-  const buttonIcon = (name) => {
-    const node = glyph(name, "glyph");
-    node.classList.add("ed-button-glyph");
-    return node;
   };
 
   // --- the "More" menu -------------------------------------------------------
@@ -110,7 +79,7 @@ const Editors = (() => {
 
   /// A card's "More" button; the items are requested on click, with the data of that moment.
   const moreButton = (items) => {
-    const button = el("button", { class: "icon-button", title: "More", "aria-label": "More", "aria-haspopup": "menu" }, glyph("more", "glyph"));
+    const button = el("button", { class: "plain icon-button", title: "More", "aria-label": "More", "aria-haspopup": "menu" }, Icons.icon("more"));
     button.addEventListener("click", () => menu(button, items()));
     return button;
   };
@@ -166,5 +135,5 @@ const Editors = (() => {
   /// An invoke error as text (empty: nothing to say).
   const message = (error) => (typeof error === "string" ? error : error?.message || String(error || ""));
 
-  return { icon, glyph, plural, cliFrom, buttonIcon, menu, closeMenu, moreButton, listenHere, fitToContent, validation, segments, message };
+  return { plural, cliFrom, menu, closeMenu, moreButton, listenHere, fitToContent, validation, segments, message };
 })();

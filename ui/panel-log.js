@@ -115,7 +115,7 @@
         pickers[field] = el("select", { class: "hidden", "aria-label": label }, el("option", { value: "" }));
         pickers[field].addEventListener("change", refresh);
       }
-      const box = el("label", { class: "search" }, Kit.icon("search"), filter);
+      const box = el("label", { class: "search" }, Icons.icon("search"), filter);
       list = el("div", { class: "log-list" + (Clak.mac ? " selectable" : ""), role: "list", "aria-label": "Log", tabindex: "0" });
       empty = el("div", { class: "log-empty", role: "status" }, "No activity yet");
       // Ctrl+C copies the selected rows, with the time, as they read.

@@ -1,29 +1,7 @@
-# Clak's design system (audit and proposal)
+# Clak's design system
 
-**Status: draft for discussion.** The audit reads `main` at `e80d47a` (0.4). The desktop's
-pages are unchanged.
-
-## In short
-
-Clak has a recognizable look and the start of a design system, in `ui/clak.css`: colors and
-motion are defined once and used everywhere. Sizes, spacing and the web page of
-`clak-daemon` are not, and nothing is written down. That is enough for two desktop systems
-drawn from the same CSS; it isn't for Android and iOS.
-
-| Part | State | Evidence |
-| --- | --- | --- |
-| Colors | Good | Light and dark, by role; few colors outside `clak.css`, mostly in Mac details |
-| Motion | Good | Every transition uses `--fast`, `--normal` and `--ease`; reduced motion is respected |
-| Buttons, fields, badges, cards | Good | One definition, with Windows and Mac variants |
-| The wire (solid, dashed, red) | Good | Clak's own sign, explained in `clak.css` |
-| Corner radius | Partial | 20 uses of a variable, 42 plain values |
-| Text size | Missing | 88 plain values, 15 different ones, down to 9 px |
-| Spacing | Missing | No variable; 81 different `padding` values, 31 `gap` values |
-| `clak-daemon --web` | Apart | Its own palette and names: `--muted` for `--quiet`, `--deny` for `--danger`, another dark accent |
-| Windows contrast themes | Missing | No `forced-colors` rule |
-| Touch | Missing | Buttons are 32 px high, 28 px on the Mac; Android asks for 48 dp, iOS for 44 pt |
-
-Counts are of the declarations in `ui/*.css`.
+What the pages of the app, the page of `clak-daemon` and the Android app have in common, and
+what stays the system's own.
 
 ## The rule
 
@@ -41,13 +19,33 @@ system owns stays the system's.
 A question must read the same on every system: it is where the user decides, so a difference
 there is a safety problem and not a matter of taste.
 
-## Tokens
+## Where the values are
 
-### Colors: one source
+The first part of `ui/clak.css`, up to the line "the pages", is the only place where a color of
+Clak's is written, light and dark, and where sizes and motion have their names.
 
-`ui/clak.css` stays the only place where a color is written. `scripts/android-colors.mjs`
-makes Android's `colors.xml` from it, and CI fails when they differ. iOS can have the same
-script with another output.
+Each file has one job:
+
+| File | What it decides |
+| --- | --- |
+| `ui/clak.css` | The variables, then the parts every window uses |
+| `ui/panel.css`, `consent.css`, `editors.css`… | Where those parts go in a window, and what only that window has |
+| `ui/form.css` | What `form.js` draws: a server's question, in the app and in `clak-daemon` |
+| `ui/icons.js` | The drawing of the icons and of Clak's mark, not their size or color |
+
+The scripts choose classes and give data; they write no style. The exception is a position that
+depends on the screen: the menu and the scroll bars. The app's policy (`csp` in
+`tauri.conf.json`) refuses a `style` attribute.
+
+| Who | How it gets them |
+| --- | --- |
+| The app's pages (`ui/*.html`) | They load `clak.css` |
+| The page of `clak-daemon` | The server puts that part before `crates/clak-daemon/web/app.css` |
+| Android | `node scripts/android-colors.mjs` writes `colors.xml`; CI fails when they differ |
+
+Android's sizes are its own, in `android/app/src/main/res/values/dimens.xml`.
+
+### Colors
 
 | Role | Meaning |
 | --- | --- |
@@ -55,32 +53,74 @@ script with another output.
 | `text`, `quiet`, `faint` | Text, from the most to the least important |
 | `solid`, `card`, `stroke`, `subtle` | Surfaces and their edges |
 | `ok` | Allowed, connected |
-| `caution` | A question, something to look at |
+| `caution`, `caution-bg` | A question, something to look at |
 | `danger` | A block, a refusal, a destructive command |
+
+`agent-1` … `agent-7` are for an agent without an icon, `brand` for the mark, `on-color` for what is
+written on them. Shadows have a name too: `shadow-control`, `shadow-raised`, `shadow-menu`.
+
+Motion is `fast`, `normal` and `arrive`, with the curve `ease`; the scripts read them from here.
 
 State is never told by color alone: a word or the line's style goes with it.
 
-### Sizes: to be added
+### Sizes
 
-Proposed from the values that are already the most used. Desktop in px, phones in dp or pt.
+In px on the desktop, dp or sp on a phone.
 
-| Token | Desktop | Phone |
+| Variable | Desktop | Phone |
 | --- | --- | --- |
-| `space-1` … `space-6` | 4, 8, 12, 16, 20, 24 | the same |
-| `radius-small`, `radius`, `radius-card` | 4, 6, 10 | the same |
+| `space-1` … `space-6` | 4, 8, 12, 16, 20, 24 | The same |
+| `space-half`, `space-1-half`, `space-2-half`, `space-3-half` | 2, 6, 10, 14 | The same |
+| `radius-small`, `radius`, `radius-card` | 4, 6, 10 | The same |
+| `text-label` | 11 | 12, scaled |
 | `text-small` | 12 | 14, scaled by the user's setting |
 | `text-body` | 14, Mac 13 | 16, scaled |
 | `text-title` | 20, Mac 19 | 28, scaled |
-| `target` | 32, Mac 28 | 48 on Android, 44 on iOS |
+| `icon-small`, `icon-button`, `icon-normal`, `icon-large`, `icon-display` | 12, 14, 16, 20, 28 | |
+| `text-page`, a page's title | 28, Mac 22 | |
+| `window-top`, `window-side` | 20 and 24, Mac 34 and 22 | |
+| `target`, the height of what is clicked | 32, Mac 28 | 48 on Android, 44 on iOS |
 
-## Steps
+The page of `clak-daemon`, often read on a phone, has the phone's `text-small` and `text-body`.
 
-1. Agree on the rule and the names above.
-2. Give `clak-daemon --web` the palette of `clak.css`. It is the page read on a phone today, so
-   it is the first place where the two looks meet.
-3. Add the size tokens, and move the pages to them one style sheet at a time, with the
-   README's screenshots to compare.
-4. Add `forced-colors` rules for Windows.
-5. Draw the question for Android and iOS from the same parts, before the rest of the app.
+The half steps are for what is dense: rows, small buttons, labels. The three radii go by what
+they round: `radius-small` a label or what sits inside another box, `radius` a button, a field or
+a row, `radius-card` a card, a notice or a menu.
 
-Android's prototype already follows the colors, the radius and the 48 dp target.
+New rules use these variables. A plain number stays only where the shape asks for it:
+
+- pills and round marks, whose radius is half their height;
+- a logo, the wire, and what lines up with them to the pixel;
+- what lines up with something next to it, such as the text under a tile.
+
+What holds an icon sets `--icon` to one of the five sizes. Where the Mac differs from Windows, prefer
+another value for a variable, under `html.mac` in `clak.css`, to a second rule.
+
+## Parts
+
+Before you write a rule, look for its part in `clak.css`:
+
+| Class | What it is |
+| --- | --- |
+| `notice` with `info`, `warn`, `err` or `ok` | Something to know, with its mark (`Kit.notice` in the panel) |
+| `badge`, `tag` | A state; a label for what is always so |
+| `plain` | A button without a button's look: a row, a title |
+| `icon-button`, with `plain` | A button that is only an icon |
+| `segmented` | A choice among a few |
+| `tile` with `size-…` | A program's or an agent's icon |
+| `count` | How many, next to a title |
+| `wired`, `wire` | The wire between an agent and its programs |
+
+## Windows' contrast themes
+
+With a contrast theme, Windows replaces every color with the user's and removes backgrounds and
+shadows. The rules are in `@media (forced-colors: active)`, at the end of each style sheet:
+
+- what only a background told apart (a warning, a badge, a bar) gets a line, as an `outline`, so
+  that nothing moves;
+- what is chosen, and the main button, take `Highlight` and `HighlightText`, with
+  `forced-color-adjust: none`: without it the system covers their text;
+- a mark made only of a background (a dot, the switch's thumb) takes a system color.
+
+To see them without Windows, use Chrome's developer tools: **Rendering → Emulate CSS media
+feature forced-colors**.

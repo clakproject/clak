@@ -41,7 +41,7 @@ const FirstRun = (() => {
 
   const step = (number, done, title, detail, button) =>
     el("li", { class: "step" + (done ? " done" : ""), "data-id": `step:${number}`, "aria-label": done ? `${title}: done` : null },
-      done ? Kit.icon("ok", "mark") : el("span", { class: "mark", "aria-hidden": "true" }, String(number)),
+      done ? Icons.icon("ok", "mark") : el("span", { class: "mark", "aria-hidden": "true" }, String(number)),
       el("div", { class: "lines" },
         el("strong", null, title),
         done ? null : detail),
