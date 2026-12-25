@@ -77,6 +77,13 @@
   --text-small: 12px;
   --text-body: 14px;
   --text-title: 20px;
+  /* An icon is as large as `--icon`, that what holds it sets to one of these. */
+  --icon-small: 12px;
+  --icon-button: 14px;
+  --icon-normal: 16px;
+  --icon-large: 20px;
+  --icon-display: 28px;
+  --icon: var(--icon-normal);
   /* A button's text sits a little high, as in WinUI. */
   --button-padding: 5px var(--space-3) 6px;
   /* The height of what is clicked. */
@@ -296,17 +303,18 @@ select option { background: var(--menu); color: var(--text); }
 /* --- icons, tiles, labels -------------------------------------------------------------- */
 
 .glyph { display: inline-grid; place-items: center; line-height: 1; flex: none; }
-.glyph svg { width: 16px; height: 16px; display: block; }
+.glyph svg, .logo svg { display: block; width: var(--icon); height: var(--icon); }
+.logo { color: var(--brand); }
+.glyph .on, .logo .on { stroke: var(--on-color); }
 
 /* The tile: in place of a program's icon, until it arrives or when there is none. */
-.tile { width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.24); display: inline-grid; place-items: center; flex: none; background: var(--subtle); color: var(--quiet); }
+.tile { --icon: calc(var(--size) * 0.55); width: var(--size); height: var(--size); border-radius: calc(var(--size) * 0.24); display: inline-grid; place-items: center; flex: none; background: var(--subtle); color: var(--quiet); }
 .size-20 { --size: 20px; }
 .size-24 { --size: 24px; }
 .size-28 { --size: 28px; }
 .size-36 { --size: 36px; }
 .size-40 { --size: 40px; }
 .size-48 { --size: 48px; }
-.tile .glyph svg { width: calc(var(--size) * 0.55); height: calc(var(--size) * 0.55); }
 /* An agent without an icon (most run in a terminal): its initials, in a color of its own. */
 .tile.initials { background: var(--hue); color: var(--on-color); font-weight: 600; font-size: calc(var(--size) * 0.42); letter-spacing: -.02em; line-height: 1; }
 .hue-1 { --hue: var(--agent-1); }
@@ -397,6 +405,8 @@ html.mac .titlebar { display: block; position: fixed; top: 0; left: 0; right: 0;
 @media (forced-colors: active) {
   html body { background: Canvas !important; }
   .warning, .badge, .tile:not(.image), .segmented { outline: 1px solid; outline-offset: -1px; }
+  .logo { forced-color-adjust: none; }
+  .glyph .on { stroke: Canvas; }
   .dot, .scrollbar .thumb { background: CanvasText !important; }
   button:hover:not(:disabled, :focus-visible) { outline: 1px solid Highlight; outline-offset: -1px; }
   /* Without `none` the system lays its own background behind the text, and hides it. */

@@ -101,7 +101,7 @@ const Setup = (() => {
     const skills = data.skills || [];
     const shimLine = el("div", { class: "mono quiet ellipsis selectable shim", title: data.shim || "" },
       data.shim ? `Shim: ${data.shim}` : `Shim not found (${data.shim_name})`);
-    const headButton = (glyph, text, onclick, help) => el("button", { class: "small", title: help, onclick }, Kit.icon(glyph), text);
+    const headButton = (glyph, text, onclick, help) => el("button", { class: "small", title: help, onclick }, Icons.icon(glyph), text);
     const copySkill = skills.length || (!Clak.mac && data.cli)
       ? headButton("copy", "Copy the instructions", () => copy(skills[0]?.id || "skill:", "Copied"),
         "For agents without skills: paste it into their instructions file")

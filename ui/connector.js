@@ -37,7 +37,7 @@
   $("link").classList.toggle("hidden", !draft.from_link);
   $(draft.oauth ? "mode-oauth" : "mode-token").checked = true;
   $("reauth").checked = draft.reauth;
-  $("probe").append(E.glyph("test", null, 14), "Test connection");
+  $("probe").append(Icons.icon("test"), "Test connection");
 
   const oauth = () => $("mode-oauth").checked;
   const typedToken = () => $("token").value.trim();

@@ -151,7 +151,7 @@
       Kit.setting("bell", "Notifications", "Show program connections and changes to agent access.", Kit.toggle(data.notifications, "Notifications", setPreference("notifications"))),
       Kit.setting("speaker", "Sound for consent windows", null, Kit.toggle(data.consent_sound, "Sound for consent windows", setPreference("consent_sound"))),
       Kit.setting("speaker", "Sound when an agent connects", null, Kit.toggle(data.connection_sound, "Sound when an agent connects", setPreference("connection_sound"))),
-      Clak.mac ? null : el("div", { class: "setting" }, Kit.icon("options", "lead"),
+      Clak.mac ? null : el("div", { class: "setting" }, Icons.icon("options", "lead"),
         Kit.link("Windows notification settings", null, () => open("notifications"), "If Windows notifications are off, tray alerts don't show")));
 
   const hub = () => {
@@ -222,7 +222,7 @@
   const about = () => {
     const u = data.update || {};
     const error = u.checking ? null : checkError || u.error;
-    const logo = Kit.logo();
+    const logo = Icons.logo();
     const line = u.checking ? "Checking for updates…"
       : u.newer && u.checked ? `Checked ${when(u.checked)}`
       : error ? "Couldn't check for updates"

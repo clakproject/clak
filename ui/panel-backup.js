@@ -272,7 +272,7 @@ const Backup = (() => {
     if (r.stage === "done") {
       // As the list it came from, grouped the same way: what happened to each one.
       const result = (o) => el("div", { class: "import-row result-row", "data-id": `restored:${o.id}` },
-        Kit.icon(o.ok ? "ok" : "err", o.ok ? "done" : "failed"),
+        Icons.icon(o.ok ? "ok" : "err", o.ok ? "done" : "failed"),
         el("div", { class: "lines" },
           el("div", { class: "ed-title" }, el("strong", null, o.name || "(no name)")),
           el("div", { class: o.ok ? "quiet" : "danger" }, o.message)));

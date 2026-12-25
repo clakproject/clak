@@ -10,7 +10,7 @@
   let state = {};
   let update = null;
 
-  document.querySelector("header").prepend(Kit.logo());
+  document.querySelector("header").prepend(Icons.logo());
 
   const bySince = (a, b) => (a.since || 0) - (b.since || 0);
   const open = (tab) => invoke("open_panel", { tab });

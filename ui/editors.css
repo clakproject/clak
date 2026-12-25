@@ -2,9 +2,6 @@
    MenuFlyout, ContentDialog, TextBox with the accent line), on the Mac like AppKit (switch,
    menu, fields with the focus ring). The base variables are those of clak.css. */
 
-.ed-glyph { display: inline-grid; place-items: center; flex: none; }
-.ed-glyph svg { display: block; }
-
 /* ============================================================ the tab */
 /* The rest (cards, tiles, pills, bars, switches) belongs to panel.css. */
 
@@ -23,8 +20,8 @@
 .opening > .ellipsis { flex: 0 1 auto; }
 .opening .users { flex: none; max-width: 45%; min-width: 0; align-items: center; margin: 0 0 0 var(--space-1); font-size: var(--text-small); color: var(--quiet); }
 .opening .users .glyph { margin: 0; }
+.opening { --icon: var(--icon-small); }
 .opening > .chevron { color: var(--quiet); }
-.opening > .chevron svg { width: 9px; height: 9px; }
 .ed-card .idle { display: flex; gap: var(--space-2); padding: var(--space-half) 0; }
 .ed-card .idle .dot { margin-top: 5px; }
 .ed-card .health { padding-left: var(--space-4); }
@@ -32,8 +29,6 @@
 .ed-bars { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0 0 48px; }
 @media (max-width: 760px) { .ed-bars { margin-left: 0; } }
 .ed-bars > .bar { margin-bottom: 0; }
-.ed-button-glyph { font-size: var(--text-small); margin-right: var(--space-2); vertical-align: -1px; }
-.ed-button-glyph svg { width: 12px; height: 12px; display: inline-block; vertical-align: -1px; }
 
 /* The menu: WinUI MenuFlyout, NSMenu on the Mac. */
 .ed-menu {
@@ -107,10 +102,11 @@ fieldset { border: none; margin: 0; padding: 0; min-width: 0; }
 .ed-kind { margin: 0 0 var(--space-4); }
 .ed-check { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
 .ed-check.first { margin-top: 0; }
-.ed-dialog button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
+.ed-dialog button { --icon: var(--icon-small); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
 .ed-dialog .ed-foot button { display: block; }
 
 button.ed-icon {
+  --icon: var(--icon-button);
   width: var(--target); height: var(--target); min-height: 0; padding: 0; display: inline-grid; place-items: center;
   background: transparent; border-color: transparent; box-shadow: none;
 }
@@ -156,7 +152,7 @@ details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3
 .ed-segmented { display: grid; grid-template-columns: 1fr 1fr; margin-top: var(--space-4); }
 .ed-source { display: flex; gap: var(--space-1-half); }
 .ed-source button { flex: none; }
-.ed-source .ed-browse { width: 34px; padding: 0; }
+.ed-source .ed-browse { --icon: var(--icon-button); width: 34px; padding: 0; }
 .ed-source-result.err { color: var(--danger); }
 
 .ed-endpoints-head { display: flex; align-items: center; justify-content: space-between; margin: var(--space-half) 0 var(--space-3); }
@@ -184,7 +180,7 @@ details.ed-expander > div { padding: var(--space-1) var(--space-3) var(--space-3
 .ed-ep-path { font-family: var(--mono); font-size: var(--text-body); }
 .ed-ep-name { font-family: var(--mono); }
 .ed-ep button.ed-icon { width: 28px; height: 28px; }
-.ed-none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: var(--accent-ink); padding: var(--space-5); text-align: center; }
+.ed-none { --icon: var(--icon-display); position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); color: var(--accent-ink); padding: var(--space-5); text-align: center; }
 .ed-none strong { color: var(--text); font-size: var(--text-body); }
 .ed-none .quiet { max-width: 38ch; }
 .ed-skipped { margin-top: var(--space-2-half); }

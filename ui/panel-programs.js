@@ -50,8 +50,8 @@
     const agents = (state.grants || []).filter((g) => g.resource_id === r.id).map((g) => D.sessionOf(state, g)?.name).filter(Boolean);
     return el("button", { class: "opening", title: `${D.resourceTitle(r)}: origin and commands`, onclick: () => Panel.show(`programs:program:${r.id}`) },
       el("span", { class: "dot ok" }), el("span", { class: "ellipsis" }, text),
-      users ? el("span", { class: "users", title: `Used by ${users}` }, Kit.icon("people"), el("span", { class: "ellipsis" }, [...new Set(agents)].join(", "))) : null,
-      Kit.icon("chevron", "chevron"));
+      users ? el("span", { class: "users", title: `Used by ${users}` }, Icons.icon("people"), el("span", { class: "ellipsis" }, [...new Set(agents)].join(", "))) : null,
+      Icons.icon("chevron", "chevron"));
   };
 
   /// The card of a program, whatever its kind. `id` its icon and its commands ("app:<key>",
@@ -99,9 +99,9 @@
   /// reason on hover.
   const launch = (app, button) =>
     invoke("app_launch", { key: app.key }).catch((e) => {
-      button.replaceChildren(Kit.icon("warn"));
+      button.replaceChildren(Icons.icon("warn"));
       button.title = `Couldn't open: ${e}`;
-      setTimeout(() => { button.replaceChildren(Kit.icon("play")); button.title = `Open ${shown(app)}`; }, 3000);
+      setTimeout(() => { button.replaceChildren(Icons.icon("play")); button.title = `Open ${shown(app)}`; }, 3000);
     });
 
   const edit = (app) => {
@@ -403,7 +403,7 @@
 
     mount(section) {
       page = section;
-      add = el("button", { class: "accent", "aria-haspopup": "menu" }, E.buttonIcon("plus"), "Add");
+      add = el("button", { class: "accent", "aria-haspopup": "menu" }, Icons.icon("plus"), "Add");
       add.addEventListener("click", () => E.menu(add, [
         { label: "MCP server…", run: () => run("connector_open", { id: null, signIn: false }) },
         { label: "REST API…", run: () => run("api_open", { id: null, signIn: false }) },

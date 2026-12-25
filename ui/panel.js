@@ -63,14 +63,14 @@ const Panel = (() => {
     tabs.sort((a, b) => (a.order || 0) - (b.order || 0));
     const nav = document.getElementById("nav");
     const pages = document.getElementById("pages");
-    nav.append(Clak.el("div", { class: "brand" }, Kit.logo(), Clak.el("span", null, "Clak")));
+    nav.append(Clak.el("div", { class: "brand" }, Icons.logo(), Clak.el("span", null, "Clak")));
     for (const t of tabs) {
       t.badge = Clak.el("span", { class: "badge hidden" + (t.accent ? " accent" : "") });
       t.item = Clak.el("button", { class: "item", "aria-label": t.title, title: t.title, onclick: () => {
         if (current === t.id) t.home?.();
         show(t.id);
       } },
-        Kit.icon(t.icon, "icon"), Clak.el("span", { class: "label" }, t.title), t.badge);
+        Icons.icon(t.icon, "icon"), Clak.el("span", { class: "label" }, t.title), t.badge);
       nav.append(t.item);
       t.page = Clak.el("section", { class: "page hidden", id: "page-" + t.id, "aria-label": t.title });
       pages.append(t.page);

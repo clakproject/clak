@@ -97,7 +97,7 @@ const ProgramPage = (() => {
             Kit.tag(D.plural((r.tools || []).length, "command", "commands")),
             Kit.tag(`connected ${D.ago(r.since, now)}`)),
           naming ? nameEditor(r) : null,
-          el("div", { class: "users" }, Kit.icon("people"), el("span", null, D.users(state, r.id)))),
+          el("div", { class: "users" }, Icons.icon("people"), el("span", null, D.users(state, r.id)))),
         D.showable(r) ? el("button", { title: "Brings its window to the front", onclick: (e) => Kit.bringToFront(e.currentTarget, r.id) }, "Show") : null),
       r.status ? Kit.bar("warn", r.status) : null,
       Kit.section("Commands", { count: list?.length || undefined, right: approvals(r) }),
@@ -120,7 +120,7 @@ const ProgramPage = (() => {
     if (!kept) return null;
     const text = kept.to_review ? `Review ${D.plural(kept.to_review, "command", "commands")}` : `Approvals (${kept.approved})`;
     return el("button", { class: "small", title: "Which commands run without asking", onclick: () => go({ page: "commands", key: kept.key, title: kept.label }) },
-      Kit.icon("shield"), text);
+      Icons.icon("shield"), text);
   };
 
   // --- a program's commands, as the user decides about them ---------------------------

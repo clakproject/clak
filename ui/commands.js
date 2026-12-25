@@ -53,7 +53,7 @@ const Commands = (() => {
   const mark = (c) => {
     if (!c || c.missing_since) return null;
     const [state, glyph, label, help] = STATES.find(([s]) => s === effective(c));
-    return el("span", { class: `decided ${state}`, role: "img", "aria-label": label, title: help }, Kit.icon(glyph));
+    return el("span", { class: `decided ${state}`, role: "img", "aria-label": label, title: help }, Icons.icon(glyph));
   };
 
   /// Under a list with marks of what the commands do: whose word it is.
@@ -87,7 +87,7 @@ const Commands = (() => {
           class: state + (chosen ? " on" : ""), type: "button", role: "radio", "aria-checked": String(chosen), "aria-label": label, title,
           disabled: locked && !chosen,
           onclick: () => !same && !locked && send({ type: "command_state", key, name: c.name, state, digest: c.digest }),
-        }, Kit.icon(glyph));
+        }, Icons.icon(glyph));
       }));
   };
 
@@ -98,7 +98,7 @@ const Commands = (() => {
     const note = c.missing_since ? ["No longer offered", "off"] : NOTE[c.status];
     const changes = c.changes || [];
     const head = el("button", { class: "command-name", type: "button", "aria-expanded": String(open), title: "What it does" },
-      Kit.icon("chevron", "command-chevron"),
+      Icons.icon("chevron", "command-chevron"),
       el("span", { class: "mono strong ellipsis" }, c.name),
       note ? Kit.badge(note[0], note[1]) : null,
       Clak.effectMark(c.effect));

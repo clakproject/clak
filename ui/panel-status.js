@@ -85,7 +85,7 @@
         el("div", { class: "lines" },
           el("div", { class: "name" }, el("strong", { class: "big" }, D.sessionTitle(s)), Kit.tag(s.via === "mcp" ? "MCP" : "CLI")),
           el("div", { class: "quiet", title: D.sessionProcess(s) }, D.sessionDetail(s, now)),
-          s.cwd ? el("div", { class: "folder quiet", title: s.cwd }, Kit.icon("folder"), el("span", { class: "mono ellipsis" }, s.cwd)) : null,
+          s.cwd ? el("div", { class: "folder quiet", title: s.cwd }, Icons.icon("folder"), el("span", { class: "mono ellipsis" }, s.cwd)) : null,
           linked ? null : el("div", { class: "quiet" }, "No programs in use")),
         el("button", { class: "small bare ends", title: "Ends all its permissions", onclick: () => Panel.send({ type: "forget_session", session_id: s.id }) }, "Disconnect")),
       linked ? el("div", { class: "wires" }, grants.map((g) => grantRow(g, now)), blocks.map((b) => blockRow(b, now))) : null);
@@ -93,7 +93,7 @@
 
   /// One thing that waits for the user: a mark, what it is, and the button that settles it.
   const need = (tone, id, title, detail, button) =>
-    el("div", { class: "need", "data-id": `need:${id}` }, Kit.icon(tone === "accent" ? "info" : tone, tone),
+    el("div", { class: "need", "data-id": `need:${id}` }, Icons.icon(tone === "accent" ? "info" : tone, tone),
       el("div", { class: "lines" }, el("strong", null, title), detail ? el("div", { class: "quiet" }, detail) : null), button || null);
 
   const bypassNeed = (now) => {
@@ -159,10 +159,10 @@
     const kind = toneOf(c);
     const open = () => go({ page: "call", id: view.id, call: c.id });
     return el("tr", c.detail ? { class: "click", tabindex: "0", title: "What was sent and what came back", onclick: open, onkeydown: (e) => (e.key === "Enter" || e.key === " ") && open() } : null,
-      el("td", { class: "tone " + kind }, Kit.icon(kind === "warn" ? "minus" : kind)),
+      el("td", { class: "tone " + kind }, Icons.icon(kind === "warn" ? "minus" : kind)),
       el("td", { class: "quiet-text" }, D.when(c.at, now)), el("td", { class: "mono" }, c.tool),
       el("td", { class: "quiet-text right" }, D.duration(c.seconds)), el("td", { class: c.failed ? "danger" : "quiet-text" }, D.outcome(c.outcome)),
-      el("td", { class: "chevron" }, c.detail ? Kit.icon("chevron") : null));
+      el("td", { class: "chevron" }, c.detail ? Icons.icon("chevron") : null));
   };
 
   // --- one call: what the agent sent, what came back ----------------------------------
@@ -214,7 +214,7 @@
         return block(json || item.text, !!json);
       }
       if (item?.type === "image" || item?.type === "audio") {
-        return el("div", { class: "payload media quiet" }, Kit.icon("program"),
+        return el("div", { class: "payload media quiet" }, Icons.icon("program"),
           `${item.type === "image" ? "Image" : "Audio"} · ${item.mimeType || "unknown type"} · ${item.data || ""}`);
       }
       return block(JSON.stringify(item, null, 2), true);
@@ -245,7 +245,7 @@
     return [
       ...head,
       el("div", { class: "card hero call-hero" },
-        Kit.icon(kind === "warn" ? "minus" : kind, `outcome tone ${kind}`),
+        Icons.icon(kind === "warn" ? "minus" : kind, `outcome tone ${kind}`),
         el("div", { class: "lines" },
           el("div", null, el("strong", { class: failed ? "danger" : "" }, D.outcome(c.outcome).replace(/^./, (x) => x.toUpperCase())), el("span", { class: "quiet" }, ` · ${D.duration(c.seconds)}`)),
           el("div", { class: "quiet" }, `${D.when(c.at, now)} · ${D.ago(c.at, now)}${g ? ` · by ${D.agentOf(state, g)}` : ""}`))),
@@ -295,7 +295,7 @@
         ? el("div", { class: "columns" },
           el("div", null, Kit.section("Most used"), el("div", { class: "card" }, bars(mostUsed, false))),
           el("div", null, Kit.section("Most errors"),
-            el("div", { class: "card" }, mostFailing.length ? bars(mostFailing, true) : el("div", { class: "no-errors" }, Kit.icon("ok"), el("span", null, "No errors")))))
+            el("div", { class: "card" }, mostFailing.length ? bars(mostFailing, true) : el("div", { class: "no-errors" }, Icons.icon("ok"), el("span", null, "No errors")))))
         : null,
       calls.length ? Kit.section("Calls", { count: calls.length }) : null,
       calls.length
@@ -318,7 +318,7 @@
     const bypass = on ? D.bypass(state) : null;
     footer.classList.toggle("bypass", !!bypass);
     footer.title = bypass ? `Permissions bypassed for ${bypass.who} · ${bypass.left} · Open settings` : on ? `Hub settings · PID ${state.broker.pid}` : "Hub settings";
-    Kit.replace(footer, bypass ? Kit.icon("warn") : el("span", { class: "dot " + (on ? "ok" : "err") }),
+    Kit.replace(footer, bypass ? Icons.icon("warn") : el("span", { class: "dot " + (on ? "ok" : "err") }),
       el("div", { class: "lines" }, el("strong", null, bypass ? "Bypass on" : on ? "Hub running" : "Hub not running"),
         bypass ? el("span", { class: "quiet ellipsis" }, bypass.who.replace(/^./, (c) => c.toUpperCase())) : null,
         el("span", { class: "quiet ellipsis" }, bypass ? bypass.left : on ? (hosting() ? "On this computer" : "In a separate process") : "Reopen to start it")));
