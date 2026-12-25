@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { untrack } from "svelte";
   import Empty from "../lib/components/Empty.svelte";
   import PageTitle from "../lib/components/PageTitle.svelte";
   import Section from "../lib/components/Section.svelte";
   import { ago } from "../lib/describe.ts";
   import type { Broker } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import AgentCard from "./AgentCard.svelte";
   import BlockRow from "./BlockRow.svelte";
   import FirstRun from "./FirstRun.svelte";
@@ -18,15 +16,14 @@
 
   const sessions = $derived([...hub.state.sessions].sort((a, b) => a.since - b.since));
   const loose = $derived(hub.state.blocks.filter((b) => !b.session_id));
-  const started = $derived(`Started ${ago(broker.since, clock.status)}` + (broker.can_ask || broker.bypass ? "" : " · no new permissions")
+  const started = $derived(`Started ${ago(broker.since, hub.now)}` + (broker.can_ask || broker.bypass ? "" : " · no new permissions")
     + (hub.readonly ? " · separate process" : ""));
 
-  // Only the hub here says what the user has done. Read the log with each state and clock tick.
+  // Only the hub here says what the user has done.
   let hidden = $state(false);
   const steps = $derived.by(() => {
     if (hub.readonly || hidden) return "over";
-    clock.status;
-    return progress(previousSteps(), hub.state, untrack(() => hub.log));
+    return progress(previousSteps(), hub.state, hub.log);
   });
   $effect(() => {
     if (!hub.readonly) remember(steps);

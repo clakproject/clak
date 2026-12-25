@@ -4,7 +4,6 @@
   import Icon from "../lib/components/Icon.svelte";
   import * as D from "../lib/describe.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { plural } from "../lib/names.ts";
   import type { Show } from "./routes.ts";
 
@@ -13,7 +12,7 @@
   const pending = $derived(hub.state.pending);
   const attention = $derived(D.attention(hub.state));
   const review = $derived(hub.state.commands.filter((p) => p.to_review > 0));
-  const bypass = $derived(D.bypass(hub.state, clock.status));
+  const bypass = $derived(D.bypass(hub.state, hub.now));
   const edit = (n: D.Attention) => invoke(n.kind === "mcp" ? "connector_open" : "api_open", { id: n.id, signIn: n.signIn }).catch(() => {});
 </script>
 

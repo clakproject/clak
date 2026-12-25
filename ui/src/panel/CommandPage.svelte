@@ -9,19 +9,12 @@
   import { EFFECTS } from "../lib/effects.ts";
   import type { Resource } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import TryCommand from "./TryCommand.svelte";
 
   let { resource, tool }: { resource: Resource; tool: D.Tool } = $props();
 
   const line = $derived(D.usage(resource.name, tool));
   let expanded = $state(false);
-  $effect.pre(() => {
-    void hub.state;
-    void clock.programs;
-    void tool;
-    expanded = false;
-  });
 </script>
 
 {#if tool.effect}

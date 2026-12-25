@@ -1,5 +1,4 @@
 import { hub } from "../lib/hub.svelte.ts";
-import { clock } from "./clock.svelte.ts";
 import { replyFor } from "./reply.svelte.ts";
 
 /// The connected program and the review page both ask for a fresh list on entry, then
@@ -15,5 +14,5 @@ export function commandList(key: () => string | undefined) {
     asked = seen;
     hub.send({ type: "commands", key: program });
   });
-  return replyFor(() => hub.replies.commands, (reply) => reply.key === program, () => void clock.programs);
+  return replyFor(() => hub.replies.commands, (reply) => reply.key === program);
 }

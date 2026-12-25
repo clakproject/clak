@@ -5,14 +5,13 @@
   import Setting from "../lib/components/Setting.svelte";
   import { bypass, sessionTitle } from "../lib/describe.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { when } from "./settings-time.ts";
 
   let draft = $state<{ session: string; mode: "hour" | "until_quit" }>();
   let error = $state("");
   let busy = $state(false);
   let card: HTMLDivElement;
-  const active = $derived(bypass(hub.state, clock.settings));
+  const active = $derived(bypass(hub.state, hub.now));
   const readonly = $derived(hub.readonly || !hub.state.broker);
   const only = "Only the process that runs the hub can change this.";
   const detail = $derived(active

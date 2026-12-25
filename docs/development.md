@@ -86,7 +86,7 @@ folder of its own (`ui/src/command/`). What the windows share is in `ui/src/lib/
 | `hub.svelte.ts` | The hub's state, log and replies, kept up to date |
 | `describe.ts`, `names.ts`, `effects.ts` | The sentences, the initials, what a command's effect says |
 | `icons.ts`, `app-icons.svelte.ts` | The drawn icons, and the programs' real ones |
-| `motion.ts`, `scrollbars.ts`, `clipboard.ts` | What works on the page's elements directly |
+| `motion.ts`, `scrollbars.ts`, `focus.ts`, `clipboard.ts` | What works on the page's elements directly |
 | `double-click.ts` | The second click of a double click does nothing on a button that has just taken the place of the first |
 | `window.ts` | What every window does at its start |
 | `components/` | The parts that more than one place draws |

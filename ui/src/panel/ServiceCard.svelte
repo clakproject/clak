@@ -9,7 +9,6 @@
   import type { Api, Connector, Resource } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
   import { cliFrom } from "../lib/names.ts";
-  import { clock } from "./clock.svelte.ts";
   import type { MenuItem } from "./Menu.svelte";
   import MoreButton from "./MoreButton.svelte";
   import ProgramCard from "./ProgramCard.svelte";
@@ -81,7 +80,7 @@
 
 <ProgramCard id={item.id} {cache} name={item.name} command={item.cli || item.command || cliFrom(item.name)}
   where={api ? api.base_url : stdio ? server?.launch ?? "" : server!.url} {connected}
-  status={api ? D.apiState(api) : D.connectorState(server!, clock.programs)} {tone} off={!item.enabled} {show}
+  status={api ? D.apiState(api) : D.connectorState(server!, hub.now)} {tone} off={!item.enabled} {show}
   actions={hub.readonly ? undefined : actions} bars={retry || problem || (api && signIn) || clear ? bars : undefined}>
   {#snippet tile()}<Tile {icon} size={36} source={cache} />{/snippet}
   {#snippet badge()}{#if tone !== "ok" && word}<Badge text={word} tone={tone || "off"} />{/if}{/snippet}

@@ -9,7 +9,7 @@
   import BackupForm from "./BackupForm.svelte";
   import Restore from "./Restore.svelte";
   import type { Change, Edit } from "./backup.ts";
-  import { keepFocus } from "./focus.ts";
+  import { keepFocus } from "../lib/focus.ts";
   import { settings } from "./settings.svelte.ts";
   import { when } from "./settings-time.ts";
 

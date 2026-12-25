@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { tick } from "svelte";
   import { invoke } from "../lib/backend.ts";
   import BringToFront from "../lib/components/BringToFront.svelte";
   import ClickRow from "../lib/components/ClickRow.svelte";
@@ -19,14 +19,14 @@
   import Section from "../lib/components/Section.svelte";
   import Tag from "../lib/components/Tag.svelte";
   import * as D from "../lib/describe.ts";
-  import type { Resource, ToolsReply } from "../lib/hub-data.ts";
+  import type { Resource } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { plural } from "../lib/names.ts";
   import CommandPage from "./CommandPage.svelte";
   import EffectNote from "./EffectNote.svelte";
   import { commandList } from "./command-list.svelte.ts";
   import { effective, states } from "./commands.ts";
+  import { replyFor } from "./reply.svelte.ts";
   import type { ProgramView } from "./routes.ts";
 
   interface Props {
@@ -45,16 +45,9 @@
     if (version) hub.send({ type: "describe", resource_id: id });
   });
 
-  // Keep the current fields while a new description is on its way. A late reply for an
-  // older list must not put its description and Run button back.
-  const before = untrack(() => hub.replies.tools);
-  let reply = $state.raw<ToolsReply>();
-  $effect.pre(() => {
-    const next = hub.replies.tools;
-    if (!next || next === before || next.resource_id !== id) return;
-    if (resource?.tools_version !== undefined && next.tools_version !== resource.tools_version) return;
-    reply = next;
-  });
+  // The fields stay while a new description is on its way.
+  const described = replyFor(() => hub.replies.tools, (reply) => reply.resource_id === id);
+  const reply = $derived(described());
   const list = $derived(reply ? D.tools(reply) : null);
 
   const answer = commandList(() => view.page === "program" ? kept?.key : undefined);
@@ -124,7 +117,7 @@
             <IconButton icon="edit" label="Name it for the agents: a suffix of your own instead of -2" onclick={() => edit(r)} />
           {/if}
           <Tag text={plural(r.tools.length, "command", "commands")} />
-          <Tag text={`connected ${D.ago(r.since, clock.programs)}`} />
+          <Tag text={`connected ${D.ago(r.since, hub.now)}`} />
         </div>
         {#if naming?.id === r.id}
           <div class="naming">
@@ -144,7 +137,7 @@
         {/if}
         <div class="users"><Icon name="people" /><span>{D.users(hub.state, r.id)}</span></div>
       </div>
-      {#if D.showable(r)}<BringToFront id={r.id} reset={[r, hub.mode, clock.programs, list, decided]} text="Show" title="Brings its window to the front" />{/if}
+      {#if D.showable(r)}<BringToFront id={r.id} text="Show" title="Brings its window to the front" />{/if}
     </div>
     {#if r.status}<Notice tone="warn">{r.status}</Notice>{/if}
     {#snippet approvals()}

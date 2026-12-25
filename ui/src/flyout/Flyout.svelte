@@ -15,6 +15,7 @@
   import Tile from "../lib/components/Tile.svelte";
   import * as D from "../lib/describe.ts";
   import type { Grant, Session } from "../lib/hub-data.ts";
+  import { keepFocus } from "../lib/focus.ts";
   import { hub } from "../lib/hub.svelte.ts";
   import { arrivals } from "../lib/motion.ts";
   import { plural } from "../lib/names.ts";
@@ -62,10 +63,7 @@
   // A row that changes place is moved, and the focus in it is lost on the way: back to it.
   $effect.pre(() => {
     void hub.state;
-    const had = document.activeElement;
-    void tick().then(() => {
-      if (document.activeElement === document.body && had instanceof HTMLElement && had.isConnected) had.focus({ preventScroll: true });
-    });
+    void keepFocus(document.body);
   });
 
   // The window takes the height of the content: the body, plus what the list hides when it is

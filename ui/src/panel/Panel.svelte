@@ -12,8 +12,7 @@
   import Programs from "./Programs.svelte";
   import Settings from "./Settings.svelte";
   import Status from "./Status.svelte";
-  import { startClock } from "./clock.svelte.ts";
-  import { keepFocus, keepScroll } from "./focus.ts";
+  import { keepFocus, keepScroll } from "../lib/focus.ts";
   import { programsOf } from "./programs.ts";
   import { destination, tabs, type Tab } from "./routes.ts";
 
@@ -24,7 +23,11 @@
   let log = $state<Log>();
   let settings = $state<Settings>();
 
-  startClock(() => current);
+  // "5 min ago" moves on even when the hub is silent.
+  $effect(() => {
+    const ticks = setInterval(() => hub.tick(), 15000);
+    return () => clearInterval(ticks);
+  });
   const entries = $derived(programsOf(hub.state));
   const needs = $derived(attention(hub.state));
   const counts = $derived({ status: hub.state.pending.length, programs: entries.length, log: 0, settings: 0 });

@@ -16,7 +16,6 @@
   import { EFFECTS } from "../lib/effects.ts";
   import type { CommandState, HubRequest, KeptCommand } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { effective, states } from "./commands.ts";
 
   let { program, command, send }: { program: string; command: KeptCommand; send: (message: HubRequest) => void } = $props();
@@ -80,7 +79,7 @@
     {/if}
     {#if command.approved}
       {@const word = command.status === "approved" ? "Approved" : "Last approved"}
-      <div class="quiet">{`${word} ${ago(command.approved.at, clock.programs)} ${approvedBy[command.approved.how] || ""}`.trim()}</div>
+      <div class="quiet">{`${word} ${ago(command.approved.at, hub.now)} ${approvedBy[command.approved.how] || ""}`.trim()}</div>
     {/if}
   </div>
 </div>

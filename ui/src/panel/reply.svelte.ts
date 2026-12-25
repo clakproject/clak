@@ -1,20 +1,13 @@
 import { untrack } from "svelte";
-import { hub } from "../lib/hub.svelte.ts";
 
-/// Each visit asks anew. A late reply for another page doesn't interrupt what's on
-/// screen. On the next state or clock tick the hub's latest answer is checked again.
-export function replyFor<T>(read: () => T | undefined, matches: (reply: T) => boolean, refresh: () => void) {
-  const before = read();
-  const latest = $derived(read());
+/// The hub's latest answer to what a page asks for, from this visit on. The one on screen stays
+/// until there is another for the same thing: `matches` says which are.
+export function replyFor<T>(read: () => T | undefined, matches: (reply: T) => boolean): () => T | undefined {
+  const before = untrack(read);
   let reply = $state.raw<T>();
   $effect.pre(() => {
-    void hub.state;
-    void hub.mode;
-    refresh();
-    reply = untrack(read);
+    const next = read();
+    if (next && next !== before && matches(next)) reply = next;
   });
-  $effect.pre(() => {
-    if (latest && matches(latest)) reply = latest;
-  });
-  return () => reply && reply !== before && matches(reply) ? reply : undefined;
+  return () => (reply && matches(reply) ? reply : undefined);
 }

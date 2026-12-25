@@ -6,8 +6,7 @@
   import Call from "./Call.svelte";
   import History from "./History.svelte";
   import Overview from "./Overview.svelte";
-  import { clock } from "./clock.svelte.ts";
-  import { keepFocus } from "./focus.ts";
+  import { keepFocus } from "../lib/focus.ts";
   import { statusView, type Show, type StatusView, type Tab } from "./routes.ts";
 
   let { page, current, show }: { page?: HTMLElement; current?: Tab; show: Show } = $props();
@@ -17,7 +16,6 @@
   const broker = $derived(!hub.state.offline && hub.state.broker);
 
   function go(next: StatusView) {
-    clock.status = Date.now();
     void keepFocus(page);
     view = next;
     if (page) {

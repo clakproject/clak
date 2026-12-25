@@ -10,7 +10,6 @@
   import * as D from "../lib/describe.ts";
   import type { Grant, Resource, Session } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { plural } from "../lib/names.ts";
   import BlockRow from "./BlockRow.svelte";
   import type { StatusView } from "./routes.ts";
@@ -20,7 +19,7 @@
   const grants = $derived(hub.state.grants.filter((g) => g.session_id === session.id).sort((a, b) => a.since - b.since));
   const blocks = $derived(hub.state.blocks.filter((b) => b.session_id === session.id));
   const linked = $derived(grants.length + blocks.length > 0);
-  const bypass = $derived(D.bypass(hub.state, clock.status));
+  const bypass = $derived(D.bypass(hub.state, hub.now));
 
   function scope(grant: Grant, resource?: Resource) {
     if (bypass?.covers(session.id, resource)) return "permissions bypassed";
@@ -33,7 +32,7 @@
     <AgentTile {session} size={36} />
     <div class="lines">
       <div class="name"><strong class="big">{D.sessionTitle(session)}</strong><Tag text={session.via === "mcp" ? "MCP" : "CLI"} /></div>
-      <div class="quiet" title={D.sessionProcess(session)}>{D.sessionDetail(session, clock.status)}</div>
+      <div class="quiet" title={D.sessionProcess(session)}>{D.sessionDetail(session, hub.now)}</div>
       {#if session.cwd}
         <div class="folder quiet" title={session.cwd}><Icon name="folder" /><span class="mono ellipsis">{session.cwd}</span></div>
       {/if}
@@ -46,19 +45,19 @@
       {#each grants as grant (grant.id)}
         {@const resource = D.resourceOf(hub.state, grant.resource_id)}
         {@const title = resource ? D.resourceTitle(resource) : grant.resource_id}
-        <div class={["grant wire", { live: D.recent(grant, clock.status) }]} data-id={grant.id}>
+        <div class={["grant wire", { live: D.recent(grant, hub.now) }]} data-id={grant.id}>
           <button class="plain click-row" title="Calls and statistics" aria-label={title} onclick={() => go({ page: "history", id: grant.id })}>
             <span class="row-body">
               <ProgramTile state={hub.state} {resource} size={24} />
               <span class="lines">
                 <ProgramName {resource} fallback={grant.resource_id} />
-                <span class="quiet" title={D.grantDetail(grant, clock.status)}>{D.grantBrief(grant, clock.status)} · {scope(grant, resource)}</span>
+                <span class="quiet" title={D.grantDetail(grant, hub.now)}>{D.grantBrief(grant, hub.now)} · {scope(grant, resource)}</span>
               </span>
               {#if grant.errors > 0}<Badge text={plural(grant.errors, "error", "errors")} tone="err" />{/if}
             </span>
           </button>
           {#if resource && D.showable(resource)}
-            <BringToFront id={resource.id} reset={[grant, hub.mode, clock.status]} title={`Brings ${title} to the front`} />
+            <BringToFront id={resource.id} title={`Brings ${title} to the front`} />
           {/if}
           <button class="small bare ends" title={`Ends the permission to use ${title}`} onclick={() => hub.send({ type: "revoke", grant_id: grant.id })}>Revoke</button>
         </div>

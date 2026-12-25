@@ -22,8 +22,7 @@
   import { openMenu } from "./Menu.svelte";
   import ProgramPage from "./ProgramPage.svelte";
   import ServiceCard from "./ServiceCard.svelte";
-  import { clock } from "./clock.svelte.ts";
-  import { keepFocus } from "./focus.ts";
+  import { keepFocus } from "../lib/focus.ts";
   import type { Program } from "./programs.ts";
   import { programView, type Filter, type ProgramView, type Show, type Tab } from "./routes.ts";
 
@@ -92,12 +91,10 @@
   function select(kind: Filter) {
     view = undefined;
     filter = kind;
-    clock.programs = Date.now();
     if (page) page.scrollTop = 0;
   }
 
   function go(next: ProgramView) {
-    clock.programs = Date.now();
     if (view) void keepFocus(detail);
     else {
       scrolled = page?.scrollTop ?? 0;
@@ -114,7 +111,6 @@
   export async function home() {
     if (!view) return;
     view = undefined;
-    clock.programs = Date.now();
     await tick();
     enterPage(list);
     if (page) page.scrollTop = scrolled;

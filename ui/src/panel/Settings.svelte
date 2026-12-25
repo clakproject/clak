@@ -8,7 +8,7 @@
   import Configuration from "./Configuration.svelte";
   import General from "./General.svelte";
   import Setup from "./Setup.svelte";
-  import { keepFocus, keepScroll } from "./focus.ts";
+  import { keepFocus, keepScroll } from "../lib/focus.ts";
   import type { Tab } from "./routes.ts";
   import { settings } from "./settings.svelte.ts";
   import { setup } from "./setup.svelte.ts";

@@ -8,7 +8,6 @@
   import * as D from "../lib/describe.ts";
   import type { AllowedApp, Resource } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { cliFrom, runtime } from "../lib/names.ts";
   import AppEditor, { type AppDraft } from "./AppEditor.svelte";
   import MoreButton from "./MoreButton.svelte";
@@ -24,12 +23,7 @@
   }
   let { entry, show, edit, draft = $bindable() }: Props = $props();
 
-  let problem = $derived.by(() => {
-    void entry;
-    void hub.mode;
-    void clock.programs;
-    return "";
-  });
+  let problem = $state("");
 
   async function launch(app: AllowedApp) {
     try {
@@ -55,7 +49,7 @@
   {@const app = entry.app}
   {@const name = app.label || app.name}
   {@const command = app.command || entry.connected[0]?.base || cliFrom(name)}
-  {@const more = [app.label ? `Its own name: ${app.name}` : null, `Allowed ${D.ago(app.since, clock.programs)}`,
+  {@const more = [app.label ? `Its own name: ${app.name}` : null, `Allowed ${D.ago(app.since, hub.now)}`,
     app.signer ? null : "this version of the file only"].filter(Boolean).join(" · ")}
   <ProgramCard id={app.key} cache={`app:${app.key}`} {name} {command} where={app.exe} connected={entry.connected} {more} {show}>
     {#snippet tile()}<Tile icon="program" size={36} source={app.exe} />{/snippet}

@@ -1,7 +1,6 @@
 import { tick } from "svelte";
 import type { BackupStatus, Preference, SettingsStatus, UpdateProgress } from "../lib/app-data.ts";
 import { invoke, listen } from "../lib/backend.ts";
-import { clock } from "./clock.svelte.ts";
 
 /// What the app says about itself. Refresh on opening Settings and on returning to the
 /// window: Login Items and Task Manager can change things behind our back.
@@ -28,7 +27,6 @@ class Settings {
     } catch (e) {
       this.message = String(e);
     }
-    clock.settings = Date.now();
     await tick();
     this.secrets = await invoke("config_secrets_in_commands").catch(() => []) ?? [];
     await tick();

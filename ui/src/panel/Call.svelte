@@ -9,7 +9,6 @@
   import Section from "../lib/components/Section.svelte";
   import * as D from "../lib/describe.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { argument, contents, payload, toneOf } from "./calls.ts";
   import { replyFor } from "./reply.svelte.ts";
   import type { StatusView } from "./routes.ts";
@@ -27,7 +26,7 @@
   const title = $derived(resource ? D.resourceTitle(resource) : "Permission");
   const history = () => go({ page: "history", id });
 
-  const answer = replyFor(() => hub.replies.call, (reply) => reply.call_id === call, () => clock.status);
+  const answer = replyFor(() => hub.replies.call, (reply) => reply.call_id === call);
   onMount(() => hub.send({ type: "call", grant_id: id, call_id: call }));
   const data = $derived(answer());
 </script>
@@ -53,7 +52,7 @@
     <Icon name={kind === "warn" ? "minus" : kind} class={`outcome tone ${kind}`} />
     <div class="lines">
       <div><strong class:danger={failed}>{D.outcome(data.outcome).replace(/^./, (c) => c.toUpperCase())}</strong><span class="quiet">{" · " + D.duration(data.seconds)}</span></div>
-      <div class="quiet">{D.when(data.at, clock.status)} · {D.ago(data.at, clock.status)}{grant ? ` · by ${D.agentOf(hub.state, grant)}` : ""}</div>
+      <div class="quiet">{D.when(data.at, hub.now)} · {D.ago(data.at, hub.now)}{grant ? ` · by ${D.agentOf(hub.state, grant)}` : ""}</div>
     </div>
   </div>
   {#if !data.kept}

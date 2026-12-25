@@ -5,7 +5,6 @@
   import * as D from "../lib/describe.ts";
   import type { Resource } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { plural } from "../lib/names.ts";
   import type { Show } from "./routes.ts";
 
@@ -34,7 +33,7 @@
 
   function opening(r: Resource) {
     return [D.nameParts(r).what, r.name === command ? null : `clak ${r.name}`, plural(r.tools.length, "command", "commands"),
-      r.status || `connected ${D.ago(r.since, clock.programs)}`].filter(Boolean).join(" · ");
+      r.status || `connected ${D.ago(r.since, hub.now)}`].filter(Boolean).join(" · ");
   }
 
   function agents(id: string) {
@@ -53,7 +52,7 @@
       <div class="mono quiet ellipsis selectable" title={where}>{where}</div>
       {#each connected as r (r.id)}
         {@const users = D.users(hub.state, r.id, "")}
-        {@const health = D.health(hub.state, r.id, clock.programs)}
+        {@const health = D.health(hub.state, r.id, hub.now)}
         <button class="plain opening" title={`${D.resourceTitle(r)}: origin and commands`} onclick={() => show(`programs:program:${r.id}`)}>
           <span class="dot ok"></span><span class="ellipsis">{status ?? opening(r)}</span>
           {#if users}<span class="users" title={`Used by ${users}`}><Icon name="people" /><span class="ellipsis">{agents(r.id)}</span></span>{/if}

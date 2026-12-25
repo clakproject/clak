@@ -3,7 +3,6 @@
   import { ago } from "../lib/describe.ts";
   import type { Block } from "../lib/hub-data.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
 
   let { block }: { block: Block } = $props();
 </script>
@@ -13,7 +12,7 @@
     <Tile icon="deny" size={24} />
     <span class="lines">
       <strong class="ellipsis">{block.program}</strong>
-      <span class="quiet ellipsis">Blocked {ago(block.since, clock.status)}{block.session_id ? "" : ` for ${block.agent} (pid ${block.pid})`}</span>
+      <span class="quiet ellipsis">Blocked {ago(block.since, hub.now)}{block.session_id ? "" : ` for ${block.agent} (pid ${block.pid})`}</span>
     </span>
   </span>
   {#if !hub.readonly}

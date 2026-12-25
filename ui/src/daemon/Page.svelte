@@ -4,6 +4,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
+  import { keepFocus } from "../lib/focus.ts";
   import type { CommandsReply } from "../lib/hub-data.ts";
   import type { Answer, Outcome } from "../lib/question/answer.ts";
   import QuestionCard from "./QuestionCard.svelte";
@@ -46,10 +47,7 @@
   // on the way: back to it.
   $effect.pre(() => {
     void programs;
-    const had = document.activeElement;
-    void tick().then(() => {
-      if (document.activeElement === document.body && had instanceof HTMLElement && had.isConnected) had.focus({ preventScroll: true });
-    });
+    void keepFocus(document.body);
   });
 
   /// Counts the sessions, and the requests for the state. A late reply isn't news: of a session

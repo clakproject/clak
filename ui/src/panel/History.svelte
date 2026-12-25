@@ -8,7 +8,6 @@
   import Tag from "../lib/components/Tag.svelte";
   import * as D from "../lib/describe.ts";
   import { hub } from "../lib/hub.svelte.ts";
-  import { clock } from "./clock.svelte.ts";
   import { toneOf } from "./calls.ts";
   import { replyFor } from "./reply.svelte.ts";
   import type { Show, StatusView } from "./routes.ts";
@@ -33,7 +32,7 @@
   });
 
   // Each visit needs a fresh answer, then one whenever a call starts or finishes.
-  const answer = replyFor(() => hub.replies.history, (reply) => reply.grant_id === id, () => clock.status);
+  const answer = replyFor(() => hub.replies.history, (reply) => reply.grant_id === id);
   const counts = $derived(grant && `${grant.calls}|${grant.finished}|${grant.errors}`);
   let asked: string | undefined;
   $effect(() => {
@@ -49,12 +48,6 @@
   const spent = $derived(usage.reduce((n, u) => n + u.seconds, 0));
   const failing = $derived(D.mostFailing(usage));
   let expanded = $state(false);
-  $effect.pre(() => {
-    void hub.state;
-    void clock.status;
-    void data;
-    expanded = false;
-  });
 </script>
 
 {#snippet stat(value: number | string, label: string, err = false)}
@@ -76,7 +69,7 @@
   <ProgramTile state={hub.state} {resource} size={48} />
   <div class="lines">
     <div>Used by <strong>{agent}</strong></div>
-    <div class="quiet">{grant ? D.grantDetail(grant, clock.status) : ""}</div>
+    <div class="quiet">{grant ? D.grantDetail(grant, hub.now) : ""}</div>
   </div>
   <div class="actions">
     {#if resource}
@@ -127,7 +120,7 @@
           <tr class:click={c.detail} tabindex={c.detail ? 0 : undefined} title={c.detail ? "What was sent and what came back" : undefined}
             onclick={c.detail ? open : undefined} onkeydown={c.detail ? (e) => (e.key === "Enter" || e.key === " ") && open() : undefined}>
             <td class={["tone", kind]}><Icon name={kind === "warn" ? "minus" : kind} /></td>
-            <td class="quiet-text">{D.when(c.at, clock.status)}</td>
+            <td class="quiet-text">{D.when(c.at, hub.now)}</td>
             <td class="mono">{c.tool}</td>
             <td class="quiet-text right">{D.duration(c.seconds)}</td>
             <td class={D.failed(c.outcome) ? "danger" : "quiet-text"}>{D.outcome(c.outcome)}</td>

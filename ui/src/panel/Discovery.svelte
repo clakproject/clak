@@ -7,7 +7,6 @@
   import { hub } from "../lib/hub.svelte.ts";
   import { plural } from "../lib/names.ts";
   import FoundServer from "./FoundServer.svelte";
-  import { clock } from "./clock.svelte.ts";
   import { choose, distinct, entries, markAdded, target } from "./discovery.ts";
 
   let { reviewing = $bindable() }: { reviewing: boolean } = $props();
@@ -30,7 +29,6 @@
     const step = new Scan();
     scan = step;
     reviewing = review;
-    clock.programs = Date.now();
     try {
       step.found = distinct(await invoke("connector_import_list") ?? []);
     } catch (e) {
