@@ -16,6 +16,7 @@ So the entries are grouped by `X.Y`:
 
 ### Added
 
+- Clak Mobile's remote MCP server advertises its icon to clients using either MCP protocol version.
 - **Clak for Android**, a preview, is in the releases as an APK. It looks for updates every hour
   and installs them from **Settings**, or by itself if you turn that on. For most commands, a
   question's notification also has **Allow once**, so the app in use stays on screen.

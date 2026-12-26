@@ -3,6 +3,7 @@
 
 use crate::render::{self, Style, Which};
 use crate::util::{Object, flag, object_of, str_of};
+use base64::Engine as _;
 use serde_json::{Value, json};
 
 pub(crate) const SERVER_NAME: &str = "clak";
@@ -82,6 +83,21 @@ pub enum Incoming {
 }
 
 impl Server {
+    /// Who the server is, in the first reply only: the icon would weigh on every other one.
+    fn introduction(&self) -> Value {
+        let mut info = server_info();
+        if self.place == Place::Phone {
+            let icon = base64::engine::general_purpose::STANDARD
+                .encode(include_bytes!("../../clak-app/icons/icon.svg"));
+            info["icons"] = json!([{
+                "src": format!("data:image/svg+xml;base64,{icon}"),
+                "mimeType": "image/svg+xml",
+                "sizes": ["any"],
+            }]);
+        }
+        info
+    }
+
     pub fn read(&self, message: &Object) -> Incoming {
         // A response: this server never asks the client anything.
         let Some(method) = str_of(message, "method") else {
@@ -99,7 +115,7 @@ impl Server {
                 let result = object(json!({
                     "protocolVersion": asked,
                     "capabilities": capabilities(),
-                    "serverInfo": server_info(),
+                    "serverInfo": self.introduction(),
                     "instructions": instructions(self.place),
                 }));
                 return Incoming::Reply(called(id, result, false));
@@ -109,6 +125,7 @@ impl Server {
                     "capabilities": capabilities(),
                     "instructions": instructions(self.place),
                     "supportedVersions": [MODERN],
+                    "_meta": {META_SERVER: self.introduction()},
                 }));
                 return Incoming::Reply(called(id, result, true));
             }
@@ -174,7 +191,9 @@ fn envelope(mut result: Object, modern: bool) -> Object {
     result
         .entry("resultType")
         .or_insert_with(|| "complete".into());
-    result.insert("_meta".into(), json!({META_SERVER: server_info()}));
+    result
+        .entry("_meta")
+        .or_insert_with(|| json!({META_SERVER: server_info()}));
     result
 }
 
@@ -353,6 +372,21 @@ pub fn answer(parameters: &Object, response: &Object) -> Object {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_phone_introduction_has_an_icon() {
+        let computer = Server {
+            place: Place::Computer,
+        }
+        .introduction();
+        let phone = Server {
+            place: Place::Phone,
+        }
+        .introduction();
+
+        assert!(computer.get("icons").is_none());
+        assert_eq!(phone["icons"][0]["mimeType"], "image/svg+xml");
+    }
 
     #[test]
     fn a_command_that_returns_nothing_says_so() {

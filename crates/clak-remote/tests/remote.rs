@@ -320,6 +320,32 @@ async fn an_agent_signs_in_and_uses_an_app() {
     let hello = json!({"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "claude", "version": "1"}}});
     let hello: Value = w.post(&token, hello).await.json().await.unwrap();
     assert_eq!(hello["result"]["protocolVersion"], "2025-11-25");
+    let icon = &hello["result"]["serverInfo"]["icons"][0];
+    assert_eq!(icon["mimeType"], "image/svg+xml");
+    assert_eq!(icon["sizes"][0], "any");
+    let source = icon["src"].as_str().unwrap();
+    let (format, image) = source.split_once(',').unwrap();
+    assert_eq!(format, "data:image/svg+xml;base64");
+    let image = base64::engine::general_purpose::STANDARD
+        .decode(image)
+        .unwrap();
+    assert_eq!(
+        image.as_slice(),
+        &include_bytes!("../../clak-app/icons/icon.svg")[..]
+    );
+    let server = "io.modelcontextprotocol/serverInfo";
+    let modern = json!({"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}});
+    let discover =
+        json!({"jsonrpc": "2.0", "id": 0, "method": "server/discover", "params": modern});
+    let discover: Value = w.post(&token, discover).await.json().await.unwrap();
+    assert_eq!(
+        discover["result"]["_meta"][server],
+        hello["result"]["serverInfo"]
+    );
+    let list = json!({"jsonrpc": "2.0", "id": 0, "method": "tools/list", "params": modern});
+    let list: Value = w.post(&token, list).await.json().await.unwrap();
+    assert_eq!(list["result"]["_meta"][server]["name"], "clak");
+    assert!(list["result"]["_meta"][server].get("icons").is_none());
     let done = w
         .post(
             &token,
