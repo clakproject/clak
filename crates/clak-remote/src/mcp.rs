@@ -7,6 +7,7 @@ use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use base64::Engine as _;
 use clak_agent::mcp::{self, Incoming, Place, Server};
 use clak_hub::{AgentIdentity, Progress, requests};
 use serde_json::{Map, Value};
@@ -35,6 +36,25 @@ fn json(value: &Value) -> Response {
     (kind, clak_wire::json::text(value)).into_response()
 }
 
+fn add_clak_icon(reply: &mut Value) {
+    let server_info = reply["result"]["serverInfo"]
+        .as_object_mut()
+        .expect("initialize reply has serverInfo");
+    let icon = include_bytes!("../../clak-app/icons/icon.svg");
+    let source = format!(
+        "data:image/svg+xml;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(icon)
+    );
+    server_info.insert(
+        "icons".into(),
+        serde_json::json!([{
+            "src": source,
+            "mimeType": "image/svg+xml",
+            "sizes": ["any"]
+        }]),
+    );
+}
+
 /// GET asks for a stream, DELETE ends a session: there is neither.
 pub async fn no_stream() -> StatusCode {
     StatusCode::METHOD_NOT_ALLOWED
@@ -61,7 +81,12 @@ pub async fn message(State(inner): State<Arc<Inner>>, headers: HeaderMap, body: 
     };
     match SERVER.read(&message) {
         Incoming::Nothing => StatusCode::ACCEPTED.into_response(),
-        Incoming::Reply(reply) if reply.get("id").is_some() => json(&reply),
+        Incoming::Reply(mut reply) if reply.get("id").is_some() => {
+            if message.get("method").and_then(Value::as_str) == Some("initialize") {
+                add_clak_icon(&mut reply);
+            }
+            json(&reply)
+        }
         // A subscription's notices would need a stream.
         Incoming::Reply(_) => {
             let id = message.get("id").cloned().unwrap_or(Value::Null);
