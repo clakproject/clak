@@ -333,6 +333,19 @@ async fn an_agent_signs_in_and_uses_an_app() {
         image.as_slice(),
         &include_bytes!("../../clak-app/icons/icon.svg")[..]
     );
+    let server = "io.modelcontextprotocol/serverInfo";
+    let modern = json!({"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}});
+    let discover =
+        json!({"jsonrpc": "2.0", "id": 0, "method": "server/discover", "params": modern});
+    let discover: Value = w.post(&token, discover).await.json().await.unwrap();
+    assert_eq!(
+        discover["result"]["_meta"][server],
+        hello["result"]["serverInfo"]
+    );
+    let list = json!({"jsonrpc": "2.0", "id": 0, "method": "tools/list", "params": modern});
+    let list: Value = w.post(&token, list).await.json().await.unwrap();
+    assert_eq!(list["result"]["_meta"][server]["name"], "clak");
+    assert!(list["result"]["_meta"][server].get("icons").is_none());
     let done = w
         .post(
             &token,
